@@ -32,11 +32,11 @@ import { computeAIMoveAsync } from '@/lib/ai-worker-client';
 import { triggerHaptic } from '@/lib/mobile-ergonomics';
 import { AudioEngine } from '@/lib/audio';
 import { computeCurveTrajectory, computeStraightTrajectory } from '@/lib/trajectory';
-import { CannonJumpData } from '@/components/CannonJumpAnimation';
-import { ChariotChargeData } from '@/components/ChariotChargeAnimation';
-import { HorseKickData } from '@/components/HorseKickAnimation';
-import { AnimatingPieceData } from '@/components/XiangqiBoard';
-import { GameOverModalData } from '@/components/GameModals';
+import type { CannonJumpData } from '@/components/CannonJumpAnimation';
+import type { ChariotChargeData } from '@/components/ChariotChargeAnimation';
+import type { HorseKickData } from '@/components/HorseKickAnimation';
+import type { AnimatingPieceData } from '@/components/XiangqiBoard';
+import type { GameOverModalData } from '@/components/GameModals';
 
 export interface UseXiangqiGameOptions {
   initialVariant?: GameVariant;

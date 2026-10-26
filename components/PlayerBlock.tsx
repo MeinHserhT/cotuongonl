@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import { Clock, Timer, ShieldAlert, Eye, Flame } from 'lucide-react';
 import { PIECES, BoardTheme, getRankTier } from '@/lib/xiangqi-types';
 
@@ -99,7 +98,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
     return (
       <div
         style={style}
-        className={`relative self-center h-full max-h-[96dvh] w-fit min-w-[98px] sm:min-w-[112px] max-w-[128px] rounded-xl border flex flex-col justify-between transition-colors duration-150 overflow-hidden shrink-0 ${containerThemeClass} ${className || ''}`}
+        className={`relative self-center xq-side-player-block w-[104px] sm:w-[118px] rounded-xl border flex flex-col justify-between transition-colors duration-150 overflow-hidden shrink-0 ${containerThemeClass} ${className || ''}`}
       >
         <div className="flex flex-col w-full min-w-0 shrink-0">
           {isInspecting && typeof inspectMoveIndex === 'number' && (
@@ -241,19 +240,17 @@ export const PlayerBlock = React.memo(function PlayerBlock({
             isDark ? 'border-[#36291E] bg-[#120E0A]/35' : 'border-[#D5DFDB] bg-[#EEF2F0]/40'
           }`}
         >
-          <div className="w-full px-1 pb-1.5 flex items-center justify-between text-[10px] leading-none shrink-0">
-            <span className={isDark ? 'text-[#9C8A74]' : 'text-[#4A6368]'}>Quân ăn</span>
-            {capturedPieces.length > 0 && (
+          {capturedPieces.length > 0 && (
+            <div className="w-full px-1 pb-1.5 flex items-center justify-end text-[10px] leading-none shrink-0">
               <span className={`font-mono tabular-nums font-bold ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`}>
                 +{capturedPieces.length}
               </span>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="flex-1 w-full min-h-0 overflow-y-auto overflow-x-hidden scrollbar-none flex flex-wrap items-start justify-center content-start gap-1.5 py-0.5">
-            {capturedPieces.length > 0 ? (
-              <AnimatePresence initial={false}>
-                {capturedPieces.map((code, index) => {
+            {capturedPieces.length > 0
+              ? capturedPieces.map((code, index) => {
                   const piece = PIECES[code];
                   if (!piece) return null;
                   const isRedPiece = piece.color === 'r';
@@ -262,13 +259,9 @@ export const PlayerBlock = React.memo(function PlayerBlock({
 
                   if (isHidden) {
                     return (
-                      <motion.div
+                      <div
                         key={`vp-cap-${code}-${index}`}
-                        initial={{ scale: 0, opacity: 0, y: 12 }}
-                        animate={{ scale: 1, opacity: 1, y: 0 }}
-                        exit={{ scale: 0, opacity: 0 }}
-                        transition={{ type: 'spring', stiffness: 420, damping: 24, mass: 0.75 }}
-                        className={`relative shrink-0 flex items-center justify-center ${isLatest ? 'z-25' : ''}`}
+                        className={`piece-pop-in relative shrink-0 flex items-center justify-center ${isLatest ? 'z-25' : ''}`}
                         title="Quân úp bí ẩn (chưa lật mở)"
                       >
                         <div
@@ -283,18 +276,14 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                           <div className="absolute inset-[1.5px] rounded-full border border-dashed border-amber-500/30 pointer-events-none" />
                           <span>?</span>
                         </div>
-                      </motion.div>
+                      </div>
                     );
                   }
 
                   return (
-                    <motion.div
+                    <div
                       key={`vp-cap-${code}-${index}`}
-                      initial={{ scale: 0, opacity: 0, y: 12 }}
-                      animate={{ scale: 1, opacity: 1, y: 0 }}
-                      exit={{ scale: 0, opacity: 0 }}
-                      transition={{ type: 'spring', stiffness: 420, damping: 24, mass: 0.75 }}
-                      className={`relative shrink-0 flex items-center justify-center ${isLatest ? 'z-25' : ''}`}
+                      className={`piece-pop-in relative shrink-0 flex items-center justify-center ${isLatest ? 'z-25' : ''}`}
                       title={`${piece.nameVn} (Ăn ở nước #${index + 1})`}
                     >
                       <div
@@ -326,11 +315,10 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                           {piece.nameCn}
                         </span>
                       </div>
-                    </motion.div>
+                    </div>
                   );
-                })}
-              </AnimatePresence>
-            ) : null}
+                })
+              : null}
           </div>
         </div>
 

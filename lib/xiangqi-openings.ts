@@ -1,4 +1,5 @@
-import { PieceColor, Move, BotDifficulty } from './xiangqi-types';
+import { PieceColor, Move, BotDifficulty, boardToFen } from './xiangqi-types';
+export { boardToFen };
 
 export interface OpeningInfo {
   id: string;
@@ -214,32 +215,6 @@ export const OPENING_CATALOG: Record<string, OpeningInfo> = {
     difficultyToMaster: 'Cao cấp'
   }
 };
-
-export function boardToFen(board: (string | null)[][], turn: PieceColor): string {
-  const rows: string[] = [];
-  for (let r = 0; r < 10; r++) {
-    let emptyCount = 0;
-    let rowStr = '';
-    for (let c = 0; c < 9; c++) {
-      const piece = board[r][c];
-      if (!piece) {
-        emptyCount++;
-      } else {
-        if (emptyCount > 0) {
-          rowStr += emptyCount.toString();
-          emptyCount = 0;
-        }
-        const char = piece.slice(2);
-        rowStr += piece.startsWith('r_') ? char.toUpperCase() : char.toLowerCase();
-      }
-    }
-    if (emptyCount > 0) {
-      rowStr += emptyCount.toString();
-    }
-    rows.push(rowStr);
-  }
-  return `${rows.join('/')} ${turn}`;
-}
 
 export const OPENING_BOOK: Record<string, BookMove[]> = {
   'rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RHEAKAEHR r': [

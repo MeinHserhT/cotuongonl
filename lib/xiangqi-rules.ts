@@ -1,5 +1,4 @@
-import { PieceColor, PieceType, PIECES, Move, MoveRecord, MoveNotation, BotDifficulty } from './xiangqi-types';
-import { findBestMoveEngine, evaluateBoard as evaluateBoardEngine } from './xiangqi-engine';
+import { PieceColor, PieceType, PIECES, Move, MoveRecord, MoveNotation } from './xiangqi-types';
 
 export const PST_HORSE = [
   [0, -10,  0,  0,  0,  0,  0, -10,  0],
@@ -263,29 +262,6 @@ export function getAllLegalMoves(board: (string | null)[][], color: PieceColor):
     }
   }
   return all;
-}
-
-export function evaluateBoard(board: (string | null)[][]): number {
-  return evaluateBoardEngine(board);
-}
-
-export function findBestMove(
-  board: (string | null)[][],
-  color: PieceColor,
-  difficulty: BotDifficulty = 'medium',
-  moveCount: number = 0
-): Move | null {
-  const result = findBestMoveEngine(board, color, difficulty, moveCount);
-  return result ? result.move : null;
-}
-
-export function findBestMoveWithDetail(
-  board: (string | null)[][],
-  color: PieceColor,
-  difficulty: BotDifficulty = 'medium',
-  moveCount: number = 0
-) {
-  return findBestMoveEngine(board, color, difficulty, moveCount);
 }
 
 export function formatNotation(boardBefore: (string | null)[][], m: Move, isCheck = false): MoveNotation {

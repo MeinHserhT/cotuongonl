@@ -138,3 +138,30 @@ export function getRankTier(elo: number, isDark: boolean = true): {
   return { tier, colorClass, badge, minElo, nextThreshold, progressPercent };
 }
 
+export function boardToFen(board: (string | null)[][], turn: PieceColor): string {
+  const rows: string[] = [];
+  for (let r = 0; r < 10; r++) {
+    let emptyCount = 0;
+    let rowStr = '';
+    for (let c = 0; c < 9; c++) {
+      const piece = board[r][c];
+      if (!piece) {
+        emptyCount++;
+      } else {
+        if (emptyCount > 0) {
+          rowStr += emptyCount.toString();
+          emptyCount = 0;
+        }
+        const char = piece.slice(2);
+        rowStr += piece.startsWith('r_') ? char.toUpperCase() : char.toLowerCase();
+      }
+    }
+    if (emptyCount > 0) {
+      rowStr += emptyCount.toString();
+    }
+    rows.push(rowStr);
+  }
+  return `${rows.join('/')} ${turn}`;
+}
+
+

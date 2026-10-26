@@ -1,8 +1,6 @@
 'use client';
 
 import { PieceColor, BotDifficulty, GameVariant, Move } from './xiangqi-types';
-import { findBestMoveEngine } from './xiangqi-engine';
-import { findBestJieqiMove } from './jieqi-engine';
 import type { AIWorkerRequest, AIWorkerResponse } from './ai.worker';
 
 let workerInstance: Worker | null = null;
@@ -54,7 +52,7 @@ export function computeAIMoveAsync(
       const timeoutId = setTimeout(() => {
         if (pendingCallbacks.has(id)) {
           pendingCallbacks.delete(id);
-          resolve(runFallbackSync(variant, board, hiddenBoard, turn, difficulty));
+          void runFallbackAsync(variant, board, hiddenBoard, turn, difficulty).then(resolve);
         }
       }, 6000);
 
@@ -63,7 +61,7 @@ export function computeAIMoveAsync(
         if (move) {
           resolve(move);
         } else {
-          resolve(runFallbackSync(variant, board, hiddenBoard, turn, difficulty));
+          void runFallbackAsync(variant, board, hiddenBoard, turn, difficulty).then(resolve);
         }
       });
 
@@ -78,26 +76,29 @@ export function computeAIMoveAsync(
       worker.postMessage(payload);
     } else {
       setTimeout(() => {
-        resolve(runFallbackSync(variant, board, hiddenBoard, turn, difficulty));
+        void runFallbackAsync(variant, board, hiddenBoard, turn, difficulty).then(resolve);
       }, 16);
     }
   });
 }
 
-function runFallbackSync(
+async function runFallbackAsync(
   variant: GameVariant,
   board: (string | null)[][],
   hiddenBoard: (string | null)[][],
   turn: PieceColor,
   difficulty: BotDifficulty
-): Move | null {
+): Promise<Move | null> {
   try {
     if (variant === 'jieqi') {
+      const { findBestJieqiMove } = await import('./jieqi-engine');
       return findBestJieqiMove(board, hiddenBoard, turn, difficulty);
     }
+    const { findBestMoveEngine } = await import('./xiangqi-engine');
     const res = findBestMoveEngine(board, turn, difficulty);
     return res?.move || null;
   } catch {
     return null;
   }
 }
+

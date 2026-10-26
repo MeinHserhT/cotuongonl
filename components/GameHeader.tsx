@@ -10,7 +10,7 @@ import {
   Swords
 } from 'lucide-react';
 import { getRankTier } from '@/lib/xiangqi-types';
-import { User } from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import { DayNightSwitch } from '@/components/ui/DayNightSwitch';
 import { BrandLogo } from '@/components/BrandLogo';
 
@@ -48,7 +48,7 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
 
   return (
     <header
-      className={`w-full max-w-5xl mx-auto mb-2.5 sm:mb-3 flex items-center justify-between gap-1.5 sm:gap-4 px-2 sm:px-5 py-2 sm:py-2.5 rounded-xl border transition-colors ${
+      className={`w-full max-w-5xl mx-auto mb-2.5 sm:mb-3 min-h-[52px] sm:min-h-[56px] shrink-0 flex items-center justify-between gap-1.5 sm:gap-4 px-2 sm:px-5 py-2 sm:py-2.5 rounded-xl border transition-colors ${
         isDark
           ? 'bg-[#1F1812] border-[#36291E] text-[#EFE6D5]'
           : 'bg-[#FFFFFF] border-[#D5DFDB] text-[#132226] shadow-2xs'

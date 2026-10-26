@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { PieceColor, Move, BOARD_THEME_LABELS } from '@/lib/xiangqi-types';
+import { PieceColor, Move, BOARD_THEME_LABELS, boardToFen } from '@/lib/xiangqi-types';
 import { AudioEngine } from '@/lib/audio';
-import { boardToFen } from '@/lib/xiangqi-openings';
 import { useAuth } from '@/hooks/useAuth';
 import { useXiangqiSocket } from '@/hooks/useXiangqiSocket';
 import type { SavedGameData } from '@/lib/firebase';
@@ -15,10 +14,14 @@ import dynamic from 'next/dynamic';
 // Modular UI Components
 import { GameHeader } from '@/components/GameHeader';
 import { XiangqiBoard } from '@/components/XiangqiBoard';
-import { UnifiedGameConsole } from '@/components/UnifiedGameConsole';
 import { BoardSideTray } from '@/components/BoardSideTray';
 import { PlayerBlock } from '@/components/PlayerBlock';
 import { StartGameMenuModal } from '@/components/StartGameMenuModal';
+
+const UnifiedGameConsole = dynamic(
+  () => import('@/components/UnifiedGameConsole').then((m) => m.UnifiedGameConsole),
+  { ssr: false }
+);
 
 const GameOverModal = dynamic(
   () => import('@/components/GameModals').then((m) => m.GameOverModal),
@@ -125,7 +128,7 @@ export default function XiangqiPage() {
   const [startMenuOpen, setStartMenuOpen] = useState<boolean>(true);
   const [hasSelectedMode, setHasSelectedMode] = useState<boolean>(false);
   const [isConsoleDocked, setIsConsoleDocked] = useState<boolean>(false);
-  const [isConsoleCollapsed, setIsConsoleCollapsed] = useState<boolean>(false);
+  const [isConsoleCollapsed, setIsConsoleCollapsed] = useState<boolean>(true);
   const [consoleDockHighlight, setConsoleDockHighlight] = useState<boolean>(false);
   const dockHighlightTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -701,28 +704,8 @@ export default function XiangqiPage() {
     }
   };
 
-  // Flexible PlayerBlock & BoardSideTray position based on viewport ratio:
-  // Above/Below board when vh > vw (portrait), and on the 2 sides of the board when vh < vw (landscape)
-  const [isLandscape, setIsLandscape] = useState<boolean>(false);
-  useEffect(() => {
-    const handleOrientation = () => {
-      if (typeof window !== 'undefined') {
-        setIsLandscape(window.innerHeight < window.innerWidth);
-      }
-    };
-    handleOrientation();
-    window.addEventListener('resize', handleOrientation);
-    window.addEventListener('orientationchange', handleOrientation);
-    return () => {
-      window.removeEventListener('resize', handleOrientation);
-      window.removeEventListener('orientationchange', handleOrientation);
-    };
-  }, []);
-
-  // Measure chessboard dimensions to ensure BoardSideTray matches board length (height) on sides, and board width on top/bottom
   const boardStageRef = useRef<HTMLDivElement>(null);
   const boardContainerRef = useRef<HTMLDivElement>(null);
-  const [boardSize, setBoardSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
 
   const scrollToBoard = useCallback(() => {
     setTimeout(() => {
@@ -732,36 +715,6 @@ export default function XiangqiPage() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }, 60);
-  }, []);
-
-  useEffect(() => {
-    const el = boardContainerRef.current;
-    if (!el) return;
-
-    const updateSize = () => {
-      if (el) {
-        const w = el.offsetWidth;
-        const h = el.offsetHeight;
-        if (w > 0 && h > 0) {
-          setBoardSize(prev => {
-            if (prev.width === w && prev.height === h) return prev;
-            return { width: w, height: h };
-          });
-        }
-      }
-    };
-
-    updateSize();
-    const observer = new ResizeObserver(() => {
-      updateSize();
-    });
-    observer.observe(el);
-
-    window.addEventListener('resize', updateSize);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', updateSize);
-    };
   }, []);
 
   // Player Names & Info
@@ -815,9 +768,7 @@ export default function XiangqiPage() {
     <div
       suppressHydrationWarning
       data-theme={colorMode}
-      className={`min-h-screen min-h-[100dvh] flex flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
-        isLandscape ? 'px-[max(0.5rem,env(safe-area-inset-left))] sm:p-4' : 'px-0'
-      } select-none overflow-x-hidden font-sans transition-colors duration-200 ${colorMode} ${
+      className={`min-h-screen min-h-[100dvh] flex flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] xq-page-shell sm:p-4 select-none overflow-x-hidden font-sans transition-colors duration-200 ${colorMode} ${
         colorMode === 'dark'
           ? 'bg-[#120E0A] text-[#EFE6D5]'
           : 'bg-[#EEF2F0] text-[#132226]'
@@ -843,71 +794,15 @@ export default function XiangqiPage() {
       />
 
       {/* Main Game Stage */}
-      <main className={`flex-1 max-w-[1440px] w-full mx-auto flex flex-col lg:flex-row items-center lg:items-start justify-center gap-3 sm:gap-4 lg:gap-5 ${isLandscape ? 'px-1.5 sm:px-4' : 'px-0'}`}>
+      <main className="flex-1 max-w-[1440px] w-full mx-auto flex flex-col lg:flex-row items-center lg:items-start justify-center gap-3 sm:gap-4 lg:gap-5 xq-main-stage sm:px-4">
         {/* Left Column: Board & Players */}
         <div
           ref={boardStageRef}
-          className={`w-full ${
-            isLandscape
-              ? 'max-w-none flex-1 min-w-0'
-              : 'max-w-none shrink-0'
-          } flex flex-col items-center gap-2 sm:gap-2.5`}
+          className="w-full max-w-none xq-board-column flex flex-col items-center gap-2 sm:gap-2.5"
         >
-          {/* Top Player Block & Captured Tray (when vh > vw: displayed above chessboard) */}
-          {!isLandscape && (
-            <>
-              <div className="w-full flex justify-center">
-                <PlayerBlock
-                  isActive={game.turn === (isRedAtBottom ? 'b' : 'r') && !game.isGameOver}
-                  isRed={!isRedAtBottom}
-                  avatarChar={!isRedAtBottom ? '帥' : '將'}
-                  title={topPlayerName}
-                  badgeLabel={
-                    game.gameMode === 'online'
-                      ? 'Đối thủ'
-                      : game.gameMode === 'pvp'
-                      ? (!isRedAtBottom ? 'P1' : 'P2')
-                      : game.gameMode.startsWith('pve') && !isRedAtBottom
-                      ? `Máy (${game.difficulty.toUpperCase()})`
-                      : 'P2'
-                  }
-                  capturedPieces={isRedAtBottom ? game.capturedRed : game.capturedBlack}
-                  timer={topTimerValue}
-                  timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
-                  formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
-                  elo={game.gameMode === 'online' ? (isRedAtBottom ? socket.roomState?.blackPlayer?.elo : socket.roomState?.redPlayer?.elo) : activeUserElo}
-                  theme={game.theme}
-                  isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
-                  turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
-                  moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
-                  isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'b' : 'r')}
-                  gameMode={game.gameMode}
-                  otherPlayerName={bottomPlayerName}
-                  colorMode={colorMode}
-                  orientation="horizontal"
-                  style={boardSize.width > 0 ? { width: `${boardSize.width}px` } : undefined}
-                  className="max-w-[100vw]"
-                />
-              </div>
-
-              <div className="w-full flex justify-center">
-                <BoardSideTray
-                  playerColor={isRedAtBottom ? 'b' : 'r'}
-                  playerName={topPlayerName}
-                  pieces={isRedAtBottom ? game.capturedRed : game.capturedBlack}
-                  theme={game.theme}
-                  orientation="horizontal"
-                  style={boardSize.width > 0 ? { width: `${boardSize.width}px` } : undefined}
-                  className="max-w-[100vw]"
-                  colorMode={colorMode}
-                />
-              </div>
-            </>
-          )}
-
-          {/* Chessboard & Side Panels (when vh < vw: PlayerBlock with integrated sidetray on the 2 sides of chessboard) */}
-          <div className="w-full flex items-center justify-center gap-1.5 sm:gap-2.5">
-            {isLandscape && (
+          {/* Top Player Block & Captured Tray (when vh >= vw: displayed above chessboard via CSS) */}
+          <div className="xq-only-portrait w-full flex-col items-center gap-2">
+            <div className="w-full flex justify-center">
               <PlayerBlock
                 isActive={game.turn === (isRedAtBottom ? 'b' : 'r') && !game.isGameOver}
                 isRed={!isRedAtBottom}
@@ -935,10 +830,56 @@ export default function XiangqiPage() {
                 gameMode={game.gameMode}
                 otherPlayerName={bottomPlayerName}
                 colorMode={colorMode}
-                orientation="vertical"
-                style={boardSize.height > 0 ? { height: `${boardSize.height}px` } : undefined}
+                orientation="horizontal"
+                className="w-screen max-w-[100vw]"
               />
-            )}
+            </div>
+
+            <div className="w-full flex justify-center">
+              <BoardSideTray
+                playerColor={isRedAtBottom ? 'b' : 'r'}
+                playerName={topPlayerName}
+                pieces={isRedAtBottom ? game.capturedRed : game.capturedBlack}
+                theme={game.theme}
+                orientation="horizontal"
+                className="w-screen max-w-[100vw]"
+                colorMode={colorMode}
+              />
+            </div>
+          </div>
+
+          {/* Chessboard & Side Panels (when vh < vw: PlayerBlock with integrated sidetray on the 2 sides of chessboard via CSS) */}
+          <div className="w-full flex items-center justify-center gap-1.5 sm:gap-2.5">
+            <PlayerBlock
+              isActive={game.turn === (isRedAtBottom ? 'b' : 'r') && !game.isGameOver}
+              isRed={!isRedAtBottom}
+              avatarChar={!isRedAtBottom ? '帥' : '將'}
+              title={topPlayerName}
+              badgeLabel={
+                game.gameMode === 'online'
+                  ? 'Đối thủ'
+                  : game.gameMode === 'pvp'
+                  ? (!isRedAtBottom ? 'P1' : 'P2')
+                  : game.gameMode.startsWith('pve') && !isRedAtBottom
+                  ? `Máy (${game.difficulty.toUpperCase()})`
+                  : 'P2'
+              }
+              capturedPieces={isRedAtBottom ? game.capturedRed : game.capturedBlack}
+              timer={topTimerValue}
+              timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
+              formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
+              elo={game.gameMode === 'online' ? (isRedAtBottom ? socket.roomState?.blackPlayer?.elo : socket.roomState?.redPlayer?.elo) : activeUserElo}
+              theme={game.theme}
+              isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
+              turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
+              moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
+              isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'b' : 'r')}
+              gameMode={game.gameMode}
+              otherPlayerName={bottomPlayerName}
+              colorMode={colorMode}
+              orientation="vertical"
+              className="xq-only-landscape"
+            />
 
             <XiangqiBoard
               boardRef={boardContainerRef}
@@ -986,10 +927,60 @@ export default function XiangqiPage() {
               }}
               onHorseComplete={() => game.setHorseKickAnim(null)}
               justRevealedSquare={game.justRevealedSquare}
-              isLandscape={isLandscape}
             />
 
-            {isLandscape && (
+            <PlayerBlock
+              isActive={game.turn === (isRedAtBottom ? 'r' : 'b') && !game.isGameOver}
+              isRed={isRedAtBottom}
+              avatarChar={isRedAtBottom ? '帥' : '將'}
+              title={bottomPlayerName}
+              badgeLabel={
+                game.gameMode === 'online'
+                  ? 'Bạn'
+                  : game.gameMode === 'pvp'
+                  ? (isRedAtBottom ? 'P1' : 'P2')
+                  : isRedAtBottom
+                  ? 'Bạn'
+                  : `Máy (${game.difficulty.toUpperCase()})`
+              }
+              capturedPieces={isRedAtBottom ? game.capturedBlack : game.capturedRed}
+              timer={bottomTimerValue}
+              timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
+              formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
+              elo={game.gameMode === 'online' ? (isRedAtBottom ? socket.roomState?.redPlayer?.elo : socket.roomState?.blackPlayer?.elo) : activeUserElo}
+              theme={game.theme}
+              isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
+              turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
+              moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
+              isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'r' : 'b')}
+              gameMode={game.gameMode}
+              otherPlayerName={topPlayerName}
+              isInspecting={game.inspectMoveIndex !== null}
+              inspectMoveIndex={game.inspectMoveIndex}
+              onExitInspect={() => game.setInspectMoveIndex(null)}
+              opponentDisconnected={socket.opponentDisconnected}
+              opponentGraceSeconds={socket.opponentGraceSeconds}
+              colorMode={colorMode}
+              orientation="vertical"
+              className="xq-only-landscape"
+            />
+          </div>
+
+          {/* Bottom Captured Tray & Player Block (when vh >= vw: displayed below chessboard via CSS) */}
+          <div className="xq-only-portrait w-full flex-col items-center gap-2">
+            <div className="w-full flex justify-center">
+              <BoardSideTray
+                playerColor={isRedAtBottom ? 'r' : 'b'}
+                playerName={bottomPlayerName}
+                pieces={isRedAtBottom ? game.capturedBlack : game.capturedRed}
+                theme={game.theme}
+                orientation="horizontal"
+                className="w-screen max-w-[100vw]"
+                colorMode={colorMode}
+              />
+            </div>
+
+            <div className="w-full flex justify-center">
               <PlayerBlock
                 isActive={game.turn === (isRedAtBottom ? 'r' : 'b') && !game.isGameOver}
                 isRed={isRedAtBottom}
@@ -1022,76 +1013,19 @@ export default function XiangqiPage() {
                 opponentDisconnected={socket.opponentDisconnected}
                 opponentGraceSeconds={socket.opponentGraceSeconds}
                 colorMode={colorMode}
-                orientation="vertical"
-                style={boardSize.height > 0 ? { height: `${boardSize.height}px` } : undefined}
+                orientation="horizontal"
+                className="w-screen max-w-[100vw]"
               />
-            )}
+            </div>
           </div>
-
-          {/* Bottom Captured Tray & Player Block (when vh > vw: displayed below chessboard) */}
-          {!isLandscape && (
-            <>
-              <div className="w-full flex justify-center">
-                <BoardSideTray
-                  playerColor={isRedAtBottom ? 'r' : 'b'}
-                  playerName={bottomPlayerName}
-                  pieces={isRedAtBottom ? game.capturedBlack : game.capturedRed}
-                  theme={game.theme}
-                  orientation="horizontal"
-                  style={boardSize.width > 0 ? { width: `${boardSize.width}px` } : undefined}
-                  className="max-w-[100vw]"
-                  colorMode={colorMode}
-                />
-              </div>
-
-              <div className="w-full flex justify-center">
-                <PlayerBlock
-                  isActive={game.turn === (isRedAtBottom ? 'r' : 'b') && !game.isGameOver}
-                  isRed={isRedAtBottom}
-                  avatarChar={isRedAtBottom ? '帥' : '將'}
-                  title={bottomPlayerName}
-                  badgeLabel={
-                    game.gameMode === 'online'
-                      ? 'Bạn'
-                      : game.gameMode === 'pvp'
-                      ? (isRedAtBottom ? 'P1' : 'P2')
-                      : isRedAtBottom
-                      ? 'Bạn'
-                      : `Máy (${game.difficulty.toUpperCase()})`
-                  }
-                  capturedPieces={isRedAtBottom ? game.capturedBlack : game.capturedRed}
-                  timer={bottomTimerValue}
-                  timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
-                  formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
-                  elo={game.gameMode === 'online' ? (isRedAtBottom ? socket.roomState?.redPlayer?.elo : socket.roomState?.blackPlayer?.elo) : activeUserElo}
-                  theme={game.theme}
-                  isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
-                  turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
-                  moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
-                  isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'r' : 'b')}
-                  gameMode={game.gameMode}
-                  otherPlayerName={topPlayerName}
-                  isInspecting={game.inspectMoveIndex !== null}
-                  inspectMoveIndex={game.inspectMoveIndex}
-                  onExitInspect={() => game.setInspectMoveIndex(null)}
-                  opponentDisconnected={socket.opponentDisconnected}
-                  opponentGraceSeconds={socket.opponentGraceSeconds}
-                  colorMode={colorMode}
-                  orientation="horizontal"
-                  style={boardSize.width > 0 ? { width: `${boardSize.width}px` } : undefined}
-                  className="max-w-[100vw]"
-                />
-              </div>
-            </>
-          )}
         </div>
 
         {/* Right Column: Unified Single-Card Game Console */}
         <div
           id="game-console-dock"
-          className={`transition-all duration-150 ease-out flex justify-center shrink-0 self-center lg:self-start mx-auto lg:mx-0 rounded-xl ${
+          className={`flex justify-center shrink-0 self-center lg:self-start mx-auto lg:mx-0 rounded-xl ${
             isConsoleCollapsed
-              ? 'w-full max-w-[420px] lg:w-12 lg:max-w-[48px]'
+              ? 'w-full max-w-[420px] min-h-[44px] lg:w-12 lg:max-w-[48px] lg:min-h-[48px]'
               : 'w-full max-w-[420px] lg:w-[440px] lg:max-w-[440px]'
           } ${
             consoleDockHighlight
@@ -1101,103 +1035,105 @@ export default function XiangqiPage() {
               : ''
           }`}
         >
-          <UnifiedGameConsole
-            variant={game.variant}
-            onChangeVariant={(newV) => {
-              game.handleToggleVariant(newV);
-              setIsConsoleCollapsed(true);
-              showToast(`Đã chuyển sang chế độ ${newV === 'jieqi' ? 'Cờ Úp (Jieqi)' : 'Cờ Ngửa'}!`);
-              scrollToBoard();
-            }}
-            eloStandard={eloStd}
-            eloJieqi={eloJq}
-            statsStandard={statsStandardData}
-            statsJieqi={statsJieqiData}
-            onOpenProfile={() => setUserDrawerOpen(true)}
-            onOpenLeaderboard={() => {
-              setLobbyInitialTab('leaderboard');
-              setIsOnlineModalOpen(true);
-            }}
-            gameMode={hasSelectedMode ? game.gameMode : null}
-            onChangeGameMode={(m) => {
-              setHasSelectedMode(true);
-              if (m === 'online') {
-                setLobbyInitialTab('ranked');
+          {(isConsoleDocked || !startMenuOpen) && (
+            <UnifiedGameConsole
+              variant={game.variant}
+              onChangeVariant={(newV) => {
+                game.handleToggleVariant(newV);
+                setIsConsoleCollapsed(true);
+                showToast(`Đã chuyển sang chế độ ${newV === 'jieqi' ? 'Cờ Úp (Jieqi)' : 'Cờ Ngửa'}!`);
+                scrollToBoard();
+              }}
+              eloStandard={eloStd}
+              eloJieqi={eloJq}
+              statsStandard={statsStandardData}
+              statsJieqi={statsJieqiData}
+              onOpenProfile={() => setUserDrawerOpen(true)}
+              onOpenLeaderboard={() => {
+                setLobbyInitialTab('leaderboard');
                 setIsOnlineModalOpen(true);
-              } else {
-                if (game.gameMode === 'online') socket.leaveRoom();
-                game.setGameMode(m);
-                game.startNewGame(m);
+              }}
+              gameMode={hasSelectedMode ? game.gameMode : null}
+              onChangeGameMode={(m) => {
+                setHasSelectedMode(true);
+                if (m === 'online') {
+                  setLobbyInitialTab('ranked');
+                  setIsOnlineModalOpen(true);
+                } else {
+                  if (game.gameMode === 'online') socket.leaveRoom();
+                  game.setGameMode(m);
+                  game.startNewGame(m);
+                  setIsConsoleCollapsed(true);
+                  scrollToBoard();
+                }
+              }}
+              difficulty={game.difficulty}
+              onChangeDifficulty={(d) => {
+                game.setDifficulty(d);
+                showToast(`Đã đổi độ khó AI: ${d.toUpperCase()}`);
+                scrollToBoard();
+              }}
+              timeLimit={game.timeLimit}
+              onChangeTimeLimit={(t) => {
+                game.setTimeLimit(t);
+                game.startNewGame();
                 setIsConsoleCollapsed(true);
                 scrollToBoard();
-              }
-            }}
-            difficulty={game.difficulty}
-            onChangeDifficulty={(d) => {
-              game.setDifficulty(d);
-              showToast(`Đã đổi độ khó AI: ${d.toUpperCase()}`);
-              scrollToBoard();
-            }}
-            timeLimit={game.timeLimit}
-            onChangeTimeLimit={(t) => {
-              game.setTimeLimit(t);
-              game.startNewGame();
-              setIsConsoleCollapsed(true);
-              scrollToBoard();
-            }}
-            autoFlip={game.autoFlip}
-            onToggleAutoFlip={game.setAutoFlip}
-            onUndo={game.handleUndo}
-            canUndo={game.moveHistory.length > 0 && !game.isAiThinking && !game.isGameOver}
-            onResign={() => {
-              if (game.gameMode === 'online') {
-                setResignModalOpen(true);
-              } else {
-                game.setIsGameOver(true);
-                setIsConsoleCollapsed(false);
-                audio.current?.playDefeat();
-                game.setModalData({
-                  title: 'Đầu Hàng',
-                  desc: `Bên ${game.turn === 'r' ? 'Đỏ' : 'Đen'} đã xin hàng.`,
-                  icon: '🏳️'
-                });
-                recordMatchOutcome('loss', Math.ceil(game.moveHistory.length / 2));
-              }
-            }}
-            canResign={!game.isGameOver}
-            onNewGame={handleGameOverNewGame}
-            isOnlineGame={game.gameMode === 'online'}
-            isGameOver={game.isGameOver}
-            drawOfferedByOpponent={socket.incomingDrawOffer}
-            onOfferDraw={() => socket.offerDraw()}
-            onAcceptDraw={() => socket.respondDraw(true)}
-            onLeaveRoom={() => {
-              socket.leaveRoom();
-              game.setGameMode('pve-red');
-              game.startNewGame('pve-red');
-              setIsConsoleCollapsed(true);
-            }}
-            onRequestRematch={handleGameOverRematch}
-            rematchRequestedByOpponent={rematchRequestedByOpponent}
-            myRematchRequested={myRematchRequested}
-            onCreateOnlineRoom={handleCreateOnlineRoom}
-            moveHistory={game.moveHistory}
-            inspectMoveIndex={game.inspectMoveIndex}
-            onSelectMove={(idx) => game.setInspectMoveIndex(idx)}
-            onExitInspect={() => game.setInspectMoveIndex(null)}
-            theme={game.theme}
-            fenString={currentFen}
-            onCopyFen={handleCopyFen}
-            copiedFen={copiedFen}
-            chatMessages={socket.chatMessages}
-            onSendMessage={(txt, isQuick) => socket.sendChat(txt, isQuick)}
-            spectatorCount={socket.roomState?.spectators.length}
-            isSpectator={socket.isSpectator}
-            colorMode={colorMode}
-            isCollapsed={isConsoleCollapsed}
-            onToggleCollapse={() => setIsConsoleCollapsed(prev => !prev)}
-            isHiddenBeforeDock={!isConsoleDocked && startMenuOpen}
-          />
+              }}
+              autoFlip={game.autoFlip}
+              onToggleAutoFlip={game.setAutoFlip}
+              onUndo={game.handleUndo}
+              canUndo={game.moveHistory.length > 0 && !game.isAiThinking && !game.isGameOver}
+              onResign={() => {
+                if (game.gameMode === 'online') {
+                  setResignModalOpen(true);
+                } else {
+                  game.setIsGameOver(true);
+                  setIsConsoleCollapsed(false);
+                  audio.current?.playDefeat();
+                  game.setModalData({
+                    title: 'Đầu Hàng',
+                    desc: `Bên ${game.turn === 'r' ? 'Đỏ' : 'Đen'} đã xin hàng.`,
+                    icon: '🏳️'
+                  });
+                  recordMatchOutcome('loss', Math.ceil(game.moveHistory.length / 2));
+                }
+              }}
+              canResign={!game.isGameOver}
+              onNewGame={handleGameOverNewGame}
+              isOnlineGame={game.gameMode === 'online'}
+              isGameOver={game.isGameOver}
+              drawOfferedByOpponent={socket.incomingDrawOffer}
+              onOfferDraw={() => socket.offerDraw()}
+              onAcceptDraw={() => socket.respondDraw(true)}
+              onLeaveRoom={() => {
+                socket.leaveRoom();
+                game.setGameMode('pve-red');
+                game.startNewGame('pve-red');
+                setIsConsoleCollapsed(true);
+              }}
+              onRequestRematch={handleGameOverRematch}
+              rematchRequestedByOpponent={rematchRequestedByOpponent}
+              myRematchRequested={myRematchRequested}
+              onCreateOnlineRoom={handleCreateOnlineRoom}
+              moveHistory={game.moveHistory}
+              inspectMoveIndex={game.inspectMoveIndex}
+              onSelectMove={(idx) => game.setInspectMoveIndex(idx)}
+              onExitInspect={() => game.setInspectMoveIndex(null)}
+              theme={game.theme}
+              fenString={currentFen}
+              onCopyFen={handleCopyFen}
+              copiedFen={copiedFen}
+              chatMessages={socket.chatMessages}
+              onSendMessage={(txt, isQuick) => socket.sendChat(txt, isQuick)}
+              spectatorCount={socket.roomState?.spectators.length}
+              isSpectator={socket.isSpectator}
+              colorMode={colorMode}
+              isCollapsed={isConsoleCollapsed}
+              onToggleCollapse={() => setIsConsoleCollapsed(prev => !prev)}
+              isHiddenBeforeDock={!isConsoleDocked && startMenuOpen}
+            />
+          )}
         </div>
       </main>
 
@@ -1266,161 +1202,179 @@ export default function XiangqiPage() {
         colorMode={colorMode}
       />
 
-      <GameOverModal
-        modalData={game.modalData}
-        isOnline={game.gameMode === 'online'}
-        onClose={handleCloseGameOverModal}
-        onNewGame={handleGameOverNewGame}
-        onRematch={handleGameOverRematch}
-        rematchRequestedByOpponent={rematchRequestedByOpponent}
-        myRematchRequested={myRematchRequested}
-        onCreateOnlineRoom={handleCreateOnlineRoom}
-      />
+      {game.modalData && (
+        <GameOverModal
+          modalData={game.modalData}
+          isOnline={game.gameMode === 'online'}
+          onClose={handleCloseGameOverModal}
+          onNewGame={handleGameOverNewGame}
+          onRematch={handleGameOverRematch}
+          rematchRequestedByOpponent={rematchRequestedByOpponent}
+          myRematchRequested={myRematchRequested}
+          onCreateOnlineRoom={handleCreateOnlineRoom}
+        />
+      )}
 
-      <RulesModal isOpen={rulesOpen} onClose={() => setRulesOpen(false)} />
+      {rulesOpen && <RulesModal isOpen={rulesOpen} onClose={() => setRulesOpen(false)} />}
 
-      <ResignModal
-        isOpen={resignModalOpen}
-        onConfirm={() => {
-          socket.resign();
-          setResignModalOpen(false);
-        }}
-        onCancel={() => setResignModalOpen(false)}
-      />
+      {resignModalOpen && (
+        <ResignModal
+          isOpen={resignModalOpen}
+          onConfirm={() => {
+            socket.resign();
+            setResignModalOpen(false);
+          }}
+          onCancel={() => setResignModalOpen(false)}
+        />
+      )}
 
-      <DrawOfferModal
-        isOpen={socket.incomingDrawOffer}
-        onAccept={() => socket.respondDraw(true)}
-        onDecline={() => socket.respondDraw(false)}
-      />
+      {socket.incomingDrawOffer && (
+        <DrawOfferModal
+          isOpen={socket.incomingDrawOffer}
+          onAccept={() => socket.respondDraw(true)}
+          onDecline={() => socket.respondDraw(false)}
+        />
+      )}
 
-      <OnlineLobbyModal
-        isOpen={isOnlineModalOpen}
-        onClose={() => setIsOnlineModalOpen(false)}
-        publicRooms={socket.publicRooms}
-        leaderboard={socket.leaderboard}
-        isLoadingRooms={socket.isLoadingRooms}
-        isLoadingLeaderboard={socket.isLoadingLeaderboard}
-        onRefreshRooms={socket.fetchLobbyRooms}
-        onRefreshLeaderboard={socket.fetchLeaderboard}
-        userElo={activeUserElo}
-        eloStandard={eloStd}
-        eloJieqi={eloJq}
-        defaultVariant={game.variant}
-        initialTab={lobbyInitialTab}
-        onCreateRoom={(hostName, hostColor, limit, isPub, isRk, playerElo, onlineVariant, matchmake) => {
-          game.setModalData(null);
-          const effectiveElo = playerElo || (onlineVariant === 'jieqi' ? eloJq : eloStd);
-          socket.createRoom(hostName, 'random', limit, isPub, true, effectiveElo, onlineVariant, !!matchmake);
-          game.setTimeLimit(limit);
-          game.startNewGame('online', onlineVariant);
-        }}
-        onJoinRoom={(code, name, asSpectator, playerElo) => {
-          game.setModalData(null);
-          socket.joinRoom(code, name, asSpectator, playerElo || activeUserElo);
-          game.startNewGame('online');
-        }}
-        onLeaveRoom={() => {
-          socket.leaveRoom();
-          game.setGameMode('pve-red');
-          game.startNewGame('pve-red');
-          setIsConsoleCollapsed(true);
-        }}
-        roomState={socket.roomState}
-        myColor={socket.myColor}
-        errorMessage={socket.errorMessage}
-        onClearError={socket.clearError}
-        isConnected={socket.isConnected}
-        onReconnect={socket.reconnect}
-        theme={game.theme}
-        colorMode={colorMode}
-      />
+      {isOnlineModalOpen && (
+        <OnlineLobbyModal
+          isOpen={isOnlineModalOpen}
+          onClose={() => setIsOnlineModalOpen(false)}
+          publicRooms={socket.publicRooms}
+          leaderboard={socket.leaderboard}
+          isLoadingRooms={socket.isLoadingRooms}
+          isLoadingLeaderboard={socket.isLoadingLeaderboard}
+          onRefreshRooms={socket.fetchLobbyRooms}
+          onRefreshLeaderboard={socket.fetchLeaderboard}
+          userElo={activeUserElo}
+          eloStandard={eloStd}
+          eloJieqi={eloJq}
+          defaultVariant={game.variant}
+          initialTab={lobbyInitialTab}
+          onCreateRoom={(hostName, hostColor, limit, isPub, isRk, playerElo, onlineVariant, matchmake) => {
+            game.setModalData(null);
+            const effectiveElo = playerElo || (onlineVariant === 'jieqi' ? eloJq : eloStd);
+            socket.createRoom(hostName, 'random', limit, isPub, true, effectiveElo, onlineVariant, !!matchmake);
+            game.setTimeLimit(limit);
+            game.startNewGame('online', onlineVariant);
+          }}
+          onJoinRoom={(code, name, asSpectator, playerElo) => {
+            game.setModalData(null);
+            socket.joinRoom(code, name, asSpectator, playerElo || activeUserElo);
+            game.startNewGame('online');
+          }}
+          onLeaveRoom={() => {
+            socket.leaveRoom();
+            game.setGameMode('pve-red');
+            game.startNewGame('pve-red');
+            setIsConsoleCollapsed(true);
+          }}
+          roomState={socket.roomState}
+          myColor={socket.myColor}
+          errorMessage={socket.errorMessage}
+          onClearError={socket.clearError}
+          isConnected={socket.isConnected}
+          onReconnect={socket.reconnect}
+          theme={game.theme}
+          colorMode={colorMode}
+        />
+      )}
 
-      <AuthModal
-        isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        signInWithEmail={signInWithEmail}
-        signUpWithEmail={signUpWithEmail}
-        signInWithGoogle={signInWithGoogle}
-        signInGuest={signInGuest}
-        resetPassword={resetPassword}
-        initialTab="login"
-        onSuccess={() => {
-          showToast('Đăng nhập thành công! Hồ sơ đã được đồng bộ.');
-          refreshProfile();
-        }}
-      />
+      {authModalOpen && (
+        <AuthModal
+          isOpen={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+          signInWithEmail={signInWithEmail}
+          signUpWithEmail={signUpWithEmail}
+          signInWithGoogle={signInWithGoogle}
+          signInGuest={signInGuest}
+          resetPassword={resetPassword}
+          initialTab="login"
+          onSuccess={() => {
+            showToast('Đăng nhập thành công! Hồ sơ đã được đồng bộ.');
+            refreshProfile();
+          }}
+        />
+      )}
 
-      <UserProfileDrawer
-        isOpen={userDrawerOpen}
-        onClose={() => setUserDrawerOpen(false)}
-        profile={profile}
-        onSignOut={() => {
-          signOutUser();
-          setUserDrawerOpen(false);
-          showToast('Đã đăng xuất.');
-        }}
-        onResumeGame={handleResumeSavedGame}
-        onSaveCurrentGame={() => {
-          if (!user) {
-            setAuthModalOpen(true);
-            showToast('Vui lòng đăng nhập để lưu ván cờ');
-            return;
-          }
-          setSaveGameModalOpen(true);
-        }}
-        refreshTrigger={refreshProfileTrigger}
-        colorMode={colorMode}
-      />
+      {userDrawerOpen && (
+        <UserProfileDrawer
+          isOpen={userDrawerOpen}
+          onClose={() => setUserDrawerOpen(false)}
+          profile={profile}
+          onSignOut={() => {
+            signOutUser();
+            setUserDrawerOpen(false);
+            showToast('Đã đăng xuất.');
+          }}
+          onResumeGame={handleResumeSavedGame}
+          onSaveCurrentGame={() => {
+            if (!user) {
+              setAuthModalOpen(true);
+              showToast('Vui lòng đăng nhập để lưu ván cờ');
+              return;
+            }
+            setSaveGameModalOpen(true);
+          }}
+          refreshTrigger={refreshProfileTrigger}
+          colorMode={colorMode}
+        />
+      )}
 
-      <SaveGameModal
-        isOpen={saveGameModalOpen}
-        onClose={() => setSaveGameModalOpen(false)}
-        onSave={handleSaveGame}
-        defaultName={`Ván cờ - Nước ${game.moveHistory.length}`}
-      />
+      {saveGameModalOpen && (
+        <SaveGameModal
+          isOpen={saveGameModalOpen}
+          onClose={() => setSaveGameModalOpen(false)}
+          onSave={handleSaveGame}
+          defaultName={`Ván cờ - Nước ${game.moveHistory.length}`}
+        />
+      )}
 
-      <OpeningBookModal
-        isOpen={openingBookModalOpen}
-        onClose={() => setOpeningBookModalOpen(false)}
-        onSelectOpeningForNewGame={() => {
-          setHasSelectedMode(true);
-          game.setGameMode('pve-red');
-          game.startNewGame('pve-red');
-          setIsConsoleCollapsed(true);
-          showToast('Đã bắt đầu ván cờ mới! Bạn cầm Đỏ thi triển thế cờ.');
-          scrollToBoard();
-        }}
-      />
+      {openingBookModalOpen && (
+        <OpeningBookModal
+          isOpen={openingBookModalOpen}
+          onClose={() => setOpeningBookModalOpen(false)}
+          onSelectOpeningForNewGame={() => {
+            setHasSelectedMode(true);
+            game.setGameMode('pve-red');
+            game.startNewGame('pve-red');
+            setIsConsoleCollapsed(true);
+            showToast('Đã bắt đầu ván cờ mới! Bạn cầm Đỏ thi triển thế cờ.');
+            scrollToBoard();
+          }}
+        />
+      )}
 
       {/* Cài đặt Menu: Bật/Tắt Tiếng, Hiệu ứng Quân cờ, Rung, Wake Lock, Giao diện, 4 Bàn Cờ */}
-      <SettingsMenuModal
-        isOpen={settingsModalOpen}
-        onClose={() => setSettingsModalOpen(false)}
-        variant={game.variant}
-        onToggleVariant={() => {
-          const next = game.variant === 'standard' ? 'jieqi' : 'standard';
-          game.handleToggleVariant(next);
-          showToast(`Đã chuyển sang chế độ ${next === 'jieqi' ? 'Cờ Úp (Jieqi)' : 'Cờ Ngửa'}!`);
-        }}
-        isMuted={soundMuted}
-        onToggleMute={handleToggleMute}
-        enablePieceAnimations={game.enablePieceAnimations}
-        onTogglePieceAnimations={game.toggleEnablePieceAnimations}
-        enableHaptics={game.enableHaptics}
-        onToggleHaptics={game.toggleEnableHaptics}
-        enableWakeLock={game.enableWakeLock}
-        onToggleWakeLock={game.toggleEnableWakeLock}
-        colorMode={colorMode}
-        onToggleColorMode={handleToggleColorMode}
-        boardTheme={game.theme}
-        onSelectBoardTheme={(t) => {
-          game.setTheme(t);
-          showToast(`Đã đổi bàn cờ: ${BOARD_THEME_LABELS[t]?.name || t}`);
-        }}
-        onOpenRules={() => setRulesOpen(true)}
-        onOpenOpeningBook={() => setOpeningBookModalOpen(true)}
-      />
+      {settingsModalOpen && (
+        <SettingsMenuModal
+          isOpen={settingsModalOpen}
+          onClose={() => setSettingsModalOpen(false)}
+          variant={game.variant}
+          onToggleVariant={() => {
+            const next = game.variant === 'standard' ? 'jieqi' : 'standard';
+            game.handleToggleVariant(next);
+            showToast(`Đã chuyển sang chế độ ${next === 'jieqi' ? 'Cờ Úp (Jieqi)' : 'Cờ Ngửa'}!`);
+          }}
+          isMuted={soundMuted}
+          onToggleMute={handleToggleMute}
+          enablePieceAnimations={game.enablePieceAnimations}
+          onTogglePieceAnimations={game.toggleEnablePieceAnimations}
+          enableHaptics={game.enableHaptics}
+          onToggleHaptics={game.toggleEnableHaptics}
+          enableWakeLock={game.enableWakeLock}
+          onToggleWakeLock={game.toggleEnableWakeLock}
+          colorMode={colorMode}
+          onToggleColorMode={handleToggleColorMode}
+          boardTheme={game.theme}
+          onSelectBoardTheme={(t) => {
+            game.setTheme(t);
+            showToast(`Đã đổi bàn cờ: ${BOARD_THEME_LABELS[t]?.name || t}`);
+          }}
+          onOpenRules={() => setRulesOpen(true)}
+          onOpenOpeningBook={() => setOpeningBookModalOpen(true)}
+        />
+      )}
 
       {/* Toast Notification */}
       {toastMsg && (

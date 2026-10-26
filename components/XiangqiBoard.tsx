@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import {
   PieceColor,
   PIECES,
@@ -8,10 +9,23 @@ import {
   BoardTheme
 } from '@/lib/xiangqi-types';
 import { findGeneral } from '@/lib/xiangqi-rules';
-import { CannonJumpAnimation, CannonJumpData } from '@/components/CannonJumpAnimation';
-import { ChariotChargeAnimation, ChariotChargeData } from '@/components/ChariotChargeAnimation';
-import { HorseKickAnimation, HorseKickData } from '@/components/HorseKickAnimation';
+import type { CannonJumpData } from '@/components/CannonJumpAnimation';
+import type { ChariotChargeData } from '@/components/ChariotChargeAnimation';
+import type { HorseKickData } from '@/components/HorseKickAnimation';
 import { CurveTrajectory } from '@/lib/trajectory';
+
+const CannonJumpAnimation = dynamic(
+  () => import('@/components/CannonJumpAnimation').then((m) => m.CannonJumpAnimation),
+  { ssr: false }
+);
+const ChariotChargeAnimation = dynamic(
+  () => import('@/components/ChariotChargeAnimation').then((m) => m.ChariotChargeAnimation),
+  { ssr: false }
+);
+const HorseKickAnimation = dynamic(
+  () => import('@/components/HorseKickAnimation').then((m) => m.HorseKickAnimation),
+  { ssr: false }
+);
 
 export interface AnimatingPieceData {
   move: Move;
@@ -233,12 +247,8 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
   return (
     <div
       ref={boardRef}
-      className={`relative ${
-        isLandscape
-          ? 'h-[96vh] h-[96dvh] max-h-[96dvh] w-auto max-w-none aspect-[9/10] shrink-0'
-          : 'w-screen w-[100vw] max-w-[100vw] h-auto aspect-[9/10] shrink-0'
-      } rounded-2xl p-1.5 sm:p-2.5 shadow-2xl select-none border-4 ${
-        boardShake ? 'transition-none' : 'transition-all duration-300'
+      className={`relative xq-board-frame shrink-0 rounded-2xl p-1.5 sm:p-2.5 shadow-2xl select-none border-4 ${
+        boardShake ? 'transition-none' : 'transition-colors duration-200'
       } ${boardFrameClass} ${
         boardShake === 'check'
           ? 'animate-shake-intense shake-checkmate'
@@ -627,25 +637,31 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
           )}
 
           {/* Cannon Jump & Attack Animation */}
-          <CannonJumpAnimation
-            data={cannonJumpAnim}
-            onImpact={onCannonImpact}
-            onComplete={onCannonComplete}
-          />
+          {cannonJumpAnim && (
+            <CannonJumpAnimation
+              data={cannonJumpAnim}
+              onImpact={onCannonImpact}
+              onComplete={onCannonComplete}
+            />
+          )}
 
           {/* Chariot Charge & Dust Trail Animation */}
-          <ChariotChargeAnimation
-            data={chariotChargeAnim}
-            onImpact={onChariotImpact}
-            onComplete={onChariotComplete}
-          />
+          {chariotChargeAnim && (
+            <ChariotChargeAnimation
+              data={chariotChargeAnim}
+              onImpact={onChariotImpact}
+              onComplete={onChariotComplete}
+            />
+          )}
 
           {/* Horse Kick & Clatter Animation */}
-          <HorseKickAnimation
-            data={horseKickAnim}
-            onImpact={onHorseImpact}
-            onComplete={onHorseComplete}
-          />
+          {horseKickAnim && (
+            <HorseKickAnimation
+              data={horseKickAnim}
+              onImpact={onHorseImpact}
+              onComplete={onHorseComplete}
+            />
+          )}
         </div>
       </div>
     </div>
