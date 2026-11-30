@@ -81,9 +81,44 @@ service cloud.firestore {
         (!('isAnonymous' in data) || (data.isAnonymous is bool));
     }
 
-    // Validation Blueprint for MatchRecord
+    function isDefaultInitialUserProfile(data) {
+      return data.elo == 1200 &&
+        (!('eloStandard' in data) || data.eloStandard == 1200) &&
+        (!('eloJieqi' in data) || data.eloJieqi == 1200) &&
+        (!('rankTier' in data) || data.rankTier == 'Tập Sự') &&
+        (!('rankTierStandard' in data) || data.rankTierStandard == 'Tập Sự') &&
+        (!('rankTierJieqi' in data) || data.rankTierJieqi == 'Tập Sự') &&
+        (!('gamesPlayed' in data) || data.gamesPlayed == 0) &&
+        (!('wins' in data) || data.wins == 0) &&
+        (!('losses' in data) || data.losses == 0) &&
+        (!('draws' in data) || data.draws == 0) &&
+        (!('winRate' in data) || data.winRate == 0) &&
+        (!('gamesPlayedStandard' in data) || data.gamesPlayedStandard == 0) &&
+        (!('winsStandard' in data) || data.winsStandard == 0) &&
+        (!('lossesStandard' in data) || data.lossesStandard == 0) &&
+        (!('drawsStandard' in data) || data.drawsStandard == 0) &&
+        (!('winRateStandard' in data) || data.winRateStandard == 0) &&
+        (!('gamesPlayedJieqi' in data) || data.gamesPlayedJieqi == 0) &&
+        (!('winsJieqi' in data) || data.winsJieqi == 0) &&
+        (!('lossesJieqi' in data) || data.lossesJieqi == 0) &&
+        (!('drawsJieqi' in data) || data.drawsJieqi == 0) &&
+        (!('winRateJieqi' in data) || data.winRateJieqi == 0);
+    }
+
+    function hasFrozenProfileFieldChanges() {
+      return incoming().diff(existing()).affectedKeys().hasAny([
+        'uid', 'createdAt',
+        'elo', 'eloStandard', 'eloJieqi',
+        'rankTier', 'rankTierStandard', 'rankTierJieqi',
+        'gamesPlayed', 'wins', 'losses', 'draws', 'winRate',
+        'gamesPlayedStandard', 'winsStandard', 'lossesStandard', 'drawsStandard', 'winRateStandard',
+        'gamesPlayedJieqi', 'winsJieqi', 'lossesJieqi', 'drawsJieqi', 'winRateJieqi'
+      ]);
+    }
+
+    // Validation Blueprint for MatchRecord (client writes restricted to casual AI/PvP with 0 Elo change)
     function isValidMatchRecord(data, userId) {
-      return data.keys().hasAll(['userId', 'result']) &&
+      return data.keys().hasAll(['userId', 'result', 'opponentType', 'eloChange']) &&
         data.keys().hasOnly([
           'userId', 'opponentName', 'opponentType', 'difficulty', 'playerColor',
           'result', 'movesCount', 'durationSeconds', 'date', 'eloChange',
@@ -93,14 +128,16 @@ service cloud.firestore {
         data.userId == userId &&
         data.userId == request.auth.uid &&
         data.result in ['win', 'loss', 'draw'] &&
+        data.opponentType is string &&
+        data.opponentType in ['ai', 'pvp'] &&
+        data.eloChange is number &&
+        data.eloChange == 0 &&
         (!('variant' in data) || (data.variant in ['standard', 'jieqi'])) &&
         (!('opponentName' in data) || (data.opponentName is string && data.opponentName.size() <= 100)) &&
-        (!('opponentType' in data) || (data.opponentType is string && data.opponentType in ['ai', 'pvp', 'online'])) &&
         (!('difficulty' in data) || (data.difficulty is string && data.difficulty.size() <= 30)) &&
         (!('playerColor' in data) || (data.playerColor in ['r', 'b'])) &&
         (!('movesCount' in data) || (data.movesCount is number && data.movesCount >= 0)) &&
         (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0)) &&
-        (!('eloChange' in data) || (data.eloChange is number)) &&
         (!('finalElo' in data) || (data.finalElo is number && data.finalElo >= 500 && data.finalElo <= 4000)) &&
         (!('date' in data) || (data.date is string && data.date.size() <= 64)) &&
         (!('pgn' in data) || (data.pgn is string && data.pgn.size() <= 10000));
@@ -140,14 +177,16 @@ service cloud.firestore {
 
       allow create: if isOwner(userId) &&
         isValidId(userId) &&
-        isValidUserProfile(incoming(), userId);
+        isValidUserProfile(incoming(), userId) &&
+        isDefaultInitialUserProfile(incoming());
 
       allow update: if isOwner(userId) &&
         isValidId(userId) &&
         isValidUserProfile(incoming(), userId) &&
-        incoming().uid == existing().uid;
+        incoming().uid == existing().uid &&
+        !hasFrozenProfileFieldChanges();
 
-      allow delete: if isOwner(userId) && isValidId(userId);
+      allow delete: if false;
 
       // Match History subcollection
       match /matches/{matchId} {
@@ -158,7 +197,10 @@ service cloud.firestore {
           isValidMatchRecord(incoming(), userId);
         // Matches are immutable once completed
         allow update: if false;
-        allow delete: if isOwner(userId) && isValidId(matchId);
+        allow delete: if isOwner(userId) &&
+          isValidId(matchId) &&
+          ('opponentType' in existing()) &&
+          existing().opponentType in ['ai', 'pvp'];
       }
 
       // Saved Game States subcollection

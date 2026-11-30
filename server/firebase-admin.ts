@@ -1,0 +1,548 @@
+import {
+  applicationDefault,
+  cert,
+  getApps,
+  initializeApp,
+  type App,
+  type ServiceAccount
+} from 'firebase-admin/app';
+import { getAuth, type Auth, type DecodedIdToken } from 'firebase-admin/auth';
+import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import firebaseConfig from '../firebase-applet-config.json';
+import { type GameVariant, type PieceColor, getRankTier } from '../lib/xiangqi-types';
+import type { UserProfileData } from '../lib/firebase';
+
+const ADMIN_APP_NAME = 'xiangqi-server-admin';
+const FIRESTORE_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+const MAX_ID_TOKEN_LENGTH = 8192;
+const FIRESTORE_MIN_ELO = 500;
+const FIRESTORE_MAX_ELO = 4000;
+const DEFAULT_ELO = 1200;
+
+export interface VerifiedFirebaseUser {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL: string | null;
+  isAnonymous: boolean;
+}
+
+export interface RankedMatchPlayerInput {
+  uid: string;
+  name: string;
+  email?: string | null;
+  photoURL?: string | null;
+  isAnonymous?: boolean;
+  fallbackElo: number;
+}
+
+export interface PersistRankedMatchParams {
+  matchId: string;
+  roomCode: string;
+  variant: GameVariant;
+  winner: PieceColor | 'draw';
+  movesCount: number;
+  durationSeconds: number;
+  pgn?: string;
+  red: RankedMatchPlayerInput;
+  black: RankedMatchPlayerInput;
+  playedAt?: string;
+}
+
+export interface FirebaseAdminAdapter {
+  verifyIdToken(token: string): Promise<VerifiedFirebaseUser | null>;
+  getUserElo?(uid: string, variant: GameVariant): Promise<number | null>;
+  persistRankedMatch(params: PersistRankedMatchParams): Promise<boolean>;
+}
+
+interface AdminContext {
+  app: App;
+  auth: Auth;
+  db: Firestore;
+}
+
+interface AdminSingletonState {
+  ctx: AdminContext | null;
+  unavailable: boolean;
+  warnedNoCreds: boolean;
+}
+
+const globalForFirebaseAdmin = globalThis as unknown as {
+  __xiangqiFirebaseAdmin?: AdminSingletonState;
+};
+
+function getAdminSingletonState(): AdminSingletonState {
+  if (!globalForFirebaseAdmin.__xiangqiFirebaseAdmin) {
+    globalForFirebaseAdmin.__xiangqiFirebaseAdmin = {
+      ctx: null,
+      unavailable: false,
+      warnedNoCreds: false
+    };
+  }
+  return globalForFirebaseAdmin.__xiangqiFirebaseAdmin;
+}
+
+function clampFirestoreElo(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_ELO;
+  }
+  return Math.min(FIRESTORE_MAX_ELO, Math.max(FIRESTORE_MIN_ELO, Math.round(value)));
+}
+
+function resolveFirestoreInstance(app: App): Firestore {
+  const configuredDbId =
+    process.env.FIREBASE_DATABASE_ID?.trim() || firebaseConfig.firestoreDatabaseId;
+  if (configuredDbId && configuredDbId !== '(default)') {
+    return getFirestore(app, configuredDbId);
+  }
+  return getFirestore(app);
+}
+
+function getLazyAdminContext(): AdminContext | null {
+  const state = getAdminSingletonState();
+  if (state.ctx) return state.ctx;
+  if (state.unavailable) return null;
+
+  const existingApp = getApps().find((a) => a.name === ADMIN_APP_NAME);
+  if (existingApp) {
+    state.ctx = {
+      app: existingApp,
+      auth: getAuth(existingApp),
+      db: resolveFirestoreInstance(existingApp)
+    };
+    return state.ctx;
+  }
+
+  const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (rawServiceAccount) {
+    try {
+      const parsed: unknown = JSON.parse(rawServiceAccount);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Service account JSON must be an object');
+      }
+      const obj = parsed as Record<string, unknown>;
+      const rawProjectId =
+        (typeof obj.project_id === 'string' && obj.project_id.trim()) ||
+        (typeof obj.projectId === 'string' && obj.projectId.trim()) ||
+        process.env.FIREBASE_PROJECT_ID?.trim() ||
+        firebaseConfig.projectId ||
+        'cotuong-d864b';
+      const rawClientEmail =
+        (typeof obj.client_email === 'string' && obj.client_email.trim()) ||
+        (typeof obj.clientEmail === 'string' && obj.clientEmail.trim()) ||
+        '';
+      const rawPrivateKey =
+        (typeof obj.private_key === 'string' && obj.private_key) ||
+        (typeof obj.privateKey === 'string' && obj.privateKey) ||
+        '';
+
+      if (!rawClientEmail || !rawPrivateKey) {
+        throw new Error('Missing client_email or private_key in FIREBASE_SERVICE_ACCOUNT_JSON');
+      }
+
+      const serviceAccount: ServiceAccount = {
+        projectId: rawProjectId,
+        clientEmail: rawClientEmail,
+        privateKey: rawPrivateKey.replace(/\\n/g, '\n')
+      };
+
+      const app = initializeApp(
+        {
+          credential: cert(serviceAccount),
+          projectId: rawProjectId
+        },
+        ADMIN_APP_NAME
+      );
+
+      state.ctx = {
+        app,
+        auth: getAuth(app),
+        db: resolveFirestoreInstance(app)
+      };
+      return state.ctx;
+    } catch {
+      if (!state.warnedNoCreds) {
+        state.warnedNoCreds = true;
+        console.warn(
+          '[firebase-admin] Failed to initialize from FIREBASE_SERVICE_ACCOUNT_JSON. Running without server-side Firestore Elo persistence.'
+        );
+      }
+      state.unavailable = true;
+      return null;
+    }
+  }
+
+  const hasAdcSignal =
+    Boolean(process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim()) ||
+    Boolean(process.env.K_SERVICE?.trim()) ||
+    process.env.FIREBASE_USE_ADC === 'true';
+
+  if (hasAdcSignal) {
+    try {
+      const projectId =
+        process.env.FIREBASE_PROJECT_ID?.trim() ||
+        process.env.GOOGLE_CLOUD_PROJECT?.trim() ||
+        process.env.GCLOUD_PROJECT?.trim() ||
+        firebaseConfig.projectId ||
+        'cotuong-d864b';
+
+      const app = initializeApp(
+        {
+          credential: applicationDefault(),
+          projectId
+        },
+        ADMIN_APP_NAME
+      );
+
+      state.ctx = {
+        app,
+        auth: getAuth(app),
+        db: resolveFirestoreInstance(app)
+      };
+      return state.ctx;
+    } catch {
+      if (!state.warnedNoCreds) {
+        state.warnedNoCreds = true;
+        console.warn(
+          '[firebase-admin] Failed to initialize via Application Default Credentials. Running without server-side Firestore Elo persistence.'
+        );
+      }
+      state.unavailable = true;
+      return null;
+    }
+  }
+
+  if (!state.warnedNoCreds) {
+    state.warnedNoCreds = true;
+    console.warn(
+      '[firebase-admin] No Firebase Admin credentials configured (set FIREBASE_SERVICE_ACCOUNT_JSON or ADC). Running without server-side Firestore Elo persistence.'
+    );
+  }
+  state.unavailable = true;
+  return null;
+}
+
+function buildDefaultUserProfile(player: RankedMatchPlayerInput, nowIso: string): UserProfileData {
+  const defaultTier = getRankTier(DEFAULT_ELO).tier;
+  const safeName = (player.name?.trim() || 'Kỳ thủ').slice(0, 90);
+  const safeEmail =
+    typeof player.email === 'string' && player.email.trim().length > 0
+      ? player.email.trim().slice(0, 100)
+      : null;
+  const safePhoto =
+    typeof player.photoURL === 'string' && player.photoURL.length <= 480 ? player.photoURL : null;
+
+  return {
+    uid: player.uid,
+    email: safeEmail,
+    displayName: safeName,
+    photoURL: safePhoto,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    isAnonymous: Boolean(player.isAnonymous),
+    elo: DEFAULT_ELO,
+    eloStandard: DEFAULT_ELO,
+    eloJieqi: DEFAULT_ELO,
+    rankTier: defaultTier,
+    rankTierStandard: defaultTier,
+    rankTierJieqi: defaultTier,
+    gamesPlayed: 0,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+    winRate: 0,
+    gamesPlayedStandard: 0,
+    winsStandard: 0,
+    lossesStandard: 0,
+    drawsStandard: 0,
+    winRateStandard: 0,
+    gamesPlayedJieqi: 0,
+    winsJieqi: 0,
+    lossesJieqi: 0,
+    drawsJieqi: 0,
+    winRateJieqi: 0
+  };
+}
+
+function buildPlayerUpdatePayload(
+  existing: Partial<UserProfileData>,
+  isJieqi: boolean,
+  nextElo: number,
+  result: 'win' | 'loss' | 'draw',
+  nowIso: string
+): Partial<UserProfileData> {
+  const won = result === 'win';
+  const lost = result === 'loss';
+  const drew = result === 'draw';
+
+  const gamesPlayed = (existing.gamesPlayed ?? 0) + 1;
+  const wins = (existing.wins ?? 0) + (won ? 1 : 0);
+  const losses = (existing.losses ?? 0) + (lost ? 1 : 0);
+  const draws = (existing.draws ?? 0) + (drew ? 1 : 0);
+  const winRate = gamesPlayed > 0 ? Math.round((wins / gamesPlayed) * 100) : 0;
+  const nextTier = getRankTier(nextElo).tier;
+
+  if (isJieqi) {
+    const gamesPlayedJieqi = (existing.gamesPlayedJieqi ?? 0) + 1;
+    const winsJieqi = (existing.winsJieqi ?? 0) + (won ? 1 : 0);
+    const lossesJieqi = (existing.lossesJieqi ?? 0) + (lost ? 1 : 0);
+    const drawsJieqi = (existing.drawsJieqi ?? 0) + (drew ? 1 : 0);
+    const winRateJieqi =
+      gamesPlayedJieqi > 0 ? Math.round((winsJieqi / gamesPlayedJieqi) * 100) : 0;
+
+    return {
+      eloJieqi: nextElo,
+      rankTierJieqi: nextTier,
+      gamesPlayedJieqi,
+      winsJieqi,
+      lossesJieqi,
+      drawsJieqi,
+      winRateJieqi,
+      gamesPlayed,
+      wins,
+      losses,
+      draws,
+      winRate,
+      updatedAt: nowIso
+    };
+  }
+
+  const gamesPlayedStandard = (existing.gamesPlayedStandard ?? existing.gamesPlayed ?? 0) + 1;
+  const winsStandard = (existing.winsStandard ?? existing.wins ?? 0) + (won ? 1 : 0);
+  const lossesStandard = (existing.lossesStandard ?? existing.losses ?? 0) + (lost ? 1 : 0);
+  const drawsStandard = (existing.drawsStandard ?? existing.draws ?? 0) + (drew ? 1 : 0);
+  const winRateStandard =
+    gamesPlayedStandard > 0 ? Math.round((winsStandard / gamesPlayedStandard) * 100) : 0;
+
+  return {
+    elo: nextElo,
+    eloStandard: nextElo,
+    rankTier: nextTier,
+    rankTierStandard: nextTier,
+    gamesPlayedStandard,
+    winsStandard,
+    lossesStandard,
+    drawsStandard,
+    winRateStandard,
+    gamesPlayed,
+    wins,
+    losses,
+    draws,
+    winRate,
+    updatedAt: nowIso
+  };
+}
+
+export async function verifyFirebaseIdToken(token: string): Promise<VerifiedFirebaseUser | null> {
+  if (typeof token !== 'string') return null;
+  const trimmed = token.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_ID_TOKEN_LENGTH) {
+    return null;
+  }
+
+  const ctx = getLazyAdminContext();
+  if (!ctx) return null;
+
+  try {
+    const decoded: DecodedIdToken = await ctx.auth.verifyIdToken(trimmed);
+    if (!decoded || typeof decoded.uid !== 'string' || !FIRESTORE_ID_REGEX.test(decoded.uid)) {
+      return null;
+    }
+    return {
+      uid: decoded.uid,
+      email: typeof decoded.email === 'string' ? decoded.email : null,
+      displayName: typeof decoded.name === 'string' ? decoded.name : null,
+      photoURL: typeof decoded.picture === 'string' ? decoded.picture : null,
+      isAnonymous: decoded.firebase?.sign_in_provider === 'anonymous'
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getUserEloFromFirestore(
+  uid: string,
+  variant: GameVariant
+): Promise<number | null> {
+  if (typeof uid !== 'string' || !FIRESTORE_ID_REGEX.test(uid)) {
+    return null;
+  }
+
+  const ctx = getLazyAdminContext();
+  if (!ctx) return null;
+
+  try {
+    const snap = await ctx.db.collection('users').doc(uid).get();
+    if (!snap.exists) {
+      return DEFAULT_ELO;
+    }
+    const data = (snap.data() || {}) as Partial<UserProfileData>;
+    const rawElo =
+      variant === 'jieqi'
+        ? (data.eloJieqi ?? DEFAULT_ELO)
+        : (data.eloStandard ?? data.elo ?? DEFAULT_ELO);
+    return clampFirestoreElo(rawElo);
+  } catch {
+    return null;
+  }
+}
+
+export async function persistRankedMatchTransaction(
+  params: PersistRankedMatchParams
+): Promise<boolean> {
+  if (!params.red?.uid || !params.black?.uid) {
+    return false;
+  }
+  if (params.red.uid === params.black.uid) {
+    return false;
+  }
+  if (
+    !FIRESTORE_ID_REGEX.test(params.red.uid) ||
+    !FIRESTORE_ID_REGEX.test(params.black.uid) ||
+    !FIRESTORE_ID_REGEX.test(params.matchId)
+  ) {
+    return false;
+  }
+
+  const ctx = getLazyAdminContext();
+  if (!ctx) return false;
+
+  const isJieqi = params.variant === 'jieqi';
+  const nowIso = (params.playedAt || new Date().toISOString()).slice(0, 64);
+
+  try {
+    return await ctx.db.runTransaction(async (tx) => {
+      const redUserRef = ctx.db.collection('users').doc(params.red.uid);
+      const blackUserRef = ctx.db.collection('users').doc(params.black.uid);
+      const redMatchRef = redUserRef.collection('matches').doc(params.matchId);
+      const blackMatchRef = blackUserRef.collection('matches').doc(params.matchId);
+
+      const [redSnap, blackSnap, redMatchSnap, blackMatchSnap] = await Promise.all([
+        tx.get(redUserRef),
+        tx.get(blackUserRef),
+        tx.get(redMatchRef),
+        tx.get(blackMatchRef)
+      ]);
+
+      if (redMatchSnap.exists || blackMatchSnap.exists) {
+        return false;
+      }
+
+      const redDefaults = buildDefaultUserProfile(params.red, nowIso);
+      const blackDefaults = buildDefaultUserProfile(params.black, nowIso);
+
+      const redData: Partial<UserProfileData> = redSnap.exists
+        ? ((redSnap.data() || {}) as Partial<UserProfileData>)
+        : redDefaults;
+      const blackData: Partial<UserProfileData> = blackSnap.exists
+        ? ((blackSnap.data() || {}) as Partial<UserProfileData>)
+        : blackDefaults;
+
+      const curRedElo = clampFirestoreElo(
+        isJieqi
+          ? (redData.eloJieqi ?? DEFAULT_ELO)
+          : (redData.eloStandard ?? redData.elo ?? DEFAULT_ELO)
+      );
+      const curBlackElo = clampFirestoreElo(
+        isJieqi
+          ? (blackData.eloJieqi ?? DEFAULT_ELO)
+          : (blackData.eloStandard ?? blackData.elo ?? DEFAULT_ELO)
+      );
+
+      const rScore = params.winner === 'r' ? 1 : params.winner === 'draw' ? 0.5 : 0;
+      const expectedRed = 1 / (1 + Math.pow(10, (curBlackElo - curRedElo) / 400));
+      const redDelta = Math.round(32 * (rScore - expectedRed));
+      const blackDelta = -redDelta;
+
+      const nextRedElo = clampFirestoreElo(curRedElo + redDelta);
+      const nextBlackElo = clampFirestoreElo(curBlackElo + blackDelta);
+
+      const redResult: 'win' | 'loss' | 'draw' =
+        params.winner === 'draw' ? 'draw' : params.winner === 'r' ? 'win' : 'loss';
+      const blackResult: 'win' | 'loss' | 'draw' =
+        params.winner === 'draw' ? 'draw' : params.winner === 'b' ? 'win' : 'loss';
+
+      const redUpdate = buildPlayerUpdatePayload(redData, isJieqi, nextRedElo, redResult, nowIso);
+      const blackUpdate = buildPlayerUpdatePayload(
+        blackData,
+        isJieqi,
+        nextBlackElo,
+        blackResult,
+        nowIso
+      );
+
+      if (!redSnap.exists) {
+        tx.set(redUserRef, { ...redDefaults, ...redUpdate });
+      } else {
+        tx.set(redUserRef, redUpdate, { merge: true });
+      }
+
+      if (!blackSnap.exists) {
+        tx.set(blackUserRef, { ...blackDefaults, ...blackUpdate });
+      } else {
+        tx.set(blackUserRef, blackUpdate, { merge: true });
+      }
+
+      const safeMovesCount = Math.max(0, Math.floor(params.movesCount || 0));
+      const safeDurationSeconds = Math.max(0, Math.floor(params.durationSeconds || 0));
+      const safePgn =
+        typeof params.pgn === 'string' && params.pgn.trim().length > 0
+          ? params.pgn.slice(0, 10000)
+          : undefined;
+
+      const redMatchDoc: Record<string, unknown> = {
+        userId: params.red.uid,
+        opponentName: (params.black.name?.trim() || 'Kỳ thủ Online').slice(0, 90),
+        opponentType: 'online',
+        playerColor: 'r',
+        result: redResult,
+        movesCount: safeMovesCount,
+        durationSeconds: safeDurationSeconds,
+        date: nowIso,
+        eloChange: redDelta,
+        finalElo: nextRedElo,
+        variant: isJieqi ? 'jieqi' : 'standard'
+      };
+      if (safePgn) {
+        redMatchDoc.pgn = safePgn;
+      }
+
+      const blackMatchDoc: Record<string, unknown> = {
+        userId: params.black.uid,
+        opponentName: (params.red.name?.trim() || 'Kỳ thủ Online').slice(0, 90),
+        opponentType: 'online',
+        playerColor: 'b',
+        result: blackResult,
+        movesCount: safeMovesCount,
+        durationSeconds: safeDurationSeconds,
+        date: nowIso,
+        eloChange: blackDelta,
+        finalElo: nextBlackElo,
+        variant: isJieqi ? 'jieqi' : 'standard'
+      };
+      if (safePgn) {
+        blackMatchDoc.pgn = safePgn;
+      }
+
+      tx.set(redMatchRef, redMatchDoc);
+      tx.set(blackMatchRef, blackMatchDoc);
+
+      return true;
+    });
+  } catch (err) {
+    const code =
+      err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+        ? err.code
+        : 'unknown';
+    console.warn(`[firebase-admin] Ranked match persistence failed (${code}).`);
+    return false;
+  }
+}
+
+export function createDefaultFirebaseAdminAdapter(): FirebaseAdminAdapter {
+  return {
+    verifyIdToken: verifyFirebaseIdToken,
+    getUserElo: getUserEloFromFirestore,
+    persistRankedMatch: persistRankedMatchTransaction
+  };
+}

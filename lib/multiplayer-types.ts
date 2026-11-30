@@ -1,4 +1,13 @@
-import { PieceColor, Move, MoveRecord, MoveNotation, RankTier, GameVariant } from './xiangqi-types';
+import {
+  PieceColor,
+  Move,
+  MoveRecord,
+  MoveNotation,
+  RankTier,
+  GameVariant,
+  INITIAL_BOARD
+} from './xiangqi-types';
+import { createInitialJieqiVisibleBoard } from './jieqi-rules';
 
 export interface PlayerInfo {
   id: string;
@@ -81,9 +90,10 @@ export interface RoomState {
 }
 
 export type ClientMessage =
+  | { type: 'AUTH_IDENTIFY'; idToken: string | null }
   | { type: 'LOBBY_LIST' }
-  | { type: 'ROOM_CREATE'; hostName: string; hostColor?: 'r' | 'b' | 'random'; timeLimit: number; isPublic: boolean; isRanked?: boolean; playerElo?: number; variant?: GameVariant; matchmake?: boolean }
-  | { type: 'ROOM_JOIN'; roomCode: string; playerName: string; playerToken?: string; asSpectator?: boolean; playerElo?: number }
+  | { type: 'ROOM_CREATE'; hostName: string; hostColor?: 'r' | 'b' | 'random'; timeLimit: number; isPublic: boolean; isRanked?: boolean; playerElo?: number; variant?: GameVariant; matchmake?: boolean; idToken?: string }
+  | { type: 'ROOM_JOIN'; roomCode: string; playerName: string; playerToken?: string; asSpectator?: boolean; playerElo?: number; idToken?: string }
   | { type: 'ROOM_LEAVE' }
   | { type: 'MOVE_MAKE'; move: Move }
   | { type: 'DRAW_OFFER' }
@@ -95,6 +105,9 @@ export type ClientMessage =
   | { type: 'PING' };
 
 export type ServerMessage =
+  | { type: 'AUTH_OK'; uid: string }
+  | { type: 'ELO_PERSISTED'; roomCode?: string; matchId?: string }
+  | { type: 'ROOM_LEFT'; reason?: string }
   | { type: 'LOBBY_ROOMS'; rooms: PublicRoomSummary[] }
   | { type: 'LEADERBOARD_DATA'; leaderboard: LeaderboardEntry[] }
   | { type: 'ROOM_JOINED'; roomCode: string; playerToken: string; playerColor: PieceColor; isSpectator: boolean; roomState: RoomState }
@@ -109,7 +122,8 @@ export type ServerMessage =
       redTimer: number;
       blackTimer: number;
       turnTimer?: number;
-      moveHistory: MoveRecord[];
+      lastMoveRecord: MoveRecord;
+      moveCount: number;
       byColor: PieceColor;
       capturedPiece: string | null;
       revealedPiece?: string | null;
@@ -121,4 +135,124 @@ export type ServerMessage =
   | { type: 'DRAW_DECLINED' }
   | { type: 'GAME_OVER'; winner: PieceColor | 'draw'; reason: string; redEloDelta?: number; blackEloDelta?: number }
   | { type: 'OPPONENT_PRESENCE'; connected: boolean; graceSeconds?: number }
+  | { type: 'PONG' }
   | { type: 'ERROR'; message: string };
+
+export const CLIENT_ID_REGEX = /^[a-zA-Z0-9_-]{8,128}$/;
+
+function cloneBoardMatrix(board: (string | null)[][]): (string | null)[][] {
+  return board.map((row) => [...row]);
+}
+
+function isValidBoardMatrix(board: unknown): board is (string | null)[][] {
+  return (
+    Array.isArray(board) &&
+    board.length === 10 &&
+    board.every((row) => Array.isArray(row) && row.length === 9)
+  );
+}
+
+function isValidBoardCoord(r: unknown, c: unknown): boolean {
+  return (
+    typeof r === 'number' &&
+    typeof c === 'number' &&
+    Number.isInteger(r) &&
+    Number.isInteger(c) &&
+    r >= 0 &&
+    r < 10 &&
+    c >= 0 &&
+    c < 9
+  );
+}
+
+export function stripMoveRecordSnapshots(record: MoveRecord): MoveRecord {
+  const cleanMove: Move = record.move
+    ? {
+        fromR: record.move.fromR,
+        fromC: record.move.fromC,
+        toR: record.move.toR,
+        toC: record.move.toC
+      }
+    : record.move;
+  const stripped: MoveRecord = {
+    move: cleanMove,
+    piece: record.piece,
+    captured: record.captured,
+    notation: record.notation
+  };
+  if (record.revealedPiece !== undefined) {
+    stripped.revealedPiece = record.revealedPiece;
+  }
+  if (record.capturedActual !== undefined) {
+    stripped.capturedActual = record.capturedActual;
+  }
+  return stripped;
+}
+
+export function reconstructMoveHistorySnapshots(
+  moveHistory: MoveRecord[],
+  variant: GameVariant = 'standard'
+): MoveRecord[] {
+  if (!Array.isArray(moveHistory) || moveHistory.length === 0) {
+    return [];
+  }
+
+  let cur: (string | null)[][] =
+    variant === 'jieqi'
+      ? createInitialJieqiVisibleBoard()
+      : cloneBoardMatrix(INITIAL_BOARD);
+
+  return moveHistory.map((rec) => {
+    const existing = rec.boardSnapshot || rec.boardAfter;
+    if (isValidBoardMatrix(existing)) {
+      cur = cloneBoardMatrix(existing);
+      return {
+        ...rec,
+        boardSnapshot: cloneBoardMatrix(cur)
+      };
+    }
+
+    const move = rec.move;
+    if (
+      move &&
+      isValidBoardCoord(move.fromR, move.fromC) &&
+      isValidBoardCoord(move.toR, move.toC)
+    ) {
+      const revealed = rec.revealedPiece !== undefined ? rec.revealedPiece : move.revealedPiece;
+      const moving =
+        variant === 'jieqi'
+          ? revealed || cur[move.fromR][move.fromC] || rec.piece || null
+          : cur[move.fromR][move.fromC] || rec.piece || null;
+      cur[move.fromR][move.fromC] = null;
+      cur[move.toR][move.toC] = moving;
+    }
+
+    return {
+      ...rec,
+      boardSnapshot: cloneBoardMatrix(cur)
+    };
+  });
+}
+
+export function applyMoveBroadcastRecord(
+  prevHistory: MoveRecord[],
+  lastMoveRecord: MoveRecord,
+  board: (string | null)[][],
+  moveCount: number
+): MoveRecord[] {
+  const recordWithSnapshot: MoveRecord = {
+    ...stripMoveRecordSnapshots(lastMoveRecord),
+    boardSnapshot: cloneBoardMatrix(board)
+  };
+
+  if (Number.isInteger(moveCount) && moveCount >= 1) {
+    if (prevHistory.length === moveCount - 1) {
+      return [...prevHistory, recordWithSnapshot];
+    }
+    if (prevHistory.length >= moveCount) {
+      return [...prevHistory.slice(0, moveCount - 1), recordWithSnapshot];
+    }
+  }
+
+  return [...prevHistory, recordWithSnapshot];
+}

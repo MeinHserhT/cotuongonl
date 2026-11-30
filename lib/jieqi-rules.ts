@@ -35,6 +35,20 @@ function shuffleArray<T>(arr: T[]): T[] {
 }
 
 /**
+ * Tạo trạng thái mặt ngửa/úp ban đầu của bàn Cờ Úp từ INITIAL_ROLE_BOARD
+ * (2 quân Tướng ngửa tại (0,4)/(9,4), 15 quân úp mỗi bên).
+ */
+export function createInitialJieqiVisibleBoard(): (string | null)[][] {
+  return INITIAL_ROLE_BOARD.map((row, r) =>
+    row.map((role) => {
+      if (!role) return null;
+      const color: PieceColor = r <= 4 ? 'b' : 'r';
+      return role === 'k' ? `${color}_k` : `${color}_u`;
+    })
+  );
+}
+
+/**
  * Khởi tạo bàn cờ Cờ Úp (Jieqi):
  * - 2 quân Tướng (r_k và b_k) ngửa tại vị trí cung ban đầu.
  * - 15 quân còn lại mỗi bên được xáo trộn ngẫu nhiên và đặt úp (r_u / b_u).

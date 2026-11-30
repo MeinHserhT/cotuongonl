@@ -128,6 +128,7 @@ export function UnifiedGameConsole({
   chatMessages = [],
   onSendMessage,
   spectatorCount = 0,
+  isSpectator = false,
   colorMode = 'dark',
   isCollapsed = false,
   onToggleCollapse,
@@ -464,58 +465,84 @@ export function UnifiedGameConsole({
         }`}
       >
         {isOnlineGame ? (
-          <>
-            {drawOfferedByOpponent ? (
-              <button
-                onClick={onAcceptDraw}
-                className="flex-1 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+          isSpectator ? (
+            <div className="w-full flex items-center justify-between gap-2">
+              <span
+                className={`text-xs font-semibold flex items-center gap-1.5 ${
+                  isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'
+                }`}
               >
-                <Handshake className="w-3.5 h-3.5 shrink-0" />
-                <span>Đồng ý hòa</span>
-              </button>
-            ) : (
+                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                <span>Chế độ Khán giả</span>
+              </span>
+              {onLeaveRoom && (
+                <button
+                  onClick={onLeaveRoom}
+                  className={`py-1.5 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                    isDark
+                      ? 'border-[#36291E] bg-[#1F1812] text-[#EFE6D5] hover:bg-[#2A2018]'
+                      : 'border-[#D5DFDB] bg-[#FFFFFF] text-[#132226] hover:bg-[#E6ECEA]'
+                  }`}
+                >
+                  <LogOut className="w-3.5 h-3.5 shrink-0" />
+                  <span>Rời phòng</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              {drawOfferedByOpponent ? (
+                <button
+                  onClick={onAcceptDraw}
+                  className="flex-1 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <Handshake className="w-3.5 h-3.5 shrink-0" />
+                  <span>Đồng ý hòa</span>
+                </button>
+              ) : (
+                <button
+                  onClick={onOfferDraw}
+                  disabled={isGameOver}
+                  className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${
+                    isDark
+                      ? 'border-[#36291E] bg-[#1F1812] text-[#EFE6D5] hover:bg-[#2A2018]'
+                      : 'border-[#D5DFDB] bg-[#FFFFFF] text-[#132226] hover:bg-[#E6ECEA]'
+                  }`}
+                >
+                  <Handshake className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
+                  <span>Cầu hòa</span>
+                </button>
+              )}
+
               <button
-                onClick={onOfferDraw}
-                disabled={isGameOver}
+                onClick={onResign}
+                disabled={!canResign}
                 className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${
                   isDark
-                    ? 'border-[#36291E] bg-[#1F1812] text-[#EFE6D5] hover:bg-[#2A2018]'
-                    : 'border-[#D5DFDB] bg-[#FFFFFF] text-[#132226] hover:bg-[#E6ECEA]'
+                    ? 'border-red-900/50 bg-red-950/30 text-red-300 hover:bg-red-950/50'
+                    : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
                 }`}
               >
-                <Handshake className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
-                <span>Cầu hòa</span>
+                <Flag className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                <span>Xin thua</span>
               </button>
-            )}
 
-            <button
-              onClick={onResign}
-              disabled={!canResign}
-              className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${
-                isDark
-                  ? 'border-red-900/50 bg-red-950/30 text-red-300 hover:bg-red-950/50'
-                  : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
-              }`}
-            >
-              <Flag className="w-3.5 h-3.5 text-red-500 shrink-0" />
-              <span>Xin thua</span>
-            </button>
-
-            {isGameOver && (
-              <button
-                onClick={onRequestRematch}
-                disabled={myRematchRequested}
-                className={`flex-1 py-2 px-3 rounded-lg text-white font-semibold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${
-                  isDark ? 'bg-[#D97706] hover:bg-amber-500' : 'bg-[#0F766E] hover:bg-teal-600'
-                }`}
-              >
-                <Swords className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">
-                  {rematchRequestedByOpponent ? 'Chấp nhận đấu lại' : 'Đấu lại'}
-                </span>
-              </button>
-            )}
-          </>
+              {isGameOver && (
+                <button
+                  onClick={onRequestRematch}
+                  disabled={myRematchRequested}
+                  className={`flex-1 py-2 px-3 rounded-lg text-white font-semibold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${
+                    isDark ? 'bg-[#D97706] hover:bg-amber-500' : 'bg-[#0F766E] hover:bg-teal-600'
+                  }`}
+                >
+                  <Swords className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {rematchRequestedByOpponent ? 'Chấp nhận đấu lại' : 'Đấu lại'}
+                  </span>
+                </button>
+              )}
+            </>
+          )
         ) : (
           <>
             <button
