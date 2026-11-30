@@ -6,12 +6,19 @@ import {
   Move,
   MoveNotation,
   MoveRecord,
+  BotDifficulty,
+  GameVariant,
   INITIAL_BOARD,
   BOARD_THEME_LABELS,
   boardToFen
 } from '@/lib/xiangqi-types';
 import { formatNotation, isKingInCheck } from '@/lib/xiangqi-rules';
 import { OPENING_CATALOG } from '@/lib/xiangqi-openings';
+import {
+  serializeMovesCompact,
+  replaySavedGame,
+  type LocalUndoSnapshot
+} from '@/lib/game-serialization';
 import { AudioEngine } from '@/lib/audio';
 import { useAuth } from '@/hooks/useAuth';
 import { useXiangqiSocket } from '@/hooks/useXiangqiSocket';
@@ -210,7 +217,7 @@ export default function XiangqiPage() {
   }, [showToast]);
 
   const handlePerpetualCheckWarning = useCallback((count: number, color: PieceColor) => {
-    showToast(`Cảnh báo: Bên ${color === 'r' ? 'Đỏ' : 'Đen'} đã chiếu lần thứ ${count} cùng vị trí! Chiếu quá 3 lần sẽ bị tính Hòa.`);
+    showToast(`Cảnh báo: Bên ${color === 'r' ? 'Đỏ' : 'Đen'} đã lặp lại thế chiếu lần thứ ${count}! Lặp lại lần thứ 3 sẽ bị xử Thua.`);
   }, [showToast]);
 
   // Start Game Mode Selection Pop-up (opens automatically every time the page is freshly entered)
@@ -275,6 +282,7 @@ export default function XiangqiPage() {
   const [resignModalOpen, setResignModalOpen] = useState<boolean>(false);
   const [isOnlineModalOpen, setIsOnlineModalOpen] = useState<boolean>(false);
   const [lobbyInitialTab, setLobbyInitialTab] = useState<'lobby' | 'ranked' | 'create' | 'leaderboard' | 'code'>('ranked');
+  const [initialRoomCode, setInitialRoomCode] = useState<string>('');
   const [settingsModalOpen, setSettingsModalOpen] = useState<boolean>(false);
   const [colorMode, setColorMode] = useState<'dark' | 'light'>('dark');
 
@@ -302,8 +310,15 @@ export default function XiangqiPage() {
         if (statsJq) setLocalStatsJieqi(JSON.parse(statsJq));
 
         const params = new URLSearchParams(window.location.search);
-        if (params.get('room')) {
+        const rawRoom = params.get('room');
+        if (rawRoom) {
+          const cleanCode = rawRoom.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6);
+          if (cleanCode) {
+            setInitialRoomCode(cleanCode);
+            setLobbyInitialTab('code');
+          }
           setStartMenuOpen(false);
+          setIsConsoleDocked(true);
           setIsOnlineModalOpen(true);
         }
       } catch {
@@ -376,6 +391,7 @@ export default function XiangqiPage() {
   const prevOnlineRoomKeyRef = useRef<string | null>(null);
   const recordedOnlineMatchIdRef = useRef<string | null>(null);
   const dismissedOnlineModalMatchRef = useRef<string | null>(null);
+  const playedAudioMatchKeyRef = useRef<string | null>(null);
 
   const capturedViewer: PieceColor | 'spectator' =
     game.gameMode === 'online'
@@ -392,6 +408,7 @@ export default function XiangqiPage() {
       prevOnlineRoomKeyRef.current = null;
       recordedOnlineMatchIdRef.current = null;
       dismissedOnlineModalMatchRef.current = null;
+      playedAudioMatchKeyRef.current = null;
       return;
     }
     const rs = socket.roomState;
@@ -508,8 +525,13 @@ export default function XiangqiPage() {
 
       // Hiển thị modal kết thúc ván nếu người xem chưa chủ động đóng popup
       if (dismissedOnlineModalMatchRef.current !== matchKey) {
+        const shouldPlayAudio = playedAudioMatchKeyRef.current !== matchKey;
+        if (shouldPlayAudio) {
+          playedAudioMatchKeyRef.current = matchKey;
+        }
+
         if (isSpec) {
-          audio.current?.playDraw();
+          if (shouldPlayAudio) audio.current?.playDraw();
           g.setModalData({
             title:
               winner === 'draw'
@@ -529,7 +551,7 @@ export default function XiangqiPage() {
             eloDelta: undefined
           });
         } else if (winner === 'draw') {
-          audio.current?.playDraw();
+          if (shouldPlayAudio) audio.current?.playDraw();
           g.setModalData({
             title: 'Hòa Cờ',
             desc: rs.gameOverReason || 'Hai bên đã đồng ý hòa ván đấu.',
@@ -538,8 +560,10 @@ export default function XiangqiPage() {
             eloDelta: delta
           });
         } else if (winner === myC) {
-          audio.current?.playVictory();
-          g.triggerBoardShake('check');
+          if (shouldPlayAudio) {
+            audio.current?.playVictory();
+            g.triggerBoardShake('check');
+          }
           g.setModalData({
             title: 'Chiến Thắng!',
             desc: rs.gameOverReason || 'Bạn đã giành chiến thắng vẻ vang!',
@@ -548,7 +572,7 @@ export default function XiangqiPage() {
             eloDelta: delta
           });
         } else {
-          audio.current?.playDefeat();
+          if (shouldPlayAudio) audio.current?.playDefeat();
           g.setModalData({
             title: 'Thất Bại',
             desc: rs.gameOverReason || 'Đối thủ đã giành chiến thắng.',
@@ -561,6 +585,7 @@ export default function XiangqiPage() {
     } else {
       recordedOnlineMatchIdRef.current = null;
       dismissedOnlineModalMatchRef.current = null;
+      playedAudioMatchKeyRef.current = null;
       g.setModalData(null);
     }
   }, [socket.roomState, socket.myColor, socket.isSpectator, user, profile?.elo, profile?.eloStandard, profile?.eloJieqi, localEloStandard, localEloJieqi, refreshProfile]);
@@ -756,7 +781,7 @@ export default function XiangqiPage() {
   const myRematchRequested =
     !socket.isSpectator && !!(rematchRequested && rematchRequested === socket.myColor);
 
-  // Save / Resume Game Cloud Actions
+  // Save / Resume Game Cloud Actions (compact 8-tuple movesJson + Jieqi variant/hiddenBoard)
   const handleSaveGame = async (name: string) => {
     if (!user) {
       setAuthModalOpen(true);
@@ -766,9 +791,11 @@ export default function XiangqiPage() {
     await saveGameState(user.uid, {
       name,
       gameMode: game.gameMode,
+      variant: game.variant,
       turn: game.turn,
       boardJson: JSON.stringify(game.board),
-      movesJson: JSON.stringify(game.moveHistory),
+      hiddenBoardJson: game.variant === 'jieqi' ? JSON.stringify(game.hiddenBoard) : null,
+      movesJson: serializeMovesCompact(game.moveHistory),
       capturedRed: displayedCapturedRed,
       capturedBlack: displayedCapturedBlack,
       difficulty: game.difficulty,
@@ -780,35 +807,53 @@ export default function XiangqiPage() {
 
   const handleResumeSavedGame = (savedGame: SavedGameData) => {
     try {
-      const loadedBoard = JSON.parse(savedGame.boardJson);
-      const loadedMoves = JSON.parse(savedGame.movesJson);
-      game.setBoard(loadedBoard);
-      game.setMoveHistory(loadedMoves);
-      game.setTurn(savedGame.turn);
-      const restoredCaps: import('@/hooks/useXiangqiGame').CapturedPieceRecord[] = [];
-      (savedGame.capturedRed || []).forEach((c, idx) => {
-        restoredCaps.push({
-          id: `saved_r_${idx}`,
-          actualCode: c,
-          capturedBy: 'b',
-          wasHidden: false
-        });
-      });
-      (savedGame.capturedBlack || []).forEach((c, idx) => {
-        restoredCaps.push({
-          id: `saved_b_${idx}`,
-          actualCode: c,
-          capturedBy: 'r',
-          wasHidden: false
-        });
-      });
-      game.setCapturedRecords(restoredCaps);
+      const savedVariant: GameVariant = savedGame.variant === 'jieqi' ? 'jieqi' : 'standard';
+      const parsedBoard = savedGame.boardJson
+        ? (JSON.parse(savedGame.boardJson) as (string | null)[][])
+        : null;
+      const parsedHidden = savedGame.hiddenBoardJson
+        ? (JSON.parse(savedGame.hiddenBoardJson) as (string | null)[][])
+        : null;
+
+      const replayed = replaySavedGame(
+        savedGame.movesJson || '[]',
+        savedVariant,
+        parsedHidden,
+        parsedBoard
+      );
+
+      const validModes = ['pve-red', 'pve-black', 'pvp'] as const;
+      const restoredMode: 'pve-red' | 'pve-black' | 'pvp' = validModes.includes(
+        savedGame.gameMode as (typeof validModes)[number]
+      )
+        ? (savedGame.gameMode as 'pve-red' | 'pve-black' | 'pvp')
+        : 'pve-red';
+
+      const validDiffs: BotDifficulty[] = ['easy', 'medium', 'hard', 'master'];
+      const restoredDiff = validDiffs.includes(savedGame.difficulty as BotDifficulty)
+        ? (savedGame.difficulty as BotDifficulty)
+        : undefined;
+
+      if (socket.roomState) {
+        socket.leaveRoom();
+      }
+
+      setStartMenuOpen(false);
+      setIsConsoleDocked(true);
       setHasSelectedMode(true);
-      game.setGameMode(savedGame.gameMode as any || 'pve-red');
-      if (savedGame.difficulty) game.setDifficulty(savedGame.difficulty as any);
-      if (savedGame.timeLimit) game.setTimeLimit(savedGame.timeLimit);
-      game.setIsGameOver(false);
-      game.setModalData(null);
+      game.restoreSavedGameState({
+        board: replayed.moveHistory.length > 0 ? replayed.board : (parsedBoard || replayed.board),
+        hiddenBoard: replayed.hiddenBoard,
+        variant: savedVariant,
+        turn: savedGame.turn || replayed.turn,
+        moveHistory: replayed.moveHistory,
+        capturedRecords: replayed.capturedRecords,
+        undoSnapshots: replayed.undoSnapshots,
+        gameMode: restoredMode,
+        difficulty: restoredDiff,
+        timeLimit: typeof savedGame.timeLimit === 'number' ? savedGame.timeLimit : undefined
+      });
+      matchStartedAtRef.current = Date.now();
       setIsConsoleCollapsed(true);
       setUserDrawerOpen(false);
       showToast(`Đã mở lại ván cờ "${savedGame.name}"!`);
@@ -848,8 +893,18 @@ export default function XiangqiPage() {
       socket.leaveRoom();
     }
 
+    const emptyHidden: (string | null)[][] = Array.from({ length: 10 }, () =>
+      Array<string | null>(9).fill(null)
+    );
     const workingBoard: (string | null)[][] = INITIAL_BOARD.map((row) => [...row]);
     const presetRecords: MoveRecord[] = [];
+    const presetUndoSnapshots: LocalUndoSnapshot[] = [
+      {
+        board: workingBoard.map((row) => [...row]),
+        hiddenBoard: emptyHidden.map((row) => [...row]),
+        capturedRecords: []
+      }
+    ];
     let currentSide: PieceColor = 'r';
 
     for (const move of preset.moves) {
@@ -869,17 +924,27 @@ export default function XiangqiPage() {
         notation,
         boardAfter: workingBoard.map((row) => [...row])
       });
+      presetUndoSnapshots.push({
+        board: workingBoard.map((row) => [...row]),
+        hiddenBoard: emptyHidden.map((row) => [...row]),
+        capturedRecords: []
+      });
       currentSide = nextSide;
     }
 
     setStartMenuOpen(false);
     setIsConsoleDocked(true);
     setHasSelectedMode(true);
-    game.startNewGame(preset.mode, 'standard');
-    game.setBoard(workingBoard);
-    game.setMoveHistory(presetRecords);
-    game.setTurn(currentSide);
-    game.setLastMove(presetRecords.length > 0 ? presetRecords[presetRecords.length - 1].move : null);
+    game.restoreSavedGameState({
+      board: workingBoard,
+      hiddenBoard: emptyHidden,
+      variant: 'standard',
+      turn: currentSide,
+      moveHistory: presetRecords,
+      capturedRecords: [],
+      undoSnapshots: presetUndoSnapshots,
+      gameMode: preset.mode
+    });
     matchStartedAtRef.current = Date.now();
     setIsConsoleCollapsed(true);
 
@@ -889,8 +954,47 @@ export default function XiangqiPage() {
     scrollToBoard();
   }, [socket, game, showToast, scrollToBoard]);
 
-  // Player Names & Info
+  // Explicit Side-Owner Player Names & Badges (prevents pve-black inversion)
   const isRedAtBottom = !game.isFlipped;
+  const aiLabel = `Máy (${game.difficulty.toUpperCase()})`;
+  const humanDisplayName = user?.displayName || 'Bạn';
+
+  const redOwnerName =
+    game.gameMode === 'online'
+      ? socket.roomState?.redPlayer?.name || (socket.myColor === 'r' && !socket.isSpectator ? 'Bạn' : 'Bên Đỏ')
+      : game.gameMode === 'pvp'
+      ? 'Người chơi 1 (Đỏ)'
+      : game.gameMode === 'pve-black'
+      ? aiLabel
+      : humanDisplayName;
+
+  const blackOwnerName =
+    game.gameMode === 'online'
+      ? socket.roomState?.blackPlayer?.name || (socket.myColor === 'b' && !socket.isSpectator ? 'Bạn' : 'Bên Đen')
+      : game.gameMode === 'pvp'
+      ? 'Người chơi 2 (Đen)'
+      : game.gameMode === 'pve-red'
+      ? aiLabel
+      : humanDisplayName;
+
+  const redBadgeLabel =
+    game.gameMode === 'online'
+      ? (socket.isSpectator ? 'Quân Đỏ' : (socket.myColor === 'r' ? 'Bạn' : 'Đối thủ'))
+      : game.gameMode === 'pvp'
+      ? 'P1'
+      : game.gameMode === 'pve-black'
+      ? aiLabel
+      : 'Bạn';
+
+  const blackBadgeLabel =
+    game.gameMode === 'online'
+      ? (socket.isSpectator ? 'Quân Đen' : (socket.myColor === 'b' ? 'Bạn' : 'Đối thủ'))
+      : game.gameMode === 'pvp'
+      ? 'P2'
+      : game.gameMode === 'pve-red'
+      ? aiLabel
+      : 'Bạn';
+
   const isTopAi =
     game.gameMode === 'pve-red'
       ? isRedAtBottom
@@ -904,26 +1008,17 @@ export default function XiangqiPage() {
       ? isRedAtBottom
       : false;
 
-  const bottomPlayerName =
-    game.gameMode === 'online'
-      ? (isRedAtBottom ? socket.roomState?.redPlayer?.name : socket.roomState?.blackPlayer?.name) || 'Bạn'
-      : isRedAtBottom
-      ? (game.gameMode === 'pvp' ? 'Người chơi 1 (Đỏ)' : (user?.displayName || 'Bạn'))
-      : (game.gameMode === 'pvp' ? 'Người chơi 2 (Đen)' : (game.gameMode === 'pve-black' ? `Máy (${game.difficulty.toUpperCase()})` : 'P2'));
-
-  const topPlayerName =
-    game.gameMode === 'online'
-      ? (!isRedAtBottom ? socket.roomState?.redPlayer?.name : socket.roomState?.blackPlayer?.name) || 'Đối thủ'
-      : !isRedAtBottom
-      ? (game.gameMode === 'pvp' ? 'Người chơi 1 (Đỏ)' : (user?.displayName || 'Bạn'))
-      : (game.gameMode === 'pvp' ? 'Người chơi 2 (Đen)' : (game.gameMode === 'pve-red' ? `Máy (${game.difficulty.toUpperCase()})` : 'P2'));
+  const bottomPlayerName = isRedAtBottom ? redOwnerName : blackOwnerName;
+  const topPlayerName = isRedAtBottom ? blackOwnerName : redOwnerName;
+  const bottomBadgeLabel = isRedAtBottom ? redBadgeLabel : blackBadgeLabel;
+  const topBadgeLabel = isRedAtBottom ? blackBadgeLabel : redBadgeLabel;
 
   const bottomTimerValue = game.gameMode === 'online'
-    ? (isRedAtBottom ? socket.roomState?.redTimer || 0 : socket.roomState?.blackTimer || 0)
+    ? (isRedAtBottom ? socket.redTimer : socket.blackTimer)
     : game.bottomTimer;
 
   const topTimerValue = game.gameMode === 'online'
-    ? (!isRedAtBottom ? socket.roomState?.redTimer || 0 : socket.roomState?.blackTimer || 0)
+    ? (!isRedAtBottom ? socket.redTimer : socket.blackTimer)
     : game.topTimer;
 
   // Dual Elo calculations for Cờ Ngửa and Cờ Úp
@@ -1020,15 +1115,7 @@ export default function XiangqiPage() {
                 isRed={!isRedAtBottom}
                 avatarChar={!isRedAtBottom ? '帥' : '將'}
                 title={topPlayerName}
-                badgeLabel={
-                  game.gameMode === 'online'
-                    ? (socket.isSpectator ? (!isRedAtBottom ? 'Quân Đỏ' : 'Quân Đen') : 'Đối thủ')
-                    : game.gameMode === 'pvp'
-                    ? (!isRedAtBottom ? 'P1' : 'P2')
-                    : game.gameMode.startsWith('pve') && !isRedAtBottom
-                    ? `Máy (${game.difficulty.toUpperCase()})`
-                    : 'P2'
-                }
+                badgeLabel={topBadgeLabel}
                 capturedPieces={isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack}
                 timer={topTimerValue}
                 timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
@@ -1036,7 +1123,7 @@ export default function XiangqiPage() {
                 elo={topPlayerElo}
                 theme={game.theme}
                 isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
-                turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
+                turnTimer={game.gameMode === 'online' ? socket.turnTimer : undefined}
                 moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
                 isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'b' : 'r')}
                 isAiThinking={game.isAiThinking && isTopAi}
@@ -1068,15 +1155,7 @@ export default function XiangqiPage() {
               isRed={!isRedAtBottom}
               avatarChar={!isRedAtBottom ? '帥' : '將'}
               title={topPlayerName}
-              badgeLabel={
-                game.gameMode === 'online'
-                  ? (socket.isSpectator ? (!isRedAtBottom ? 'Quân Đỏ' : 'Quân Đen') : 'Đối thủ')
-                  : game.gameMode === 'pvp'
-                  ? (!isRedAtBottom ? 'P1' : 'P2')
-                  : game.gameMode.startsWith('pve') && !isRedAtBottom
-                  ? `Máy (${game.difficulty.toUpperCase()})`
-                  : 'P2'
-              }
+              badgeLabel={topBadgeLabel}
               capturedPieces={isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack}
               timer={topTimerValue}
               timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
@@ -1084,7 +1163,7 @@ export default function XiangqiPage() {
               elo={topPlayerElo}
               theme={game.theme}
               isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
-              turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
+              turnTimer={game.gameMode === 'online' ? socket.turnTimer : undefined}
               moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
               isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'b' : 'r')}
               isAiThinking={game.isAiThinking && isTopAi}
@@ -1148,15 +1227,7 @@ export default function XiangqiPage() {
               isRed={isRedAtBottom}
               avatarChar={isRedAtBottom ? '帥' : '將'}
               title={bottomPlayerName}
-              badgeLabel={
-                game.gameMode === 'online'
-                  ? (socket.isSpectator ? (isRedAtBottom ? 'Quân Đỏ' : 'Quân Đen') : 'Bạn')
-                  : game.gameMode === 'pvp'
-                  ? (isRedAtBottom ? 'P1' : 'P2')
-                  : isRedAtBottom
-                  ? 'Bạn'
-                  : `Máy (${game.difficulty.toUpperCase()})`
-              }
+              badgeLabel={bottomBadgeLabel}
               capturedPieces={isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed}
               timer={bottomTimerValue}
               timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
@@ -1164,7 +1235,7 @@ export default function XiangqiPage() {
               elo={bottomPlayerElo}
               theme={game.theme}
               isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
-              turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
+              turnTimer={game.gameMode === 'online' ? socket.turnTimer : undefined}
               moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
               isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'r' : 'b')}
               isAiThinking={game.isAiThinking && isBottomAi}
@@ -1201,15 +1272,7 @@ export default function XiangqiPage() {
                 isRed={isRedAtBottom}
                 avatarChar={isRedAtBottom ? '帥' : '將'}
                 title={bottomPlayerName}
-                badgeLabel={
-                  game.gameMode === 'online'
-                    ? (socket.isSpectator ? (isRedAtBottom ? 'Quân Đỏ' : 'Quân Đen') : 'Bạn')
-                    : game.gameMode === 'pvp'
-                    ? (isRedAtBottom ? 'P1' : 'P2')
-                    : isRedAtBottom
-                    ? 'Bạn'
-                    : `Máy (${game.difficulty.toUpperCase()})`
-                }
+                badgeLabel={bottomBadgeLabel}
                 capturedPieces={isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed}
                 timer={bottomTimerValue}
                 timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
@@ -1217,7 +1280,7 @@ export default function XiangqiPage() {
                 elo={bottomPlayerElo}
                 theme={game.theme}
                 isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
-                turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
+                turnTimer={game.gameMode === 'online' ? socket.turnTimer : undefined}
                 moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
                 isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'r' : 'b')}
                 isAiThinking={game.isAiThinking && isBottomAi}
@@ -1291,8 +1354,7 @@ export default function XiangqiPage() {
               }}
               timeLimit={game.timeLimit}
               onChangeTimeLimit={(t) => {
-                game.setTimeLimit(t);
-                game.startNewGame();
+                game.startNewGame(undefined, undefined, t);
                 setIsConsoleCollapsed(true);
                 scrollToBoard();
               }}
@@ -1469,12 +1531,12 @@ export default function XiangqiPage() {
           eloJieqi={eloJq}
           defaultVariant={game.variant}
           initialTab={lobbyInitialTab}
+          initialRoomCode={initialRoomCode}
           onCreateRoom={(hostName, hostColor, limit, isPub, isRk, playerElo, onlineVariant, matchmake) => {
             game.setModalData(null);
             const effectiveElo = playerElo || (onlineVariant === 'jieqi' ? eloJq : eloStd);
             socket.createRoom(hostName, 'random', limit, isPub, true, effectiveElo, onlineVariant, !!matchmake);
-            game.setTimeLimit(limit);
-            game.startNewGame('online', onlineVariant);
+            game.startNewGame('online', onlineVariant, limit);
           }}
           onJoinRoom={(code, name, asSpectator, playerElo) => {
             game.setModalData(null);
@@ -1573,8 +1635,7 @@ export default function XiangqiPage() {
           gameMode={game.gameMode}
           timeLimit={game.timeLimit}
           onChangeTimeLimit={(t) => {
-            game.setTimeLimit(t);
-            game.startNewGame();
+            game.startNewGame(undefined, undefined, t);
             showToast(t === 0 ? 'Đã tắt giới hạn thời gian cục bộ.' : `Đã đặt đồng hồ: ${t / 60} phút.`);
           }}
           autoFlip={game.autoFlip}

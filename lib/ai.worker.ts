@@ -6,9 +6,9 @@ export interface AIWorkerRequest {
   id: number;
   variant: GameVariant;
   board: (string | null)[][];
-  hiddenBoard: (string | null)[][];
   turn: PieceColor;
   difficulty: BotDifficulty;
+  moveCount?: number;
 }
 
 export interface AIWorkerResponse {
@@ -25,20 +25,21 @@ interface WorkerScope {
 const ctx = self as unknown as WorkerScope;
 
 ctx.onmessage = (event: MessageEvent<AIWorkerRequest>) => {
-  const { id, variant, board, hiddenBoard, turn, difficulty } = event.data;
+  const { id, variant, board, turn, difficulty, moveCount } = event.data;
   try {
     if (variant === 'jieqi') {
-      const move = findBestJieqiMove(board, hiddenBoard, turn, difficulty);
+      const move = findBestJieqiMove(board, turn, difficulty);
       ctx.postMessage({ id, move } satisfies AIWorkerResponse);
     } else {
-      const result = findBestMoveEngine(board, turn, difficulty);
-      ctx.postMessage({ id, move: result?.move || null } satisfies AIWorkerResponse);
+      const result = findBestMoveEngine(board, turn, difficulty, moveCount ?? 0);
+      ctx.postMessage({ id, move: result?.move ?? null } satisfies AIWorkerResponse);
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'AI worker error';
     ctx.postMessage({
       id,
       move: null,
-      error: err?.message || 'AI worker error'
+      error: message
     } satisfies AIWorkerResponse);
   }
 };

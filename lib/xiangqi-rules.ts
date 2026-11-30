@@ -1,4 +1,4 @@
-import { PieceColor, PieceType, PIECES, Move, MoveRecord, MoveNotation } from './xiangqi-types';
+import { PieceColor, PieceType, PIECES, Move, MoveRecord, MoveNotation, boardToFen } from './xiangqi-types';
 
 export const PST_HORSE = [
   [0, -10,  0,  0,  0,  0,  0, -10,  0],
@@ -331,7 +331,6 @@ export function formatNotation(boardBefore: (string | null)[][], m: Move, isChec
 
   const rowDiff = m.fromR - m.toR;
   const isForward = isRed ? rowDiff > 0 : rowDiff < 0;
-  const isBackward = isRed ? rowDiff < 0 : rowDiff > 0;
   const isHorizontal = m.fromR === m.toR;
 
   if (isHorizontal) {
@@ -489,4 +488,119 @@ export function countConsecutiveChecksSamePieceAndPos(
   }
 
   return checkCount;
+}
+
+export interface PerpetualCheckResult {
+  status: 'none' | 'warning' | 'loss' | 'mutual_draw';
+  repeatCount: number;
+  consecutiveChecks: number;
+}
+
+/**
+ * Official Xiangqi Perpetual Check (Trường chiếu) detector.
+ * Walks backwards over capture-free plies where playerColor delivered uninterrupted checks,
+ * counting exact FEN position repetitions (works for single-piece and multi-piece alternating loops).
+ * 3-fold repetition is Loss for the checking side, or Draw if both sides checked continuously.
+ */
+export function detectPerpetualCheck(
+  history: MoveRecord[],
+  currentMove: Move,
+  currentPiece: string,
+  boardAfterCurrent: (string | null)[][],
+  isCurrentCheck: boolean,
+  playerColor: PieceColor
+): PerpetualCheckResult {
+  if (!isCurrentCheck) {
+    return { status: 'none', repeatCount: 0, consecutiveChecks: 0 };
+  }
+
+  if (currentMove.captured) {
+    return { status: 'none', repeatCount: 1, consecutiveChecks: 1 };
+  }
+
+  const opponentColor: PieceColor = playerColor === 'r' ? 'b' : 'r';
+  const currentFen = boardToFen(boardAfterCurrent, opponentColor);
+
+  const curBoard = boardAfterCurrent.map((row) => [...row]);
+  curBoard[currentMove.fromR][currentMove.fromC] = currentPiece;
+  curBoard[currentMove.toR][currentMove.toC] = null;
+
+  let repeatCount = 1;
+  let consecutiveChecks = 1;
+  let earliestMatchIndex = -1;
+  const opponentChecksByIndex = new Map<number, boolean>();
+
+  for (let i = history.length - 1; i >= 0; i--) {
+    const rec = history[i];
+    if (rec.captured) {
+      break;
+    }
+
+    const recColor: PieceColor = i % 2 === 0 ? 'r' : 'b';
+    const turnAfterRec: PieceColor = recColor === 'r' ? 'b' : 'r';
+    const snapshotBoard = rec.boardAfter ?? rec.boardSnapshot ?? curBoard;
+    const fenAfterRec = boardToFen(snapshotBoard, turnAfterRec);
+
+    if (recColor === playerColor) {
+      const recIsCheck = Boolean(
+        rec.notation?.isCheck ||
+        (rec.boardAfter && isKingInCheck(rec.boardAfter, opponentColor)) ||
+        (rec.boardSnapshot && isKingInCheck(rec.boardSnapshot, opponentColor))
+      );
+      if (!recIsCheck) {
+        break;
+      }
+      consecutiveChecks++;
+      if (fenAfterRec === currentFen) {
+        repeatCount++;
+        earliestMatchIndex = i;
+      }
+    } else {
+      const oppIsCheck = Boolean(
+        rec.notation?.isCheck ||
+        (rec.boardAfter && isKingInCheck(rec.boardAfter, playerColor)) ||
+        (rec.boardSnapshot && isKingInCheck(rec.boardSnapshot, playerColor))
+      );
+      opponentChecksByIndex.set(i, oppIsCheck);
+    }
+
+    const movedPiece = rec.piece ?? curBoard[rec.move.toR][rec.move.toC];
+    curBoard[rec.move.fromR][rec.move.fromC] = movedPiece;
+    curBoard[rec.move.toR][rec.move.toC] = null;
+  }
+
+  const samePiecePosCount = countConsecutiveChecksSamePieceAndPos(
+    history,
+    currentMove,
+    currentPiece,
+    true,
+    playerColor
+  );
+
+  if (repeatCount >= 3 || samePiecePosCount > 3) {
+    let opponentReplyCount = 0;
+    let opponentCheckedAll = true;
+    const startIdx = earliestMatchIndex >= 0 ? earliestMatchIndex + 1 : 0;
+    for (let j = startIdx; j < history.length; j++) {
+      const recColor: PieceColor = j % 2 === 0 ? 'r' : 'b';
+      if (recColor === opponentColor) {
+        opponentReplyCount++;
+        if (!opponentChecksByIndex.get(j)) {
+          opponentCheckedAll = false;
+          break;
+        }
+      }
+    }
+
+    if (opponentReplyCount > 0 && opponentCheckedAll) {
+      return { status: 'mutual_draw', repeatCount, consecutiveChecks };
+    }
+    return { status: 'loss', repeatCount, consecutiveChecks };
+  }
+
+  if (repeatCount === 2 || samePiecePosCount === 3) {
+    return { status: 'warning', repeatCount, consecutiveChecks };
+  }
+
+  return { status: 'none', repeatCount, consecutiveChecks };
 }

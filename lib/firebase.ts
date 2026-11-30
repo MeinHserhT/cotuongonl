@@ -165,8 +165,10 @@ export interface SavedGameData {
   userId: string;
   name: string;
   gameMode: string;
+  variant?: 'standard' | 'jieqi';
   turn: 'r' | 'b';
   boardJson: string;
+  hiddenBoardJson?: string | null;
   movesJson: string;
   capturedRed: string[];
   capturedBlack: string[];

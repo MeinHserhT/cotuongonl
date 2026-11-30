@@ -12,7 +12,7 @@ import {
   getAllLegalMoves,
   isKingInCheck,
   formatNotation,
-  countConsecutiveChecksSamePieceAndPos
+  detectPerpetualCheck
 } from '../lib/xiangqi-rules';
 import {
   createInitialJieqiGame,
@@ -36,7 +36,6 @@ import {
   MAX_CHAT_MESSAGES,
   MAX_HTTP_BATCH_SIZE,
   MAX_HTTP_CLIENTS,
-  MAX_LEADERBOARD_ENTRIES,
   MAX_ROOMS,
   MAX_SPECTATORS_PER_ROOM,
   MAX_WS_PAYLOAD_BYTES,
@@ -53,6 +52,7 @@ import {
   validateClientMessage
 } from './security';
 import { redactMoveRecordFor, toPublicStateFor } from './room-serialization';
+import { LeaderboardStore, calculateEloDelta } from './leaderboard';
 import {
   createDefaultFirebaseAdminAdapter,
   type FirebaseAdminAdapter,
@@ -133,8 +133,7 @@ export class RoomManager {
   private wsToClientKey = new Map<ClientSocket, string>();
   private wsClientSeq = 0;
   private httpClients = new Map<string, { socket: ClientSocket; outbox: ServerMessage[]; lastSeen: number }>();
-  private leaderboardStandard = new Map<string, LeaderboardEntry>();
-  private leaderboardJieqi = new Map<string, LeaderboardEntry>();
+  private leaderboard = new LeaderboardStore();
   private rateLimiter = new RateLimiter();
   private tickInterval: NodeJS.Timeout | null = null;
   private firebaseAdmin: FirebaseAdminAdapter | null;
@@ -159,88 +158,7 @@ export class RoomManager {
   }
 
   public getLeaderboard(variant?: GameVariant): LeaderboardEntry[] {
-    const sortEntries = (entries: LeaderboardEntry[], v: GameVariant): LeaderboardEntry[] => {
-      const sorted = [...entries].sort((a, b) => b.elo - a.elo || b.wins - a.wins);
-      return sorted.slice(0, 15).map((item, idx) => ({ ...item, variant: v, rank: idx + 1 }));
-    };
-
-    if (variant === 'jieqi') {
-      return sortEntries(Array.from(this.leaderboardJieqi.values()), 'jieqi');
-    }
-    if (variant === 'standard') {
-      return sortEntries(Array.from(this.leaderboardStandard.values()), 'standard');
-    }
-    // Default: Return sorted top entries for both variants so client can filter by variant
-    const listStd = sortEntries(Array.from(this.leaderboardStandard.values()), 'standard');
-    const listJq = sortEntries(Array.from(this.leaderboardJieqi.values()), 'jieqi');
-    return [...listStd, ...listJq];
-  }
-
-  private updatePlayerLeaderboard(
-    key: string,
-    name: string,
-    won: boolean,
-    isDraw: boolean,
-    eloDelta: number,
-    variant: GameVariant = 'standard',
-    initialBaseElo: number = 1200
-  ) {
-    const targetMap = variant === 'jieqi' ? this.leaderboardJieqi : this.leaderboardStandard;
-    const baseElo = clampElo(initialBaseElo);
-    const existing = targetMap.get(key) || {
-      rank: 99,
-      name,
-      elo: baseElo,
-      tier: getRankTier(baseElo).tier,
-      wins: 0,
-      losses: 0,
-      draws: 0,
-      winRate: 0,
-      variant
-    };
-
-    const newElo = clampElo(existing.elo + eloDelta);
-    const wins = existing.wins + (won ? 1 : 0);
-    const losses = existing.losses + (!won && !isDraw ? 1 : 0);
-    const draws = existing.draws + (isDraw ? 1 : 0);
-    const total = wins + losses + draws;
-    const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
-    const tier = getRankTier(newElo).tier;
-
-    targetMap.set(key, {
-      ...existing,
-      name,
-      elo: newElo,
-      tier,
-      wins,
-      losses,
-      draws,
-      winRate,
-      variant
-    });
-
-    while (targetMap.size > MAX_LEADERBOARD_ENTRIES) {
-      let lowestKey: string | null = null;
-      let lowestEntry: LeaderboardEntry | null = null;
-      for (const [key, entry] of targetMap.entries()) {
-        if (
-          !lowestEntry ||
-          entry.elo < lowestEntry.elo ||
-          (entry.elo === lowestEntry.elo && entry.wins < lowestEntry.wins)
-        ) {
-          lowestKey = key;
-          lowestEntry = entry;
-        }
-      }
-      if (lowestKey === null) break;
-      targetMap.delete(lowestKey);
-    }
-  }
-
-  private calculateEloDelta(ratingA: number, ratingB: number, scoreA: number): number {
-    const K = 32;
-    const expectedA = 1 / (1 + Math.pow(10, (ratingB - ratingA) / 400));
-    return Math.round(K * (scoreA - expectedA));
+    return this.leaderboard.getLeaderboard(variant);
   }
 
   private clearRoomTimers(room: InternalRoom): void {
@@ -654,7 +572,7 @@ export class RoomManager {
 
     const variant: GameVariant = room.variant || 'standard';
     const rScore = winner === 'r' ? 1 : winner === 'draw' ? 0.5 : 0;
-    const delta = this.calculateEloDelta(room.redElo, room.blackElo, rScore);
+    const delta = calculateEloDelta(room.redElo, room.blackElo, rScore);
     room.redEloDelta = delta;
     room.blackEloDelta = -delta;
 
@@ -676,7 +594,7 @@ export class RoomManager {
         const redKey = room.redPlayer.uid
           ? `uid:${room.redPlayer.uid}`
           : `local:${room.redPlayer.id}`;
-        this.updatePlayerLeaderboard(
+        this.leaderboard.updatePlayer(
           redKey,
           room.redPlayer.name,
           winner === 'r',
@@ -705,7 +623,7 @@ export class RoomManager {
         const blackKey = room.blackPlayer.uid
           ? `uid:${room.blackPlayer.uid}`
           : `local:${room.blackPlayer.id}`;
-        this.updatePlayerLeaderboard(
+        this.leaderboard.updatePlayer(
           blackKey,
           room.blackPlayer.name,
           winner === 'b',
@@ -1791,22 +1709,23 @@ export class RoomManager {
       capturedActual = capturedPiece;
     }
 
-    const notation = isJieqi
-      ? formatJieqiNotation(room.board, cleanMove, revealedPiece)
-      : formatNotation(room.board, cleanMove);
-
-    room.board = nextBoard;
-    room.lastMove = cleanMove;
-
+    const boardBefore = room.board;
     const nextTurn: PieceColor = room.turn === 'r' ? 'b' : 'r';
-    room.turn = nextTurn;
     const inCheck = isJieqi
       ? isJieqiKingInCheck(nextBoard, nextTurn)
       : isKingInCheck(nextBoard, nextTurn);
+
+    const moveNotation = isJieqi
+      ? formatJieqiNotation(boardBefore, cleanMove, revealedPiece, inCheck)
+      : formatNotation(boardBefore, cleanMove, inCheck);
+
+    room.board = nextBoard;
+    room.lastMove = cleanMove;
+    room.turn = nextTurn;
     room.inCheck = inCheck;
     room.drawOffer = null;
 
-    const moveNotation = { ...notation, isCheck: inCheck };
+    const historyBeforeThis = room.moveHistory.slice();
     const moveRecord: MoveRecord = {
       move: cleanMove,
       piece: movingPiece,
@@ -1817,42 +1736,7 @@ export class RoomManager {
     };
     room.moveHistory.push(moveRecord);
 
-    // Kiểm tra luật trường chiếu (Perpetual Check):
-    if (inCheck) {
-      const historyBeforeThis = room.moveHistory.slice(0, room.moveHistory.length - 1);
-      const consecutiveChecks = countConsecutiveChecksSamePieceAndPos(
-        historyBeforeThis,
-        cleanMove,
-        movingPiece,
-        true,
-        player.color
-      );
-
-      if (consecutiveChecks > 3) {
-        room.isGameOver = true;
-        room.winner = 'draw';
-        const sideName = player.color === 'r' ? 'Đỏ' : 'Đen';
-        room.gameOverReason = `Hòa cờ (Trường chiếu)! Bên ${sideName} đã chiếu quá 3 lần liên tiếp tại cùng một vị trí bằng một quân cờ (${consecutiveChecks} lần).`;
-        this.clearRoomTimers(room);
-        this.settleMatchElo(room, 'draw');
-      } else if (consecutiveChecks === 3) {
-        const sideName = player.color === 'r' ? 'Đỏ' : 'Đen';
-        const warnMsg: ChatMessage = {
-          id: generateChatId('sys'),
-          senderName: 'Hệ Thống',
-          senderColor: undefined,
-          text: `⚠️ Cảnh báo trường chiếu: Bên ${sideName} đã chiếu lần thứ 3 tại vị trí này! Chiếu quá 3 lần sẽ bị tính Hòa.`,
-          isSpectator: false,
-          timestamp: Date.now()
-        };
-        this.pushRoomChat(room, warnMsg);
-        this.broadcastToRoom(room, {
-          type: 'CHAT_BROADCAST',
-          message: warnMsg
-        });
-      }
-    }
-
+    // 1. Evaluate Checkmate / Stalemate BEFORE Perpetual Check so a mating check always wins
     const nextLegalMoves = isJieqi
       ? getAllJieqiLegalMoves(nextBoard, nextTurn)
       : getAllLegalMoves(nextBoard, nextTurn);
@@ -1865,6 +1749,49 @@ export class RoomManager {
         : `Khốn bí (Hết nước đi)! Bên ${winnerName} đã giành chiến thắng.`;
       this.clearRoomTimers(room);
       this.settleMatchElo(room, room.winner);
+    }
+
+    // 2. Evaluate Official Xiangqi Perpetual Check (3-fold repetition = Loss for checking side; mutual = Draw)
+    if (!room.isGameOver && inCheck) {
+      const perpetual = detectPerpetualCheck(
+        historyBeforeThis,
+        { ...cleanMove, captured: capturedPiece },
+        movingPiece,
+        nextBoard,
+        true,
+        player.color
+      );
+
+      if (perpetual.status === 'loss') {
+        room.isGameOver = true;
+        room.winner = nextTurn;
+        const checkerName = player.color === 'r' ? 'Đỏ' : 'Đen';
+        const winnerName = nextTurn === 'r' ? 'Đỏ' : 'Đen';
+        room.gameOverReason = `Phạm luật Trường chiếu! Bên ${checkerName} chiếu lặp lại ${perpetual.repeatCount} lần không đổi nước và bị xử Thua. Bên ${winnerName} giành chiến thắng.`;
+        this.clearRoomTimers(room);
+        this.settleMatchElo(room, nextTurn);
+      } else if (perpetual.status === 'mutual_draw') {
+        room.isGameOver = true;
+        room.winner = 'draw';
+        room.gameOverReason = 'Hòa cờ (Lưỡng chiếu lặp lại)! Cả hai bên liên tục chiếu Tướng không thay đổi thế cờ.';
+        this.clearRoomTimers(room);
+        this.settleMatchElo(room, 'draw');
+      } else if (perpetual.status === 'warning') {
+        const sideName = player.color === 'r' ? 'Đỏ' : 'Đen';
+        const warnMsg: ChatMessage = {
+          id: generateChatId('sys'),
+          senderName: 'Hệ Thống',
+          senderColor: undefined,
+          text: `Cảnh báo trường chiếu: Bên ${sideName} đã lặp lại thế chiếu! Lặp lại lần thứ 3 sẽ bị xử Thua theo luật Cờ Tướng.`,
+          isSpectator: false,
+          timestamp: Date.now()
+        };
+        this.pushRoomChat(room, warnMsg);
+        this.broadcastToRoom(room, {
+          type: 'CHAT_BROADCAST',
+          message: warnMsg
+        });
+      }
     }
 
     // Đổi lượt đi: Đặt lại đồng hồ đếm ngược 60s cho người đi tiếp theo

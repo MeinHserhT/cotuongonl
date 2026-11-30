@@ -1,4 +1,4 @@
-import { PieceColor, PieceType, PIECES, Move, MoveRecord, MoveNotation } from './xiangqi-types';
+import { PieceColor, PieceType, PIECES, Move, MoveNotation } from './xiangqi-types';
 import {
   isValidPos,
   isInsidePalace,
@@ -272,33 +272,19 @@ export function getJieqiPseudoLegalMoves(
         break;
       }
       case 'a': {
-        // Sĩ thật: Nếu nằm trong cung thì đi chéo trong cung.
-        // Nếu lật ngoài cung (do Sĩ úp qua sông rồi lật): đi chéo 1 ô tự do tìm đường về cung
-        const inPalace = isInsidePalace(color, r, c);
+        // Vietnamese Cờ Úp: revealed Advisor moves 1 square diagonally anywhere on the board.
         const deltas = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
         for (const [dr, dc] of deltas) {
-          const tr = r + dr;
-          const tc = c + dc;
-          if (inPalace) {
-            if (isInsidePalace(color, tr, tc)) addMove(tr, tc);
-          } else {
-            addMove(tr, tc);
-          }
+          addMove(r + dr, c + dc);
         }
         break;
       }
       case 'e': {
-        // Tượng thật: Đi chéo 2 ô, cản mắt tượng.
-        // Nếu ở sân nhà: không qua sông. Nếu đã lật ở sân đối phương: đi chéo 2 ô trên đất đối phương.
+        // Vietnamese Cờ Úp: revealed Elephant moves 2 squares diagonally across the river if eye is clear.
         const deltas = [[-2, -2], [-2, 2], [2, -2], [2, 2]];
-        const onHomeSide = color === 'r' ? r >= 5 : r <= 4;
         for (const [dr, dc] of deltas) {
           const tr = r + dr;
           const tc = c + dc;
-          if (onHomeSide) {
-            if (color === 'r' && tr < 5) continue;
-            if (color === 'b' && tr > 4) continue;
-          }
           if (isValidPos(tr, tc)) {
             const eyeR = r + dr / 2;
             const eyeC = c + dc / 2;
@@ -533,11 +519,12 @@ export function executeJieqiMove(
 export function formatJieqiNotation(
   boardBefore: (string | null)[][],
   move: Move,
-  revealedPiece: string | null
+  revealedPiece: string | null,
+  isCheck: boolean = false
 ): MoveNotation {
   const pieceCode = boardBefore[move.fromR][move.fromC];
   if (!pieceCode) {
-    return { vn: 'Nước đi', vnShort: 'Nước', cn: '着', alg: '', isCheck: false, pieceNameVn: '' };
+    return { vn: 'Nước đi', vnShort: 'Nước', cn: '着', alg: '', isCheck, pieceNameVn: '' };
   }
 
   const isHidden = isPieceHidden(pieceCode);
@@ -572,18 +559,22 @@ export function formatJieqiNotation(
     }
   }
 
-  let vn = `${name} ${colFrom} ${action}`;
+  let vnBase = `${name} ${colFrom} ${action}`;
   if (revealedPiece) {
     const actualPieceInfo = PIECES[revealedPiece];
-    vn += ` (Mở ${actualPieceInfo ? actualPieceInfo.nameVn : '?'})`;
+    vnBase += ` (Mở ${actualPieceInfo ? actualPieceInfo.nameVn : '?'})`;
   }
+
+  const vn = `${vnBase}${isCheck ? ' +' : ''}`;
+  const vnShort = `${vnBase}${isCheck ? '+' : ''}`;
+  const alg = `${move.fromR}${move.fromC}-${move.toR}${move.toC}${isCheck ? '+' : ''}`;
 
   return {
     vn,
-    vnShort: vn,
+    vnShort,
     cn: vn,
-    alg: `${move.fromR}${move.fromC}-${move.toR}${move.toC}`,
-    isCheck: false,
+    alg,
+    isCheck,
     pieceNameVn: name
   };
 }

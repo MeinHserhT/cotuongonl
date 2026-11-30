@@ -48,6 +48,7 @@ interface OnlineLobbyModalProps {
   eloJieqi?: number;
   defaultVariant?: GameVariant;
   initialTab?: 'lobby' | 'ranked' | 'create' | 'leaderboard' | 'code';
+  initialRoomCode?: string;
   colorMode?: 'dark' | 'light';
 }
 
@@ -75,15 +76,20 @@ export function OnlineLobbyModal({
   eloJieqi,
   defaultVariant = 'standard',
   initialTab,
+  initialRoomCode,
   colorMode = 'dark'
 }: OnlineLobbyModalProps) {
   const isDark = colorMode !== 'light';
   const [activeTab, setActiveTab] = useState<'lobby' | 'ranked' | 'create' | 'leaderboard' | 'code'>(() => initialTab || 'ranked');
+  const [inputCode, setInputCode] = useState(() => initialRoomCode || '');
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   if (isOpen !== prevIsOpen) {
     setPrevIsOpen(isOpen);
     if (isOpen) {
       setActiveTab(initialTab || 'ranked');
+      if (initialRoomCode) {
+        setInputCode(initialRoomCode);
+      }
     }
   }
   const [isJoining, setIsJoining] = useState(false);
@@ -120,7 +126,6 @@ export function OnlineLobbyModal({
   const [timeLimit, setTimeLimit] = useState<number>(900);
   const [isPublic, setIsPublic] = useState(true);
   const [isRanked, setIsRanked] = useState(true);
-  const [inputCode, setInputCode] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
