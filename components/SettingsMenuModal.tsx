@@ -5,7 +5,7 @@ import {
   X,
   Volume2,
   VolumeX,
-  Sparkles,
+  Zap,
   Sun,
   Moon,
   Palette,
@@ -16,17 +16,25 @@ import {
   BookOpen,
   Swords,
   Layers,
-  ChevronRight
+  ChevronRight,
+  Clock,
+  RotateCw
 } from 'lucide-react';
 import { BoardTheme } from '@/lib/xiangqi-types';
 import { AggressiveToggle } from '@/components/ui/AggressiveToggle';
 import { DayNightSwitch } from '@/components/ui/DayNightSwitch';
+import { ModalShell } from './ui/ModalShell';
 
 interface SettingsMenuModalProps {
   isOpen: boolean;
   onClose: () => void;
   variant?: 'standard' | 'jieqi';
   onToggleVariant?: () => void;
+  gameMode?: 'pve-red' | 'pve-black' | 'pvp' | 'online';
+  timeLimit?: number;
+  onChangeTimeLimit?: (t: number) => void;
+  autoFlip?: boolean;
+  onToggleAutoFlip?: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
   enablePieceAnimations: boolean;
@@ -43,11 +51,23 @@ interface SettingsMenuModalProps {
   onOpenOpeningBook?: () => void;
 }
 
+const LOCAL_TIME_OPTIONS: { seconds: number; label: string }[] = [
+  { seconds: 0, label: 'Không' },
+  { seconds: 300, label: '5 phút' },
+  { seconds: 600, label: '10 phút' },
+  { seconds: 900, label: '15 phút' },
+];
+
 export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
   isOpen,
   onClose,
   variant = 'standard',
   onToggleVariant,
+  gameMode = 'pve-red',
+  timeLimit = 600,
+  onChangeTimeLimit,
+  autoFlip = false,
+  onToggleAutoFlip,
   isMuted,
   onToggleMute,
   enablePieceAnimations,
@@ -63,8 +83,6 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
   onOpenRules,
   onOpenOpeningBook
 }) => {
-  if (!isOpen) return null;
-
   const isDark = colorMode === 'dark';
 
   const themeOptions: { id: BoardTheme; label: string; swatchClass: string }[] = [
@@ -91,279 +109,283 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-end sm:justify-center pt-14 sm:pt-16 px-3 sm:px-4 pointer-events-none animate-in fade-in duration-150">
-      <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-[2px] pointer-events-auto"
-        onClick={onClose}
-      />
-
-      <div
-        className={`pointer-events-auto relative w-full max-w-[330px] sm:max-w-[350px] rounded-xl shadow-2xl border overflow-hidden flex flex-col transition-colors duration-150 ${
-          isDark
-            ? 'bg-[#1F1812] border-[#36291E] text-[#EFE6D5]'
-            : 'bg-[#FFFFFF] border-[#D5DFDB] text-[#132226]'
-        }`}
-      >
-        {/* Header */}
-        <div
-          className={`flex items-center justify-between px-4 py-3 border-b ${
-            isDark ? 'bg-[#120E0A] border-[#36291E]' : 'bg-[#EEF2F0] border-[#D5DFDB]'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <Sliders className={`w-4 h-4 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
-            <h2 className="font-heading font-semibold text-sm tracking-tight">
-              Cài Đặt Trận Đấu
-            </h2>
-          </div>
-          <button
-            onClick={onClose}
-            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-              isDark
-                ? 'bg-[#1F1812] hover:bg-[#2A2018] border-[#36291E] text-[#B8A996] hover:text-[#EFE6D5]'
-                : 'bg-[#FFFFFF] hover:bg-[#E6ECEA] border-[#D5DFDB] text-[#4A6368] hover:text-[#132226]'
-            }`}
-            aria-label="Đóng menu"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      size="sm"
+      align="top"
+      titleId="settings-menu-title"
+      panelClassName="max-w-[340px] sm:max-w-[360px] rounded-xl shadow-2xl border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col"
+    >
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
+        <div className="flex items-center gap-2">
+          <Sliders className="w-4 h-4 text-[var(--text-accent)]" aria-hidden="true" />
+          <h2 id="settings-menu-title" className="font-heading font-semibold text-sm tracking-tight">
+            Cài Đặt Trận Đấu
+          </h2>
         </div>
-
-        {/* Hairline-divided sections (no nested cards-within-cards) */}
-        <div
-          className={`px-4 py-2 divide-y max-h-[80dvh] overflow-y-auto overscroll-contain ${
-            isDark ? 'divide-[#36291E]' : 'divide-[#D5DFDB]'
-          }`}
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+          aria-label="Đóng menu cài đặt"
         >
-          {/* 1. Thể loại cờ */}
-          <div className="py-2.5 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className={`font-medium ${isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'}`}>
-                Thể loại cờ
-              </span>
-              <span className="font-semibold">
-                {variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}
-              </span>
-            </div>
+          <X className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
 
-            <div
-              className={`grid grid-cols-2 gap-1 p-1 rounded-lg border ${
-                isDark ? 'bg-[#120E0A] border-[#36291E]' : 'bg-[#EEF2F0] border-[#D5DFDB]'
+      <div className="px-4 py-2 divide-y divide-[var(--border-default)] max-h-[80dvh] overflow-y-auto overscroll-contain">
+        <div className="py-2.5 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-[var(--text-secondary)]">
+              Thể loại cờ
+            </span>
+            <span className="font-semibold text-[var(--text-primary)]">
+              {variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
+            <button
+              type="button"
+              aria-pressed={variant === 'standard'}
+              onClick={() => {
+                if (variant !== 'standard') onToggleVariant?.();
+              }}
+              className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors whitespace-nowrap ${
+                variant === 'standard'
+                  ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] shadow-2xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <button
-                type="button"
-                onClick={() => {
-                  if (variant !== 'standard') onToggleVariant?.();
-                }}
-                className={`py-1.5 px-2.5 rounded-md flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap ${
-                  variant === 'standard'
-                    ? isDark
-                      ? 'bg-[#2A2018] text-[#D97706] shadow-2xs'
-                      : 'bg-[#FFFFFF] text-[#0F766E] shadow-2xs'
-                    : isDark
-                    ? 'text-[#B8A996] hover:text-[#EFE6D5]'
-                    : 'text-[#4A6368] hover:text-[#132226]'
-                }`}
-              >
-                <Swords className="w-3.5 h-3.5 shrink-0" />
-                <span>Cờ Ngửa</span>
-              </button>
+              <Swords className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Cờ Ngửa</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (variant !== 'jieqi') onToggleVariant?.();
-                }}
-                className={`py-1.5 px-2.5 rounded-md flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap ${
-                  variant === 'jieqi'
-                    ? isDark
-                      ? 'bg-[#2A2018] text-[#D97706] shadow-2xs'
-                      : 'bg-[#FFFFFF] text-[#0F766E] shadow-2xs'
-                    : isDark
-                    ? 'text-[#B8A996] hover:text-[#EFE6D5]'
-                    : 'text-[#4A6368] hover:text-[#132226]'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5 shrink-0" />
-                <span>Cờ Úp</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              aria-pressed={variant === 'jieqi'}
+              onClick={() => {
+                if (variant !== 'jieqi') onToggleVariant?.();
+              }}
+              className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors whitespace-nowrap ${
+                variant === 'jieqi'
+                  ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] shadow-2xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Cờ Úp</span>
+            </button>
           </div>
+        </div>
 
-          {/* 2. Tùy chọn trải nghiệm (Clean flat rows) */}
-          <div className="py-2 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                {isMuted ? (
-                  <VolumeX className={`w-4 h-4 shrink-0 ${isDark ? 'text-[#9C8A74]' : 'text-[#4A6368]'}`} />
-                ) : (
-                  <Volume2 className={`w-4 h-4 shrink-0 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
-                )}
-                <span className="text-xs font-medium">Âm thanh</span>
-              </div>
-              <AggressiveToggle
-                checked={!isMuted}
-                onChange={onToggleMute}
-                isDark={isDark}
-                ariaLabel="Bật tắt âm thanh"
-                size="sm"
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className={`w-4 h-4 shrink-0 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
-                <span className="text-xs font-medium">Hiệu ứng ăn cờ</span>
-              </div>
-              <AggressiveToggle
-                checked={enablePieceAnimations}
-                onChange={onTogglePieceAnimations}
-                isDark={isDark}
-                ariaLabel="Bật tắt hiệu ứng ăn cờ"
-                size="sm"
-              />
-            </div>
-
-            {onToggleHaptics && (
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Smartphone className={`w-4 h-4 shrink-0 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
-                  <span className="text-xs font-medium">Rung phản hồi</span>
-                </div>
-                <AggressiveToggle
-                  checked={enableHaptics}
-                  onChange={onToggleHaptics}
-                  isDark={isDark}
-                  ariaLabel="Bật tắt rung phản hồi"
-                  size="sm"
-                />
-              </div>
-            )}
-
-            {onToggleWakeLock && (
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Sun className={`w-4 h-4 shrink-0 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
-                  <span className="text-xs font-medium">Giữ sáng màn hình</span>
-                </div>
-                <AggressiveToggle
-                  checked={enableWakeLock}
-                  onChange={onToggleWakeLock}
-                  isDark={isDark}
-                  ariaLabel="Bật tắt giữ sáng màn hình"
-                  size="sm"
-                />
-              </div>
-            )}
-
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                {isDark ? (
-                  <Moon className="w-4 h-4 shrink-0 text-[#D97706]" />
-                ) : (
-                  <Sun className="w-4 h-4 shrink-0 text-[#0F766E]" />
-                )}
-                <span className="text-xs font-medium">Giao diện Sáng / Tối</span>
-              </div>
-              <DayNightSwitch
-                isDark={isDark}
-                onToggle={onToggleColorMode}
-                size="sm"
-              />
-            </div>
-          </div>
-
-          {/* 3. Chất liệu Bàn Cờ */}
+        {gameMode !== 'online' && onChangeTimeLimit && (
           <div className="py-2.5 space-y-2">
             <div className="flex items-center gap-1.5 text-xs">
-              <Palette className={`w-3.5 h-3.5 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
-              <span className={`font-medium ${isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'}`}>
-                Mặt bàn cờ
+              <Clock className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
+              <span className="font-medium text-[var(--text-secondary)]">
+                Thời gian ván đấu (Đấu Máy / 2 Người)
               </span>
             </div>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              {themeOptions.map((opt) => {
-                const isSelected = boardTheme === opt.id;
+            <div className="grid grid-cols-4 gap-1.5">
+              {LOCAL_TIME_OPTIONS.map((opt) => {
+                const isSelected = timeLimit === opt.seconds;
                 return (
                   <button
-                    key={opt.id}
+                    key={opt.seconds}
                     type="button"
-                    onClick={() => onSelectBoardTheme(opt.id)}
-                    className={`py-1.5 px-2.5 rounded-lg border flex items-center justify-between gap-1.5 font-medium text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                    aria-pressed={isSelected}
+                    onClick={() => onChangeTimeLimit(opt.seconds)}
+                    className={`py-1.5 px-2 rounded-lg border text-xs font-semibold transition-colors ${
                       isSelected
-                        ? isDark
-                          ? 'bg-[#2A2018] border-[#D97706] text-[#EFE6D5] font-semibold'
-                          : 'bg-[#0F766E]/10 border-[#0F766E] text-[#0F766E] font-semibold'
-                        : isDark
-                        ? 'bg-[#120E0A] border-[#36291E] text-[#B8A996] hover:text-[#EFE6D5] hover:bg-[#2A2018]'
-                        : 'bg-[#EEF2F0] border-[#D5DFDB] text-[#4A6368] hover:text-[#132226] hover:bg-[#E6ECEA]'
+                        ? 'bg-[var(--accent)] border-[var(--border-strong)] text-[var(--text-inverse)]'
+                        : 'bg-[var(--bg-surface-subtle)] border-[var(--border-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
                     }`}
                   >
-                    <span className="flex items-center gap-1.5 truncate">
-                      <span className={`w-2.5 h-2.5 rounded-full border shrink-0 ${opt.swatchClass}`} />
-                      <span className="truncate">{opt.label}</span>
-                    </span>
-                    {isSelected && (
-                      <Check className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
-                    )}
+                    {opt.label}
                   </button>
                 );
               })}
             </div>
           </div>
+        )}
 
-          {/* 4. Tài liệu & Hướng dẫn */}
-          {(onOpenOpeningBook || onOpenRules) && (
-            <div className="py-2 space-y-1">
-              {onOpenOpeningBook && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenOpeningBook();
-                  }}
-                  className={`w-full px-2.5 py-2 rounded-lg flex items-center justify-between text-xs font-medium transition-colors cursor-pointer ${
-                    isDark
-                      ? 'hover:bg-[#2A2018] text-[#EFE6D5]'
-                      : 'hover:bg-[#EEF2F0] text-[#132226]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <BookOpen className={`w-3.5 h-3.5 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
-                    <span>Cẩm Nang Khai Cuộc</span>
-                  </span>
-                  <ChevronRight className={`w-3.5 h-3.5 ${isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'}`} />
-                </button>
-              )}
-
-              {onOpenRules && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenRules();
-                  }}
-                  className={`w-full px-2.5 py-2 rounded-lg flex items-center justify-between text-xs font-medium transition-colors cursor-pointer ${
-                    isDark
-                      ? 'hover:bg-[#2A2018] text-[#EFE6D5]'
-                      : 'hover:bg-[#EEF2F0] text-[#132226]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <HelpCircle className={`w-3.5 h-3.5 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
-                    <span>Hướng Dẫn Luật Cờ</span>
-                  </span>
-                  <ChevronRight className={`w-3.5 h-3.5 ${isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'}`} />
-                </button>
-              )}
+        <div className="py-2.5 space-y-2.5">
+          {gameMode === 'pvp' && onToggleAutoFlip && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <RotateCw className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                <span className="text-xs font-medium">Tự xoay bàn (2 người)</span>
+              </div>
+              <AggressiveToggle
+                checked={autoFlip}
+                onChange={onToggleAutoFlip}
+                isDark={isDark}
+                ariaLabel="Bật tắt tự xoay bàn cho chế độ 2 người"
+                size="sm"
+              />
             </div>
           )}
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              {isMuted ? (
+                <VolumeX className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+              ) : (
+                <Volume2 className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+              )}
+              <span className="text-xs font-medium">Âm thanh</span>
+            </div>
+            <AggressiveToggle
+              checked={!isMuted}
+              onChange={onToggleMute}
+              isDark={isDark}
+              ariaLabel="Bật tắt âm thanh"
+              size="sm"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Zap className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+              <span className="text-xs font-medium">Hiệu ứng ăn cờ</span>
+            </div>
+            <AggressiveToggle
+              checked={enablePieceAnimations}
+              onChange={onTogglePieceAnimations}
+              isDark={isDark}
+              ariaLabel="Bật tắt hiệu ứng ăn cờ"
+              size="sm"
+            />
+          </div>
+
+          {onToggleHaptics && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Smartphone className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                <span className="text-xs font-medium">Rung phản hồi</span>
+              </div>
+              <AggressiveToggle
+                checked={enableHaptics}
+                onChange={onToggleHaptics}
+                isDark={isDark}
+                ariaLabel="Bật tắt rung phản hồi"
+                size="sm"
+              />
+            </div>
+          )}
+
+          {onToggleWakeLock && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Sun className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                <span className="text-xs font-medium">Giữ sáng màn hình</span>
+              </div>
+              <AggressiveToggle
+                checked={enableWakeLock}
+                onChange={onToggleWakeLock}
+                isDark={isDark}
+                ariaLabel="Bật tắt giữ sáng màn hình"
+                size="sm"
+              />
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              {isDark ? (
+                <Moon className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+              ) : (
+                <Sun className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+              )}
+              <span className="text-xs font-medium">Giao diện Sáng / Tối</span>
+            </div>
+            <DayNightSwitch
+              isDark={isDark}
+              onToggle={onToggleColorMode}
+              size="sm"
+            />
+          </div>
         </div>
+
+        <div className="py-2.5 space-y-2">
+          <div className="flex items-center gap-1.5 text-xs">
+            <Palette className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
+            <span className="font-medium text-[var(--text-secondary)]">
+              Mặt bàn cờ
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            {themeOptions.map((opt) => {
+              const isSelected = boardTheme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => onSelectBoardTheme(opt.id)}
+                  className={`py-2 px-2.5 rounded-lg border flex items-center justify-between gap-1.5 font-medium text-xs transition-colors whitespace-nowrap ${
+                    isSelected
+                      ? 'bg-[var(--bg-surface-active)] border-[var(--border-strong)] text-[var(--text-primary)] font-semibold'
+                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 truncate">
+                    <span className={`w-2.5 h-2.5 rounded-full border shrink-0 ${opt.swatchClass}`} />
+                    <span className="truncate">{opt.label}</span>
+                  </span>
+                  {isSelected && (
+                    <Check className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {(onOpenOpeningBook || onOpenRules) && (
+          <div className="py-2 space-y-1">
+            {onOpenOpeningBook && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenOpeningBook();
+                }}
+                className="w-full px-2.5 py-2.5 rounded-lg flex items-center justify-between text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <BookOpen className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
+                  <span>Cẩm Nang Khai Cuộc</span>
+                </span>
+                <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+              </button>
+            )}
+
+            {onOpenRules && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenRules();
+                }}
+                className="w-full px-2.5 py-2.5 rounded-lg flex items-center justify-between text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <HelpCircle className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
+                  <span>Hướng Dẫn Luật Cờ</span>
+                </span>
+                <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </ModalShell>
   );
 });
 
 SettingsMenuModal.displayName = 'SettingsMenuModal';
+

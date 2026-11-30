@@ -1,7 +1,17 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { PieceColor, Move, MoveNotation, BOARD_THEME_LABELS, boardToFen } from '@/lib/xiangqi-types';
+import {
+  PieceColor,
+  Move,
+  MoveNotation,
+  MoveRecord,
+  INITIAL_BOARD,
+  BOARD_THEME_LABELS,
+  boardToFen
+} from '@/lib/xiangqi-types';
+import { formatNotation, isKingInCheck } from '@/lib/xiangqi-rules';
+import { OPENING_CATALOG } from '@/lib/xiangqi-openings';
 import { AudioEngine } from '@/lib/audio';
 import { useAuth } from '@/hooks/useAuth';
 import { useXiangqiSocket } from '@/hooks/useXiangqiSocket';
@@ -65,6 +75,85 @@ const SettingsMenuModal = dynamic(
   () => import('@/components/SettingsMenuModal').then((m) => m.SettingsMenuModal),
   { ssr: false }
 );
+
+interface OpeningPracticePreset {
+  mode: 'pve-red' | 'pve-black';
+  moves: Move[];
+}
+
+const OPENING_PRACTICE_PRESETS: Record<string, OpeningPracticePreset> = {
+  'trung-phao': {
+    mode: 'pve-red',
+    moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 4 }]
+  },
+  'tien-nhan-chi-lo': {
+    mode: 'pve-red',
+    moves: [{ fromR: 6, fromC: 2, toR: 5, toC: 2 }]
+  },
+  'phi-tuong-cuoc': {
+    mode: 'pve-red',
+    moves: [{ fromR: 9, fromC: 6, toR: 7, toC: 4 }]
+  },
+  'khoi-ma-cuoc': {
+    mode: 'pve-red',
+    moves: [{ fromR: 9, fromC: 7, toR: 7, toC: 6 }]
+  },
+  'qua-cung-phao': {
+    mode: 'pve-red',
+    moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 3 }]
+  },
+  'si-giac-phao': {
+    mode: 'pve-red',
+    moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 5 }]
+  },
+  'thiet-hoat-xa': {
+    mode: 'pve-red',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 0, fromC: 7, toR: 2, toC: 6 },
+      { fromR: 9, fromC: 8, toR: 8, toC: 8 }
+    ]
+  },
+  'binh-phong-ma': {
+    mode: 'pve-black',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 0, fromC: 7, toR: 2, toC: 6 }
+    ]
+  },
+  'thuan-phao': {
+    mode: 'pve-black',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 2, fromC: 7, toR: 2, toC: 4 }
+    ]
+  },
+  'nghich-phao': {
+    mode: 'pve-black',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 2, fromC: 1, toR: 2, toC: 4 }
+    ]
+  },
+  'phan-cung-ma': {
+    mode: 'pve-black',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 0, fromC: 1, toR: 2, toC: 2 },
+      { fromR: 9, fromC: 7, toR: 7, toC: 6 },
+      { fromR: 2, fromC: 7, toR: 2, toC: 5 }
+    ]
+  },
+  'don-de-ma': {
+    mode: 'pve-black',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 0, fromC: 1, toR: 2, toC: 2 },
+      { fromR: 9, fromC: 7, toR: 7, toC: 6 },
+      { fromR: 0, fromC: 7, toR: 2, toC: 8 }
+    ]
+  }
+};
 
 export default function XiangqiPage() {
   const audio = useRef<AudioEngine | null>(null);
@@ -534,6 +623,13 @@ export default function XiangqiPage() {
     }
   }, [socket.roomState, copyToClipboard, showToast]);
 
+  const matchStartedAtRef = useRef<number>(0);
+  useEffect(() => {
+    if (matchStartedAtRef.current === 0 || game.moveHistory.length === 0) {
+      matchStartedAtRef.current = Date.now();
+    }
+  }, [game.moveHistory.length, game.gameMode, game.variant]);
+
   // Record Casual Local Match Outcome (PvE / Local PvP only; ranked online Elo is server-authoritative)
   const recordMatchOutcome = useCallback(async (result: 'win' | 'loss' | 'draw', turnsCount: number) => {
     if (game.gameMode === 'online') return;
@@ -541,6 +637,9 @@ export default function XiangqiPage() {
     const oppType: 'ai' | 'pvp' = game.gameMode === 'pvp' ? 'pvp' : 'ai';
     const isJq = game.variant === 'jieqi';
     const playerColor: PieceColor = game.gameMode === 'pve-black' ? 'b' : 'r';
+    const durationSeconds = matchStartedAtRef.current > 0
+      ? Math.max(1, Math.round((Date.now() - matchStartedAtRef.current) / 1000))
+      : 1;
 
     // Lưu thống kê tập luyện cục bộ tách biệt hoàn toàn khỏi điểm Elo Xếp Hạng Online
     try {
@@ -569,7 +668,7 @@ export default function XiangqiPage() {
         playerColor,
         result,
         movesCount: turnsCount,
-        durationSeconds: 120,
+        durationSeconds,
         date: new Date().toISOString(),
         eloChange: 0,
         variant: isJq ? 'jieqi' : 'standard'
@@ -739,8 +838,72 @@ export default function XiangqiPage() {
     }, 60);
   }, []);
 
+  const handleSelectOpeningForNewGame = useCallback((openingId: string) => {
+    const preset = OPENING_PRACTICE_PRESETS[openingId] ?? {
+      mode: 'pve-red' as const,
+      moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 4 }]
+    };
+
+    if (socket.roomState) {
+      socket.leaveRoom();
+    }
+
+    const workingBoard: (string | null)[][] = INITIAL_BOARD.map((row) => [...row]);
+    const presetRecords: MoveRecord[] = [];
+    let currentSide: PieceColor = 'r';
+
+    for (const move of preset.moves) {
+      const piece = workingBoard[move.fromR]?.[move.fromC];
+      if (!piece) break;
+      const captured = workingBoard[move.toR]?.[move.toC] ?? null;
+      const boardBefore = workingBoard.map((row) => [...row]);
+      workingBoard[move.toR][move.toC] = piece;
+      workingBoard[move.fromR][move.fromC] = null;
+      const nextSide: PieceColor = currentSide === 'r' ? 'b' : 'r';
+      const inCheck = isKingInCheck(workingBoard, nextSide);
+      const notation = formatNotation(boardBefore, move, inCheck);
+      presetRecords.push({
+        move,
+        piece,
+        captured,
+        notation,
+        boardAfter: workingBoard.map((row) => [...row])
+      });
+      currentSide = nextSide;
+    }
+
+    setStartMenuOpen(false);
+    setIsConsoleDocked(true);
+    setHasSelectedMode(true);
+    game.startNewGame(preset.mode, 'standard');
+    game.setBoard(workingBoard);
+    game.setMoveHistory(presetRecords);
+    game.setTurn(currentSide);
+    game.setLastMove(presetRecords.length > 0 ? presetRecords[presetRecords.length - 1].move : null);
+    matchStartedAtRef.current = Date.now();
+    setIsConsoleCollapsed(true);
+
+    const openingName = OPENING_CATALOG[openingId]?.nameVn || 'khai cuộc đã chọn';
+    const sideLabel = preset.mode === 'pve-black' ? 'Đen' : 'Đỏ';
+    showToast(`Đã bày thế ${openingName} (bạn cầm ${sideLabel}).`);
+    scrollToBoard();
+  }, [socket, game, showToast, scrollToBoard]);
+
   // Player Names & Info
   const isRedAtBottom = !game.isFlipped;
+  const isTopAi =
+    game.gameMode === 'pve-red'
+      ? isRedAtBottom
+      : game.gameMode === 'pve-black'
+      ? !isRedAtBottom
+      : false;
+  const isBottomAi =
+    game.gameMode === 'pve-red'
+      ? !isRedAtBottom
+      : game.gameMode === 'pve-black'
+      ? isRedAtBottom
+      : false;
+
   const bottomPlayerName =
     game.gameMode === 'online'
       ? (isRedAtBottom ? socket.roomState?.redPlayer?.name : socket.roomState?.blackPlayer?.name) || 'Bạn'
@@ -768,6 +931,20 @@ export default function XiangqiPage() {
   const eloJq = profile?.eloJieqi ?? localEloJieqi;
   const activeUserElo = game.variant === 'jieqi' ? eloJq : eloStd;
 
+  const topPlayerElo =
+    game.gameMode === 'online'
+      ? (isRedAtBottom ? socket.roomState?.blackPlayer?.elo : socket.roomState?.redPlayer?.elo)
+      : isTopAi || (game.gameMode === 'pvp' && isRedAtBottom)
+      ? undefined
+      : activeUserElo;
+
+  const bottomPlayerElo =
+    game.gameMode === 'online'
+      ? (isRedAtBottom ? socket.roomState?.redPlayer?.elo : socket.roomState?.blackPlayer?.elo)
+      : isBottomAi || (game.gameMode === 'pvp' && !isRedAtBottom)
+      ? undefined
+      : activeUserElo;
+
   const statsStandardData = {
     elo: eloStd,
     games: profile?.gamesPlayedStandard ?? profile?.gamesPlayed ?? localStatsStandard.games,
@@ -790,11 +967,7 @@ export default function XiangqiPage() {
     <div
       suppressHydrationWarning
       data-theme={colorMode}
-      className={`min-h-screen min-h-[100dvh] flex flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] xq-page-shell sm:p-4 select-none overflow-x-hidden font-sans transition-colors duration-200 ${colorMode} ${
-        colorMode === 'dark'
-          ? 'bg-[#120E0A] text-[#EFE6D5]'
-          : 'bg-[#EEF2F0] text-[#132226]'
-      }`}
+      className={`min-h-screen min-h-[100dvh] flex flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] xq-page-shell sm:p-4 select-none overflow-x-hidden font-sans transition-colors duration-200 ${colorMode} bg-[var(--bg-canvas)] text-[var(--text-primary)]`}
     >
       {/* Top Application Header */}
       <GameHeader
@@ -814,6 +987,23 @@ export default function XiangqiPage() {
         userName={user?.displayName || profile?.displayName || 'Kỳ Thủ'}
         isOnlineGame={game.gameMode === 'online'}
       />
+
+      {/* Semantic Heading Outline & Crawler Summary (ordered before main h3 player blocks) */}
+      <section aria-label="Giới thiệu Cờ Tướng và Cờ Úp Trực Tuyến" className="sr-only">
+        <h1>Cờ Tướng - Xiangqi Master: Chơi Cờ Tướng &amp; Cờ Úp Online Miễn Phí</h1>
+        <h2>Đấu Cờ Tướng Trực Tuyến Xếp Hạng Elo &amp; Chơi Cờ Cùng Bạn Bè</h2>
+        <p>
+          Trải nghiệm chơi cờ tướng (Xiangqi) và cờ úp (Jieqi) trực tuyến thời gian thực mượt mà.
+          Hệ thống tự động ghép trận đấu xếp hạng Elo công bằng, bảng xếp hạng Kỳ Vương, tạo phòng chơi cờ cùng bạn bè
+          và theo dõi biên bản kỳ phổ chuẩn Việt Nam.
+        </p>
+        <h2>Chơi Cờ Tướng Với Máy AI Kiện Tướng &amp; Luyện Khai Cuộc Cờ Tướng</h2>
+        <p>
+          Rèn luyện kỹ năng đánh cờ tướng và cờ úp mỗi ngày với trí tuệ nhân tạo AI 4 cấp độ (Nhập môn, Cơ bản, Cao thủ,
+          Kiện Tướng), kết hợp cẩm nang khai cuộc cờ tướng kinh điển như Pháo Đầu, Bình Phong Mã, Tiên Nhân Chỉ Lộ,
+          Thuận Pháo và Nghịch Pháo.
+        </p>
+      </section>
 
       {/* Main Game Stage */}
       <main className="flex-1 max-w-[1440px] w-full mx-auto flex flex-col lg:flex-row items-center lg:items-start justify-center gap-3 sm:gap-4 lg:gap-5 xq-main-stage sm:px-4">
@@ -843,12 +1033,13 @@ export default function XiangqiPage() {
                 timer={topTimerValue}
                 timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
                 formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
-                elo={game.gameMode === 'online' ? (isRedAtBottom ? socket.roomState?.blackPlayer?.elo : socket.roomState?.redPlayer?.elo) : activeUserElo}
+                elo={topPlayerElo}
                 theme={game.theme}
                 isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
                 turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
                 moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
                 isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'b' : 'r')}
+                isAiThinking={game.isAiThinking && isTopAi}
                 gameMode={game.gameMode}
                 otherPlayerName={bottomPlayerName}
                 colorMode={colorMode}
@@ -890,12 +1081,13 @@ export default function XiangqiPage() {
               timer={topTimerValue}
               timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
               formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
-              elo={game.gameMode === 'online' ? (isRedAtBottom ? socket.roomState?.blackPlayer?.elo : socket.roomState?.redPlayer?.elo) : activeUserElo}
+              elo={topPlayerElo}
               theme={game.theme}
               isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
               turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
               moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
               isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'b' : 'r')}
+              isAiThinking={game.isAiThinking && isTopAi}
               gameMode={game.gameMode}
               otherPlayerName={bottomPlayerName}
               colorMode={colorMode}
@@ -969,12 +1161,13 @@ export default function XiangqiPage() {
               timer={bottomTimerValue}
               timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
               formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
-              elo={game.gameMode === 'online' ? (isRedAtBottom ? socket.roomState?.redPlayer?.elo : socket.roomState?.blackPlayer?.elo) : activeUserElo}
+              elo={bottomPlayerElo}
               theme={game.theme}
               isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
               turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
               moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
               isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'r' : 'b')}
+              isAiThinking={game.isAiThinking && isBottomAi}
               gameMode={game.gameMode}
               otherPlayerName={topPlayerName}
               isInspecting={game.inspectMoveIndex !== null}
@@ -1021,12 +1214,13 @@ export default function XiangqiPage() {
                 timer={bottomTimerValue}
                 timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
                 formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
-                elo={game.gameMode === 'online' ? (isRedAtBottom ? socket.roomState?.redPlayer?.elo : socket.roomState?.blackPlayer?.elo) : activeUserElo}
+                elo={bottomPlayerElo}
                 theme={game.theme}
                 isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
                 turnTimer={game.gameMode === 'online' ? socket.roomState?.turnTimer : undefined}
                 moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
                 isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'r' : 'b')}
+                isAiThinking={game.isAiThinking && isBottomAi}
                 gameMode={game.gameMode}
                 otherPlayerName={topPlayerName}
                 isInspecting={game.inspectMoveIndex !== null}
@@ -1326,6 +1520,9 @@ export default function XiangqiPage() {
           isOpen={userDrawerOpen}
           onClose={() => setUserDrawerOpen(false)}
           profile={profile}
+          statsStandard={statsStandardData}
+          statsJieqi={statsJieqiData}
+          onOpenAuthModal={() => setAuthModalOpen(true)}
           onSignOut={() => {
             signOutUser();
             setUserDrawerOpen(false);
@@ -1358,14 +1555,7 @@ export default function XiangqiPage() {
         <OpeningBookModal
           isOpen={openingBookModalOpen}
           onClose={() => setOpeningBookModalOpen(false)}
-          onSelectOpeningForNewGame={() => {
-            setHasSelectedMode(true);
-            game.setGameMode('pve-red');
-            game.startNewGame('pve-red');
-            setIsConsoleCollapsed(true);
-            showToast('Đã bắt đầu ván cờ mới! Bạn cầm Đỏ thi triển thế cờ.');
-            scrollToBoard();
-          }}
+          onSelectOpeningForNewGame={handleSelectOpeningForNewGame}
         />
       )}
 
@@ -1380,6 +1570,15 @@ export default function XiangqiPage() {
             game.handleToggleVariant(next);
             showToast(`Đã chuyển sang chế độ ${next === 'jieqi' ? 'Cờ Úp (Jieqi)' : 'Cờ Ngửa'}!`);
           }}
+          gameMode={game.gameMode}
+          timeLimit={game.timeLimit}
+          onChangeTimeLimit={(t) => {
+            game.setTimeLimit(t);
+            game.startNewGame();
+            showToast(t === 0 ? 'Đã tắt giới hạn thời gian cục bộ.' : `Đã đặt đồng hồ: ${t / 60} phút.`);
+          }}
+          autoFlip={game.autoFlip}
+          onToggleAutoFlip={() => game.setAutoFlip(!game.autoFlip)}
           isMuted={soundMuted}
           onToggleMute={handleToggleMute}
           enablePieceAnimations={game.enablePieceAnimations}
@@ -1403,32 +1602,13 @@ export default function XiangqiPage() {
       {/* Toast Notification */}
       {toastMsg && (
         <div
-          className={`fixed bottom-6 left-1/2 -translate-x-1/2 border px-4 py-2 rounded-full text-xs font-bold shadow-2xl z-50 animate-in fade-in slide-in-from-bottom-3 duration-200 ${
-            colorMode === 'dark'
-              ? 'bg-[#1F1812] border-[#D97706] text-[#EFE6D5]'
-              : 'bg-[#FFFFFF] border-[#0F766E] text-[#132226]'
-          }`}
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] px-4 py-2 rounded-full text-xs font-bold shadow-2xl z-50"
         >
           {toastMsg}
         </div>
       )}
-
-      {/* Semantic SEO Content for Search Crawlers (Cờ Tướng, Chơi Cờ, Ziga, Cờ Úp) */}
-      <section aria-label="Giới thiệu Cờ Tướng và Cờ Úp Trực Tuyến" className="sr-only">
-        <h1>Cờ Tướng - Xiangqi Master: Chơi Cờ Tướng &amp; Cờ Úp Online Miễn Phí Phong Cách Ziga</h1>
-        <h2>Đấu Cờ Tướng Trực Tuyến Xếp Hạng Elo &amp; Chơi Cờ Cùng Bạn Bè</h2>
-        <p>
-          Trải nghiệm chơi cờ tướng (Xiangqi) và cờ úp (Jieqi) trực tuyến thời gian thực mượt mà như Ziga Cờ Tướng.
-          Hệ thống tự động ghép trận đấu xếp hạng Elo công bằng, bảng xếp hạng Kỳ Vương, tạo phòng chơi cờ cùng bạn bè
-          và theo dõi biên bản kỳ phổ chuẩn Việt Nam.
-        </p>
-        <h2>Chơi Cờ Tướng Với Máy AI Kiện Tướng &amp; Luyện Khai Cuộc Cờ Tướng</h2>
-        <p>
-          Rèn luyện kỹ năng đánh cờ tướng và cờ úp mỗi ngày với trí tuệ nhân tạo AI 4 cấp độ (Nhập môn, Cơ bản, Cao thủ,
-          Kiện Tướng), kết hợp cẩm nang khai cuộc cờ tướng kinh điển như Pháo Đầu, Bình Phong Mã, Tiên Nhân Chỉ Lộ,
-          Thuận Pháo và Nghịch Pháo.
-        </p>
-      </section>
     </div>
   );
 }

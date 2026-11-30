@@ -84,84 +84,65 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
 
   return (
     <div className="flex flex-col gap-3 select-none">
-      {/* 1. CHẾ ĐỘ ĐẤU ĐỐI KHÁNG & ĐỘ KHÓ AI */}
       {!hideModeButtons && (
         <div className="space-y-2 shrink-0">
           <div className="flex items-center justify-between">
-            <span
-              className={`text-xs font-semibold tracking-tight ${
-                isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'
-              }`}
-            >
+            <span className="text-xs font-semibold tracking-tight text-[var(--text-secondary)]">
               Chế độ thi đấu
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            {/* Nút 1: Đấu Trực Tuyến */}
             <button
               type="button"
+              aria-pressed={gameMode === 'online'}
               onClick={onSelectOnline}
-              className={`py-2.5 px-3 rounded-lg border text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 ${
+              className={`py-2.5 px-3 rounded-lg border text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
                 gameMode === 'online'
-                  ? isDark
-                    ? 'bg-[#D97706] text-white border-[#D97706] focus-visible:ring-[#D97706]'
-                    : 'bg-[#0F766E] text-white border-[#0F766E] focus-visible:ring-[#0F766E]'
-                  : isDark
-                  ? 'border-[#36291E] bg-[#120E0A] text-[#EFE6D5] hover:bg-[#2A2018] focus-visible:ring-[#D97706]'
-                  : 'border-[#D5DFDB] bg-[#EEF2F0] text-[#132226] hover:bg-[#E6ECEA] focus-visible:ring-[#0F766E]'
+                  ? 'bg-[var(--accent)] text-[var(--text-inverse)] border-[var(--border-strong)] font-bold'
+                  : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
               }`}
             >
-              <Globe className="w-4 h-4 shrink-0" />
+              <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="truncate">Đấu Trực Tuyến</span>
             </button>
 
-            {/* Nút 2: Đấu 2 người (local) */}
             <button
               type="button"
+              aria-pressed={gameMode === 'pvp'}
               onClick={onSelectPvP}
-              className={`py-2.5 px-3 rounded-lg border text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 ${
+              className={`py-2.5 px-3 rounded-lg border text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
                 gameMode === 'pvp'
-                  ? isDark
-                    ? 'bg-[#D97706] text-white border-[#D97706] focus-visible:ring-[#D97706]'
-                    : 'bg-[#0F766E] text-white border-[#0F766E] focus-visible:ring-[#0F766E]'
-                  : isDark
-                  ? 'border-[#36291E] bg-[#120E0A] text-[#EFE6D5] hover:bg-[#2A2018] focus-visible:ring-[#D97706]'
-                  : 'border-[#D5DFDB] bg-[#EEF2F0] text-[#132226] hover:bg-[#E6ECEA] focus-visible:ring-[#0F766E]'
+                  ? 'bg-[var(--accent)] text-[var(--text-inverse)] border-[var(--border-strong)] font-bold'
+                  : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
               }`}
             >
-              <Users className="w-4 h-4 shrink-0" />
+              <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="truncate">Đấu 2 Người</span>
             </button>
 
-            {/* Nút 3: Đấu Với Máy */}
             <button
               type="button"
+              aria-pressed={Boolean(gameMode?.startsWith('pve'))}
               onClick={() => {
                 const randomSide = Math.random() < 0.5 ? 'pve-red' : 'pve-black';
                 onSelectPvE(randomSide);
               }}
-              className={`col-span-2 py-2.5 px-3 rounded-lg border text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center justify-between gap-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${
+              className={`col-span-2 py-2.5 px-3 rounded-lg border text-xs sm:text-sm font-semibold transition-colors flex items-center justify-between gap-2 whitespace-nowrap ${
                 gameMode?.startsWith('pve')
-                  ? isDark
-                    ? 'bg-[#D97706] text-white border-[#D97706] focus-visible:ring-[#D97706]'
-                    : 'bg-[#0F766E] text-white border-[#0F766E] focus-visible:ring-[#0F766E]'
-                  : isDark
-                  ? 'border-[#36291E] bg-[#120E0A] text-[#EFE6D5] hover:bg-[#2A2018] focus-visible:ring-[#D97706]'
-                  : 'border-[#D5DFDB] bg-[#EEF2F0] text-[#132226] hover:bg-[#E6ECEA] focus-visible:ring-[#0F766E]'
+                  ? 'bg-[var(--accent)] text-[var(--text-inverse)] border-[var(--border-strong)] font-bold'
+                  : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <Bot className="w-4 h-4 shrink-0" />
+                <Bot className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">Đấu Với Máy (AI)</span>
               </div>
               <span
-                className={`text-xs font-normal shrink-0 ${
+                className={`text-xs font-medium shrink-0 ${
                   gameMode?.startsWith('pve')
-                    ? 'text-white/90'
-                    : isDark
-                    ? 'text-[#B8A996]'
-                    : 'text-[#4A6368]'
+                    ? 'text-[var(--text-inverse)]'
+                    : 'text-[var(--text-secondary)]'
                 }`}
               >
                 {gameMode === 'pve-red'
@@ -173,20 +154,15 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
             </button>
           </div>
 
-          {/* Độ khó máy AI - Chỉ hiển thị khi chọn chế độ đấu với máy */}
           {gameMode?.startsWith('pve') && (
             <div className="pt-1 space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className={`font-medium ${isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'}`}>
+                <span className="font-medium text-[var(--text-secondary)]">
                   Cấp độ AI
                 </span>
               </div>
 
-              <div
-                className={`grid grid-cols-4 gap-1 p-1 rounded-lg border ${
-                  isDark ? 'bg-[#120E0A] border-[#36291E]' : 'bg-[#EEF2F0] border-[#D5DFDB]'
-                }`}
-              >
+              <div className="grid grid-cols-4 gap-1 p-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
                 {[
                   { id: 'easy' as const, label: 'Nhập môn', desc: 'Dành cho người mới tập chơi (Dễ)' },
                   { id: 'medium' as const, label: 'Cơ bản', desc: 'Phong trào cơ bản (Vừa)' },
@@ -196,15 +172,12 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
                   <button
                     key={d.id}
                     type="button"
+                    aria-pressed={difficulty === d.id}
                     onClick={() => onChangeDifficulty(d.id)}
-                    className={`py-1.5 px-2 rounded-md text-center transition-colors cursor-pointer whitespace-nowrap shrink-0 text-xs font-medium focus-visible:outline-none ${
+                    className={`py-1.5 px-2 rounded-lg text-center transition-colors whitespace-nowrap shrink-0 text-xs font-medium ${
                       difficulty === d.id
-                        ? isDark
-                          ? 'bg-[#D97706] text-white font-semibold shadow-2xs'
-                          : 'bg-[#FFFFFF] text-[#0F766E] font-semibold shadow-2xs'
-                        : isDark
-                        ? 'text-[#B8A996] hover:text-[#EFE6D5]'
-                        : 'text-[#4A6368] hover:text-[#132226]'
+                        ? 'bg-[var(--accent)] text-[var(--text-inverse)] font-bold shadow-2xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                     title={d.desc}
                   >
@@ -217,18 +190,9 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
         </div>
       )}
 
-      {/* 2. THỂ LOẠI CỜ & HỆ SỐ ELO (FLAT HAIRLINE SECTION - NO NESTED CARDS) */}
-      <div
-        className={`pt-2.5 border-t flex flex-col gap-2 shrink-0 ${
-          isDark ? 'border-[#36291E]' : 'border-[#D5DFDB]'
-        }`}
-      >
+      <div className="pt-2.5 border-t border-[var(--border-default)] flex flex-col gap-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
-          <span
-            className={`text-xs font-semibold tracking-tight ${
-              isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'
-            }`}
-          >
+          <span className="text-xs font-semibold tracking-tight text-[var(--text-secondary)]">
             Thể loại cờ &amp; Hệ số Elo
           </span>
 
@@ -237,13 +201,9 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
               <button
                 type="button"
                 onClick={onOpenProfile}
-                className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                  isDark
-                    ? 'border-[#36291E] bg-[#120E0A] text-[#EFE6D5] hover:bg-[#2A2018]'
-                    : 'border-[#D5DFDB] bg-[#EEF2F0] text-[#132226] hover:bg-[#E6ECEA]'
-                }`}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-medium transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
               >
-                <User className="w-3.5 h-3.5 shrink-0" />
+                <User className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Hồ sơ</span>
               </button>
             )}
@@ -251,59 +211,39 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
               <button
                 type="button"
                 onClick={onOpenLeaderboard}
-                className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                  isDark
-                    ? 'border-[#36291E] bg-[#120E0A] text-[#D97706] hover:bg-[#2A2018]'
-                    : 'border-[#D5DFDB] bg-[#EEF2F0] text-[#0F766E] hover:bg-[#E6ECEA]'
-                }`}
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-accent)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
               >
-                <Trophy className="w-3.5 h-3.5 shrink-0" />
+                <Trophy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Bảng xếp hạng</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Clean 2-column segmented variant selector */}
         <div className="grid grid-cols-2 gap-2">
-          {/* CỜ NGỬA */}
           <button
             type="button"
+            aria-pressed={variant === 'standard'}
             onClick={() => onChangeVariant?.('standard')}
-            className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer flex flex-col gap-1 focus-visible:outline-none ${
+            className={`p-2.5 rounded-lg border text-left transition-colors flex flex-col gap-1 ${
               variant === 'standard'
-                ? isDark
-                  ? 'border-[#D97706] bg-[#2A2018] text-[#EFE6D5]'
-                  : 'border-[#0F766E] bg-[#0F766E]/10 text-[#132226]'
-                : isDark
-                ? 'border-[#36291E] bg-[#120E0A] text-[#B8A996] hover:border-[#D97706]/50 hover:text-[#EFE6D5]'
-                : 'border-[#D5DFDB] bg-[#EEF2F0]/75 text-[#4A6368] hover:border-[#0F766E]/50 hover:text-[#132226]'
+                ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-primary)]'
+                : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
             }`}
           >
             <div className="flex items-center justify-between gap-1">
               <span className="text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
                 <Swords
+                  aria-hidden="true"
                   className={`w-3.5 h-3.5 shrink-0 ${
-                    variant === 'standard'
-                      ? isDark
-                        ? 'text-[#D97706]'
-                        : 'text-[#0F766E]'
-                      : isDark
-                      ? 'text-[#B8A996]'
-                      : 'text-[#4A6368]'
+                    variant === 'standard' ? 'text-[var(--text-accent)]' : 'text-[var(--text-secondary)]'
                   }`}
                 />
                 <span>Cờ Ngửa</span>
               </span>
               <span
-                className={`text-[11px] font-medium whitespace-nowrap ${
-                  variant === 'standard'
-                    ? isDark
-                      ? 'text-[#D97706]'
-                      : 'text-[#0F766E] font-semibold'
-                    : isDark
-                    ? 'text-[#9C8A74]'
-                    : 'text-[#4A6368]'
+                className={`text-[11px] font-semibold whitespace-nowrap ${
+                  variant === 'standard' ? 'text-[var(--text-accent)]' : 'text-[var(--text-muted)]'
                 }`}
               >
                 {variant === 'standard' ? 'Đang chọn' : 'Chọn'}
@@ -311,23 +251,15 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
             </div>
 
             <div className="flex items-baseline justify-between gap-1 pt-0.5 font-mono tabular-nums">
-              <span
-                className={`text-base font-bold leading-none ${
-                  isDark ? 'text-[#EFE6D5]' : 'text-[#132226]'
-                }`}
-              >
-                {eloStd} <span className="text-[11px] font-sans font-normal opacity-75">Elo</span>
+              <span className="text-base font-bold leading-none text-[var(--text-primary)]">
+                {eloStd} <span className="text-[11px] font-sans font-normal text-[var(--text-muted)]">Elo</span>
               </span>
-              <span className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'}`}>
+              <span className="text-[11px] font-sans font-medium truncate text-[var(--text-secondary)]">
                 {tierStd.tier}
               </span>
             </div>
 
-            <div
-              className={`text-[11px] font-mono tabular-nums truncate ${
-                isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'
-              }`}
-            >
+            <div className="text-[11px] font-mono tabular-nums truncate text-[var(--text-secondary)]">
               <span>{statsStd.games} ván</span>
               <span aria-hidden="true"> · </span>
               <span>
@@ -338,44 +270,29 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
             </div>
           </button>
 
-          {/* CỜ ÚP */}
           <button
             type="button"
+            aria-pressed={variant === 'jieqi'}
             onClick={() => onChangeVariant?.('jieqi')}
-            className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer flex flex-col gap-1 focus-visible:outline-none ${
+            className={`p-2.5 rounded-lg border text-left transition-colors flex flex-col gap-1 ${
               variant === 'jieqi'
-                ? isDark
-                  ? 'border-[#D97706] bg-[#2A2018] text-[#EFE6D5]'
-                  : 'border-[#0F766E] bg-[#0F766E]/10 text-[#132226]'
-                : isDark
-                ? 'border-[#36291E] bg-[#120E0A] text-[#B8A996] hover:border-[#D97706]/50 hover:text-[#EFE6D5]'
-                : 'border-[#D5DFDB] bg-[#EEF2F0]/75 text-[#4A6368] hover:border-[#0F766E]/50 hover:text-[#132226]'
+                ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-primary)]'
+                : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
             }`}
           >
             <div className="flex items-center justify-between gap-1">
               <span className="text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
                 <Layers
+                  aria-hidden="true"
                   className={`w-3.5 h-3.5 shrink-0 ${
-                    variant === 'jieqi'
-                      ? isDark
-                        ? 'text-[#D97706]'
-                        : 'text-[#0F766E]'
-                      : isDark
-                      ? 'text-[#B8A996]'
-                      : 'text-[#4A6368]'
+                    variant === 'jieqi' ? 'text-[var(--text-accent)]' : 'text-[var(--text-secondary)]'
                   }`}
                 />
                 <span>Cờ Úp</span>
               </span>
               <span
-                className={`text-[11px] font-medium whitespace-nowrap ${
-                  variant === 'jieqi'
-                    ? isDark
-                      ? 'text-[#D97706]'
-                      : 'text-[#0F766E] font-semibold'
-                    : isDark
-                    ? 'text-[#9C8A74]'
-                    : 'text-[#4A6368]'
+                className={`text-[11px] font-semibold whitespace-nowrap ${
+                  variant === 'jieqi' ? 'text-[var(--text-accent)]' : 'text-[var(--text-muted)]'
                 }`}
               >
                 {variant === 'jieqi' ? 'Đang chọn' : 'Chọn'}
@@ -383,23 +300,15 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
             </div>
 
             <div className="flex items-baseline justify-between gap-1 pt-0.5 font-mono tabular-nums">
-              <span
-                className={`text-base font-bold leading-none ${
-                  isDark ? 'text-[#EFE6D5]' : 'text-[#132226]'
-                }`}
-              >
-                {eloJq} <span className="text-[11px] font-sans font-normal opacity-75">Elo</span>
+              <span className="text-base font-bold leading-none text-[var(--text-primary)]">
+                {eloJq} <span className="text-[11px] font-sans font-normal text-[var(--text-muted)]">Elo</span>
               </span>
-              <span className={`text-[11px] font-sans font-medium truncate ${isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'}`}>
+              <span className="text-[11px] font-sans font-medium truncate text-[var(--text-secondary)]">
                 {tierJq.tier}
               </span>
             </div>
 
-            <div
-              className={`text-[11px] font-mono tabular-nums truncate ${
-                isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'
-              }`}
-            >
+            <div className="text-[11px] font-mono tabular-nums truncate text-[var(--text-secondary)]">
               <span>{statsJq.games} ván</span>
               <span aria-hidden="true"> · </span>
               <span>
@@ -416,3 +325,4 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
 });
 
 ModeVariantSelector.displayName = 'ModeVariantSelector';
+

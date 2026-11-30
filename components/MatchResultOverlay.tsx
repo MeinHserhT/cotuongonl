@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pause, RotateCcw } from 'lucide-react';
 
 export type MatchResultType = 'victory' | 'defeat' | 'draw';
 
@@ -84,8 +85,25 @@ interface PetalParticle {
   flipSpeed: number;
 }
 
+const OVERLAY_DURATION_MS = 4500;
+
 export function MatchResultOverlay({ type }: MatchResultOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
+  const [isPlaying, setIsPlaying] = useState<boolean>(true);
+  const [replayCount, setReplayCount] = useState<number>(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => {
+      setPrefersReducedMotion(mq.matches);
+      if (mq.matches) setIsPlaying(false);
+    };
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -93,7 +111,13 @@ export function MatchResultOverlay({ type }: MatchResultOverlayProps) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animId: number;
+    if (prefersReducedMotion || !isPlaying) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+
+    let animId = 0;
+    const startTime = performance.now();
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
@@ -477,6 +501,13 @@ export function MatchResultOverlay({ type }: MatchResultOverlayProps) {
         }
       }
 
+      const elapsed = performance.now() - startTime;
+      if (elapsed >= OVERLAY_DURATION_MS) {
+        ctx.clearRect(0, 0, width, height);
+        setIsPlaying(false);
+        return;
+      }
+
       animId = requestAnimationFrame(render);
     };
 
@@ -486,20 +517,50 @@ export function MatchResultOverlay({ type }: MatchResultOverlayProps) {
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
     };
-  }, [type]);
+  }, [type, prefersReducedMotion, isPlaying, replayCount]);
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden">
-      {type === 'victory' && (
-        <div className="absolute inset-0 bg-radial from-amber-500/10 via-transparent to-transparent animate-pulse duration-1000" />
+    <>
+      <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden" aria-hidden="true">
+        {type === 'victory' && (
+          <div className="absolute inset-0 bg-radial from-amber-500/10 via-transparent to-transparent" />
+        )}
+        {type === 'defeat' && (
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/30 via-slate-900/20 to-amber-950/20" />
+        )}
+        {type === 'draw' && (
+          <div className="absolute inset-0 bg-radial from-rose-500/10 via-transparent to-transparent" />
+        )}
+        <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+      </div>
+
+      {!prefersReducedMotion && (
+        <button
+          type="button"
+          onClick={() => {
+            if (isPlaying) {
+              setIsPlaying(false);
+            } else {
+              setReplayCount((c) => c + 1);
+              setIsPlaying(true);
+            }
+          }}
+          aria-label={isPlaying ? 'Tạm dừng hiệu ứng kết quả' : 'Phát lại hiệu ứng kết quả'}
+          className="fixed bottom-4 right-4 z-[60] pointer-events-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[var(--bg-surface)]/95 border border-[var(--border-interactive)] text-[var(--text-primary)] text-xs font-semibold shadow-lg hover:bg-[var(--bg-surface-active)] transition-colors"
+        >
+          {isPlaying ? (
+            <>
+              <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Dừng hiệu ứng</span>
+            </>
+          ) : (
+            <>
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Phát lại hiệu ứng</span>
+            </>
+          )}
+        </button>
       )}
-      {type === 'defeat' && (
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/30 via-slate-900/20 to-amber-950/20" />
-      )}
-      {type === 'draw' && (
-        <div className="absolute inset-0 bg-radial from-rose-500/10 via-transparent to-transparent" />
-      )}
-      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
-    </div>
+    </>
   );
 }
