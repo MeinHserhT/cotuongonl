@@ -12,7 +12,7 @@ import {
   onAuthStateChanged,
   User
 } from 'firebase/auth';
-import { initializeFirestore, getFirestore, doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, limit, getDocFromServer } from 'firebase/firestore';
+import { initializeFirestore, getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, limit, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import { getRankTier } from './xiangqi-types';
 
@@ -48,41 +48,55 @@ export enum OperationType {
 }
 
 export interface FirestoreErrorInfo {
-  error: string;
+  code: string;
   operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
 }
 
-export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo: auth.currentUser?.providerData?.map(provider => ({
-        providerId: provider.providerId,
-        email: provider.email,
-      })) || []
-    },
-    operationType,
-    path
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+function extractSafeFirestoreCode(error: unknown): string {
+  if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') {
+    const raw = error.code.toLowerCase();
+    if (raw.includes('permission-denied')) return 'permission-denied';
+    if (raw.includes('unauthenticated')) return 'unauthenticated';
+    if (raw.includes('unavailable')) return 'unavailable';
+    if (raw.includes('resource-exhausted')) return 'resource-exhausted';
+    if (raw.includes('invalid-argument')) return 'invalid-argument';
+    if (raw.includes('not-found')) return 'not-found';
+  }
+  return 'unknown';
+}
+
+function getSafeFirestoreErrorMessage(code: string, operationType: OperationType): string {
+  switch (code) {
+    case 'permission-denied':
+      return 'Bạn không có quyền thực hiện thao tác này. Vui lòng kiểm tra trạng thái đăng nhập.';
+    case 'unauthenticated':
+      return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    case 'unavailable':
+      return 'Không thể kết nối máy chủ lưu trữ đám mây. Vui lòng thử lại sau.';
+    case 'resource-exhausted':
+      return 'Hệ thống đang tạm quá tải. Vui lòng thử lại sau ít phút.';
+    case 'invalid-argument':
+      return 'Dữ liệu không hợp lệ, không thể đồng bộ lên đám mây.';
+    default:
+      if (operationType === OperationType.DELETE) {
+        return 'Không thể xóa dữ liệu trên đám mây. Vui lòng thử lại sau.';
+      }
+      if (operationType === OperationType.CREATE || operationType === OperationType.WRITE) {
+        return 'Không thể lưu dữ liệu lên đám mây. Vui lòng thử lại sau.';
+      }
+      return 'Không thể đồng bộ dữ liệu đám mây. Vui lòng thử lại sau.';
+  }
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  _path: string | null
+): never {
+  void _path;
+  const code = extractSafeFirestoreCode(error);
+  console.error(`[Firestore] ${operationType} failed (${code})`);
+  throw new Error(getSafeFirestoreErrorMessage(code, operationType));
 }
 
 // Connection test as required by skill
@@ -166,7 +180,11 @@ export function createDefaultProfile(user: User): UserProfileData {
   const rank = getRankTier(defaultElo);
   const rawPhoto = user.photoURL ? String(user.photoURL) : null;
   const safePhoto = rawPhoto && rawPhoto.length <= 480 ? rawPhoto : null;
-  const safeName = (user.displayName?.trim() || (user.isAnonymous ? 'Kỳ thủ Ẩn danh' : (user.email ? user.email.split('@')[0] : 'Kỳ thủ mới'))).slice(0, 90);
+  const emailPrefix = user.email ? user.email.split('@')[0]?.trim() : '';
+  const safeName = (
+    user.displayName?.trim() ||
+    (user.isAnonymous ? 'Kỳ thủ Ẩn danh' : (emailPrefix || 'Kỳ thủ mới'))
+  ).slice(0, 90);
   const safeEmail = user.email ? user.email.slice(0, 100) : null;
 
   return {
@@ -210,8 +228,8 @@ export async function getOrCreateUserProfile(user: User): Promise<UserProfileDat
 
     if (snap.exists()) {
       const data = snap.data() as UserProfileData;
-      const eloStd = data.eloStandard || data.elo || 1200;
-      const eloJq = data.eloJieqi || 1200;
+      const eloStd = data.eloStandard ?? data.elo ?? 1200;
+      const eloJq = data.eloJieqi ?? 1200;
       const tierStd = getRankTier(eloStd);
       const tierJq = getRankTier(eloJq);
       return {
@@ -245,148 +263,93 @@ export async function getOrCreateUserProfile(user: User): Promise<UserProfileDat
   }
 }
 
+function clampMatchFinalElo(elo: unknown): number {
+  if (typeof elo !== 'number' || !Number.isFinite(elo)) {
+    return 1200;
+  }
+  return Math.min(4000, Math.max(500, Math.round(elo)));
+}
+
 export async function recordMatchProgress(
   userId: string,
   match: Omit<MatchRecordData, 'id' | 'userId' | 'finalElo'> & { variant?: 'standard' | 'jieqi' }
 ): Promise<{ newElo: number; eloDelta: number; newEloStandard?: number; newEloJieqi?: number }> {
-  const userRef = doc(db, 'users', userId);
-  const eloDelta = match.eloChange || 0;
+  // Server firebase-admin owns authoritative online ranked Elo and online match records.
+  if (match.opponentType === 'online') {
+    return { newElo: 1200, eloDelta: 0 };
+  }
+
   const isJieqi = match.variant === 'jieqi';
-  
+  const userRef = doc(db, 'users', userId);
+
+  let curStdElo = 1200;
+  let curJqElo = 1200;
+
   try {
-    const snap = await getDoc(userRef);
-
-    let currentProfile: UserProfileData;
-    if (!snap.exists()) {
-      currentProfile = {
-        uid: userId,
-        email: null,
-        displayName: 'Kỳ thủ',
-        photoURL: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        elo: 1200,
-        eloStandard: 1200,
-        eloJieqi: 1200,
-        rankTier: getRankTier(1200).tier,
-        rankTierStandard: getRankTier(1200).tier,
-        rankTierJieqi: getRankTier(1200).tier,
-        gamesPlayed: 0,
-        wins: 0,
-        losses: 0,
-        draws: 0,
-        winRate: 0,
-        gamesPlayedStandard: 0,
-        winsStandard: 0,
-        lossesStandard: 0,
-        drawsStandard: 0,
-        gamesPlayedJieqi: 0,
-        winsJieqi: 0,
-        lossesJieqi: 0,
-        drawsJieqi: 0
-      };
-    } else {
-      currentProfile = snap.data() as UserProfileData;
+    try {
+      const snap = await getDoc(userRef);
+      if (snap.exists()) {
+        const profileData = snap.data() as Partial<UserProfileData>;
+        curStdElo = clampMatchFinalElo(profileData.eloStandard ?? profileData.elo ?? 1200);
+        curJqElo = clampMatchFinalElo(profileData.eloJieqi ?? 1200);
+      }
+    } catch {
+      // Proceed with default snapshot Elo if profile read fails transiently
     }
 
-    const totalGames = (currentProfile.gamesPlayed || 0) + 1;
-    const totalWins = (currentProfile.wins || 0) + (match.result === 'win' ? 1 : 0);
-    const totalLosses = (currentProfile.losses || 0) + (match.result === 'loss' ? 1 : 0);
-    const totalDraws = (currentProfile.draws || 0) + (match.result === 'draw' ? 1 : 0);
-    const totalWinRate = totalGames > 0 ? Math.round((totalWins / totalGames) * 100) : 0;
-
-    let targetFinalElo: number;
-    let updatePayload: Record<string, unknown>;
-
-    if (isJieqi) {
-      const curJqElo = currentProfile.eloJieqi || 1200;
-      const newJqElo = Math.max(800, curJqElo + eloDelta);
-      targetFinalElo = newJqElo;
-      const newJqGames = (currentProfile.gamesPlayedJieqi || 0) + 1;
-      const newJqWins = (currentProfile.winsJieqi || 0) + (match.result === 'win' ? 1 : 0);
-      const newJqLosses = (currentProfile.lossesJieqi || 0) + (match.result === 'loss' ? 1 : 0);
-      const newJqDraws = (currentProfile.drawsJieqi || 0) + (match.result === 'draw' ? 1 : 0);
-      const newJqWinRate = newJqGames > 0 ? Math.round((newJqWins / newJqGames) * 100) : 0;
-      const newJqTier = getRankTier(newJqElo);
-
-      updatePayload = {
-        eloJieqi: newJqElo,
-        rankTierJieqi: newJqTier.tier,
-        gamesPlayedJieqi: newJqGames,
-        winsJieqi: newJqWins,
-        lossesJieqi: newJqLosses,
-        drawsJieqi: newJqDraws,
-        winRateJieqi: newJqWinRate,
-        gamesPlayed: totalGames,
-        wins: totalWins,
-        losses: totalLosses,
-        draws: totalDraws,
-        winRate: totalWinRate,
-        updatedAt: new Date().toISOString()
-      };
-    } else {
-      const curStdElo = currentProfile.eloStandard || currentProfile.elo || 1200;
-      const newStdElo = Math.max(800, curStdElo + eloDelta);
-      targetFinalElo = newStdElo;
-      const newStdGames = (currentProfile.gamesPlayedStandard || currentProfile.gamesPlayed || 0) + 1;
-      const newStdWins = (currentProfile.winsStandard || currentProfile.wins || 0) + (match.result === 'win' ? 1 : 0);
-      const newStdLosses = (currentProfile.lossesStandard || currentProfile.losses || 0) + (match.result === 'loss' ? 1 : 0);
-      const newStdDraws = (currentProfile.drawsStandard || currentProfile.draws || 0) + (match.result === 'draw' ? 1 : 0);
-      const newStdWinRate = newStdGames > 0 ? Math.round((newStdWins / newStdGames) * 100) : 0;
-      const newStdTier = getRankTier(newStdElo);
-
-      updatePayload = {
-        elo: newStdElo,
-        eloStandard: newStdElo,
-        rankTier: newStdTier.tier,
-        rankTierStandard: newStdTier.tier,
-        gamesPlayed: totalGames,
-        gamesPlayedStandard: newStdGames,
-        wins: totalWins,
-        winsStandard: newStdWins,
-        losses: totalLosses,
-        lossesStandard: newStdLosses,
-        draws: totalDraws,
-        drawsStandard: newStdDraws,
-        winRate: totalWinRate,
-        winRateStandard: newStdWinRate,
-        updatedAt: new Date().toISOString()
-      };
-    }
-
-    await updateDoc(userRef, updatePayload);
+    const clampedFinalElo = clampMatchFinalElo(isJieqi ? curJqElo : curStdElo);
+    const safeOpponentType: 'ai' | 'pvp' = match.opponentType === 'pvp' ? 'pvp' : 'ai';
+    const safePlayerColor: 'r' | 'b' = match.playerColor === 'b' ? 'b' : 'r';
+    const safeMovesCount = Math.max(
+      0,
+      Math.floor(typeof match.movesCount === 'number' && Number.isFinite(match.movesCount) ? match.movesCount : 0)
+    );
+    const safeDurationSeconds = Math.max(
+      0,
+      Math.floor(typeof match.durationSeconds === 'number' && Number.isFinite(match.durationSeconds) ? match.durationSeconds : 0)
+    );
+    const safeDate = (typeof match.date === 'string' && match.date.trim()
+      ? match.date.trim()
+      : new Date().toISOString()
+    ).slice(0, 64);
 
     const matchesCol = collection(db, 'users', userId, 'matches');
     const safeMatchPayload: Record<string, unknown> = {
       userId,
       opponentName: match.opponentName ? String(match.opponentName).slice(0, 90) : 'Đối thủ',
-      opponentType: match.opponentType || 'ai',
-      playerColor: match.playerColor || 'r',
+      opponentType: safeOpponentType,
+      playerColor: safePlayerColor,
       result: match.result,
-      movesCount: match.movesCount || 0,
-      durationSeconds: match.durationSeconds || 0,
-      eloChange: match.eloChange || 0,
-      finalElo: targetFinalElo,
+      movesCount: safeMovesCount,
+      durationSeconds: safeDurationSeconds,
+      eloChange: 0,
+      finalElo: clampedFinalElo,
       variant: isJieqi ? 'jieqi' : 'standard',
-      date: match.date || new Date().toISOString()
+      date: safeDate
     };
     if (match.difficulty) {
-      safeMatchPayload.difficulty = match.difficulty;
+      safeMatchPayload.difficulty = String(match.difficulty).slice(0, 30);
     }
     if (match.pgn) {
-      safeMatchPayload.pgn = match.pgn;
+      safeMatchPayload.pgn = String(match.pgn).slice(0, 10000);
     }
     await addDoc(matchesCol, safeMatchPayload);
 
     return {
-      newElo: targetFinalElo,
-      eloDelta,
-      newEloStandard: isJieqi ? (currentProfile.eloStandard || currentProfile.elo || 1200) : targetFinalElo,
-      newEloJieqi: isJieqi ? targetFinalElo : (currentProfile.eloJieqi || 1200)
+      newElo: clampedFinalElo,
+      eloDelta: 0,
+      newEloStandard: curStdElo,
+      newEloJieqi: curJqElo
     };
   } catch (error) {
-    console.warn('Could not record match progress to Firestore (check Firestore Rules):', error);
-    return { newElo: Math.max(800, 1200 + eloDelta), eloDelta };
+    console.warn('[Firestore] Could not record casual match history.', extractSafeFirestoreCode(error));
+    const fallbackElo = clampMatchFinalElo(isJieqi ? curJqElo : curStdElo);
+    return {
+      newElo: fallbackElo,
+      eloDelta: 0,
+      newEloStandard: curStdElo,
+      newEloJieqi: curJqElo
+    };
   }
 }
 

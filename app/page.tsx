@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { PieceColor, Move, BOARD_THEME_LABELS, boardToFen } from '@/lib/xiangqi-types';
+import { PieceColor, Move, MoveNotation, BOARD_THEME_LABELS, boardToFen } from '@/lib/xiangqi-types';
 import { AudioEngine } from '@/lib/audio';
 import { useAuth } from '@/hooks/useAuth';
 import { useXiangqiSocket } from '@/hooks/useXiangqiSocket';
@@ -107,7 +107,7 @@ export default function XiangqiPage() {
 
   const socketRef = useRef<ReturnType<typeof useXiangqiSocket> | null>(null);
   const handleLocalMove = useCallback((m: Move) => {
-    if (socketRef.current?.roomState?.isGameStarted) {
+    if (socketRef.current?.roomState?.isGameStarted && !socketRef.current.isSpectator) {
       socketRef.current.makeMove(m);
     }
   }, []);
@@ -242,15 +242,40 @@ export default function XiangqiPage() {
     });
   }, []);
 
-  // Remote Move Handler for Multiplayer Socket
-  const handleRemoteMove = useCallback((m: Move) => {
-    game.executeMove(m, false, true);
-  }, [game]);
+  // Remote Move Handler for Multiplayer Socket (Server-Authoritative for all players & spectators)
+  const { applyAuthoritativeMove, getCapturedPiecesForViewer } = game;
+  const handleRemoteMove = useCallback((
+    m: Move,
+    _notation: MoveNotation,
+    finalBoard: (string | null)[][],
+    capturedPiece: string | null,
+    revealedPiece?: string | null,
+    _capturedActualPiece?: string | null,
+    byColor?: PieceColor
+  ) => {
+    applyAuthoritativeMove(m, finalBoard, capturedPiece, revealedPiece, byColor);
+  }, [applyAuthoritativeMove]);
+
+  const getAuthToken = useMemo(
+    () => (user ? () => user.getIdToken() : undefined),
+    [user]
+  );
+  const handleEloPersisted = useCallback(() => {
+    if (user) {
+      void refreshProfile();
+      setRefreshProfileTrigger(prev => prev + 1);
+    }
+  }, [user, refreshProfile]);
 
   // Online Multiplayer WebSocket Hook (connects on-demand when online lobby/mode is active)
   const socket = useXiangqiSocket(
     handleRemoteMove,
-    game.gameMode === 'online' || isOnlineModalOpen
+    game.gameMode === 'online' || isOnlineModalOpen,
+    {
+      getAuthToken,
+      authUid: user?.uid ?? null,
+      onEloPersisted: handleEloPersisted
+    }
   );
   useEffect(() => {
     socketRef.current = socket;
@@ -259,18 +284,30 @@ export default function XiangqiPage() {
   useEffect(() => {
     gameRef.current = game;
   }, [game]);
+  const prevOnlineRoomKeyRef = useRef<string | null>(null);
   const recordedOnlineMatchIdRef = useRef<string | null>(null);
   const dismissedOnlineModalMatchRef = useRef<string | null>(null);
+
+  const capturedViewer: PieceColor | 'spectator' =
+    game.gameMode === 'online'
+      ? (socket.isSpectator ? 'spectator' : (socket.myColor ?? 'r'))
+      : (game.gameMode === 'pve-black' ? 'b' : 'r');
+  const { redPieces: displayedCapturedRed, blackPieces: displayedCapturedBlack } = useMemo(
+    () => getCapturedPiecesForViewer(capturedViewer),
+    [getCapturedPiecesForViewer, capturedViewer]
+  );
 
   // Synchronize Online Socket Room State into Game
   useEffect(() => {
     if (!socket.roomState || !socket.roomState.isGameStarted) {
+      prevOnlineRoomKeyRef.current = null;
       recordedOnlineMatchIdRef.current = null;
       dismissedOnlineModalMatchRef.current = null;
       return;
     }
     const rs = socket.roomState;
     const myC = socket.myColor;
+    const isSpec = socket.isSpectator;
     const g = gameRef.current;
 
     g.setGameMode('online');
@@ -292,9 +329,11 @@ export default function XiangqiPage() {
       }, 60);
     }
 
-    if (!g.animatingPiece) {
-      g.setBoard(rs.board.map(r => [...r]));
-    }
+    const isFreshMatchOrRoom =
+      prevOnlineRoomKeyRef.current !== rs.roomCode || rs.moveHistory.length === 0;
+    prevOnlineRoomKeyRef.current = rs.roomCode;
+    g.syncOnlineBoard(rs.board, { force: isFreshMatchOrRoom, lastMove: rs.lastMove });
+
     g.setTurn(rs.turn);
     g.setMoveHistory(rs.moveHistory);
     g.setIsGameOver(rs.isGameOver);
@@ -320,20 +359,19 @@ export default function XiangqiPage() {
 
     if (rs.isGameOver && rs.winner) {
       const winner = rs.winner;
-      const delta = myC === 'r' ? rs.redEloDelta : rs.blackEloDelta;
+      const delta = isSpec ? undefined : (myC === 'r' ? rs.redEloDelta : rs.blackEloDelta);
       const matchKey = `${rs.roomCode}_${rs.moveHistory.length}_${winner}`;
 
-      // Cập nhật và lưu điểm Elo cho trận đấu online
-      if (recordedOnlineMatchIdRef.current !== matchKey && typeof delta === 'number') {
+      // Cập nhật và đồng bộ điểm Elo cho kỳ thủ tham gia trận đấu (bỏ qua khán giả)
+      if (!isSpec && recordedOnlineMatchIdRef.current !== matchKey && typeof delta === 'number') {
         recordedOnlineMatchIdRef.current = matchKey;
 
-        // Cập nhật và lưu điểm Elo cho trận đấu online theo đúng thể loại cờ
         const matchVariant = rs.variant || g.variant;
         const isJieqi = matchVariant === 'jieqi';
 
         if (isJieqi) {
-          const currentLocalElo = profile?.eloJieqi || localEloJieqi;
-          const nextElo = Math.max(800, currentLocalElo + delta);
+          const currentLocalElo = profile?.eloJieqi ?? localEloJieqi;
+          const nextElo = Math.min(3000, Math.max(800, currentLocalElo + delta));
           try {
             localStorage.setItem('xq_player_elo_jieqi', nextElo.toString());
             const statsStr = localStorage.getItem('xq_player_stats_jieqi');
@@ -351,8 +389,8 @@ export default function XiangqiPage() {
             queueMicrotask(() => setLocalEloJieqi(nextElo));
           }
         } else {
-          const currentLocalElo = profile?.eloStandard || profile?.elo || localEloStandard;
-          const nextElo = Math.max(800, currentLocalElo + delta);
+          const currentLocalElo = profile?.eloStandard ?? profile?.elo ?? localEloStandard;
+          const nextElo = Math.min(3000, Math.max(800, currentLocalElo + delta));
           try {
             localStorage.setItem('xq_player_elo_standard', nextElo.toString());
             localStorage.setItem('xq_player_elo', nextElo.toString());
@@ -372,36 +410,36 @@ export default function XiangqiPage() {
           }
         }
 
-        // Lưu kết quả vào Firestore nếu đã đăng nhập
+        // Máy chủ firebase-admin ghi nhận Elo xếp hạng chính thức; client chỉ tải lại hồ sơ
         if (user) {
-          const oppPlayer = myC === 'r' ? rs.blackPlayer : rs.redPlayer;
-          const resType = winner === 'draw' ? 'draw' : winner === myC ? 'win' : 'loss';
-          import('@/lib/firebase')
-            .then(({ recordMatchProgress }) =>
-              recordMatchProgress(user.uid, {
-                opponentName: oppPlayer?.name || 'Kỳ thủ Online',
-                opponentType: 'online',
-                playerColor: myC || 'r',
-                result: resType,
-                movesCount: rs.moveHistory.length,
-                durationSeconds: rs.timeLimit,
-                date: new Date().toISOString(),
-                eloChange: delta,
-                variant: isJieqi ? 'jieqi' : 'standard'
-              })
-            )
-            .then(() => {
-              refreshProfile();
-            })
-            .catch(err => {
-              console.error('Lỗi cập nhật Elo trận online lên Firestore:', err);
-            });
+          void refreshProfile();
+          queueMicrotask(() => setRefreshProfileTrigger(prev => prev + 1));
         }
       }
 
-      // Hiển thị modal kết thúc ván nếu người chơi chưa chủ động đóng popup
+      // Hiển thị modal kết thúc ván nếu người xem chưa chủ động đóng popup
       if (dismissedOnlineModalMatchRef.current !== matchKey) {
-        if (winner === 'draw') {
+        if (isSpec) {
+          audio.current?.playDraw();
+          g.setModalData({
+            title:
+              winner === 'draw'
+                ? 'Hòa cờ'
+                : winner === 'r'
+                ? 'Bên Đỏ chiến thắng'
+                : 'Bên Đen chiến thắng',
+            desc:
+              rs.gameOverReason ||
+              (winner === 'draw'
+                ? 'Trận đấu kết thúc với kết quả hòa.'
+                : winner === 'r'
+                ? 'Kỳ thủ cầm quân Đỏ đã giành chiến thắng.'
+                : 'Kỳ thủ cầm quân Đen đã giành chiến thắng.'),
+            icon: winner === 'draw' ? '🤝' : '🏆',
+            resultType: 'draw',
+            eloDelta: undefined
+          });
+        } else if (winner === 'draw') {
           audio.current?.playDraw();
           g.setModalData({
             title: 'Hòa Cờ',
@@ -436,7 +474,7 @@ export default function XiangqiPage() {
       dismissedOnlineModalMatchRef.current = null;
       g.setModalData(null);
     }
-  }, [socket.roomState, socket.myColor, user, profile?.elo, profile?.eloStandard, profile?.eloJieqi, localEloStandard, localEloJieqi, refreshProfile]);
+  }, [socket.roomState, socket.myColor, socket.isSpectator, user, profile?.elo, profile?.eloStandard, profile?.eloJieqi, localEloStandard, localEloJieqi, refreshProfile]);
 
   // Resilient cross-browser clipboard helper for mobile Safari / Android WebViews
   const copyToClipboard = useCallback(async (text: string) => {
@@ -496,70 +534,51 @@ export default function XiangqiPage() {
     }
   }, [socket.roomState, copyToClipboard, showToast]);
 
-  // Record Match Outcome to Firebase & Local Storage
+  // Record Casual Local Match Outcome (PvE / Local PvP only; ranked online Elo is server-authoritative)
   const recordMatchOutcome = useCallback(async (result: 'win' | 'loss' | 'draw', turnsCount: number) => {
-    const oppType: 'ai' | 'pvp' | 'online' =
-      game.gameMode === 'online' ? 'online' : game.gameMode === 'pvp' ? 'pvp' : 'ai';
-    const eloDelta = result === 'win' ? 15 : result === 'loss' ? -12 : 2;
-    const isJq = game.variant === 'jieqi';
+    if (game.gameMode === 'online') return;
 
-    // Cập nhật điểm Elo & thống kê cục bộ (cho cả khách và tài khoản)
+    const oppType: 'ai' | 'pvp' = game.gameMode === 'pvp' ? 'pvp' : 'ai';
+    const isJq = game.variant === 'jieqi';
+    const playerColor: PieceColor = game.gameMode === 'pve-black' ? 'b' : 'r';
+
+    // Lưu thống kê tập luyện cục bộ tách biệt hoàn toàn khỏi điểm Elo Xếp Hạng Online
     try {
-      if (isJq) {
-        const cur = profile?.eloJieqi || localEloJieqi;
-        const next = Math.max(800, cur + eloDelta);
-        setLocalEloJieqi(next);
-        localStorage.setItem('xq_player_elo_jieqi', next.toString());
-        const statsStr = localStorage.getItem('xq_player_stats_jieqi');
-        const stats = statsStr ? JSON.parse(statsStr) : { games: 0, wins: 0, losses: 0, draws: 0 };
-        stats.games++;
-        if (result === 'win') stats.wins++;
-        else if (result === 'loss') stats.losses++;
-        else stats.draws++;
-        localStorage.setItem('xq_player_stats_jieqi', JSON.stringify(stats));
-        setLocalStatsJieqi(stats);
-      } else {
-        const cur = profile?.eloStandard || profile?.elo || localEloStandard;
-        const next = Math.max(800, cur + eloDelta);
-        setLocalEloStandard(next);
-        localStorage.setItem('xq_player_elo_standard', next.toString());
-        localStorage.setItem('xq_player_elo', next.toString());
-        const statsStr = localStorage.getItem('xq_player_stats_standard');
-        const stats = statsStr ? JSON.parse(statsStr) : { games: 0, wins: 0, losses: 0, draws: 0 };
-        stats.games++;
-        if (result === 'win') stats.wins++;
-        else if (result === 'loss') stats.losses++;
-        else stats.draws++;
-        localStorage.setItem('xq_player_stats_standard', JSON.stringify(stats));
-        setLocalStatsStandard(stats);
-      }
-    } catch {}
+      const casualKey = isJq ? 'xq_casual_stats_jieqi' : 'xq_casual_stats_standard';
+      const statsStr = localStorage.getItem(casualKey);
+      const stats = statsStr ? JSON.parse(statsStr) : { games: 0, wins: 0, losses: 0, draws: 0 };
+      stats.games++;
+      if (result === 'win') stats.wins++;
+      else if (result === 'loss') stats.losses++;
+      else stats.draws++;
+      localStorage.setItem(casualKey, JSON.stringify(stats));
+    } catch {
+      // ignore storage errors
+    }
 
     if (!user) return;
     try {
       const { recordMatchProgress } = await import('@/lib/firebase');
       await recordMatchProgress(user.uid, {
         opponentName:
-          game.gameMode === 'online'
-            ? 'Kỳ thủ Online'
-            : game.gameMode === 'pvp'
+          game.gameMode === 'pvp'
             ? 'Người chơi 2'
             : `Máy (${game.difficulty})`,
         opponentType: oppType,
         difficulty: game.difficulty,
-        playerColor: game.turn,
+        playerColor,
         result,
         movesCount: turnsCount,
         durationSeconds: 120,
         date: new Date().toISOString(),
-        eloChange: eloDelta,
+        eloChange: 0,
         variant: isJq ? 'jieqi' : 'standard'
       });
       setRefreshProfileTrigger(prev => prev + 1);
     } catch (err) {
       console.error('Lỗi lưu kết quả trận đấu:', err);
     }
-  }, [user, game.gameMode, game.difficulty, game.turn, game.variant, profile, localEloStandard, localEloJieqi]);
+  }, [user, game.gameMode, game.difficulty, game.variant]);
 
   useEffect(() => {
     recordMatchOutcomeRef.current = recordMatchOutcome;
@@ -610,6 +629,7 @@ export default function XiangqiPage() {
   }, [socket, game, showToast]);
 
   const handleGameOverRematch = useCallback(() => {
+    if (socket.isSpectator) return;
     if (socket.roomState) {
       const matchKey = `${socket.roomState.roomCode}_${socket.roomState.moveHistory.length}_${socket.roomState.winner}`;
       dismissedOnlineModalMatchRef.current = matchKey;
@@ -632,8 +652,10 @@ export default function XiangqiPage() {
 
   // Online rematch states
   const rematchRequested = socket.roomState?.rematchRequested || null;
-  const rematchRequestedByOpponent = !!(rematchRequested && rematchRequested !== socket.myColor);
-  const myRematchRequested = !!(rematchRequested && rematchRequested === socket.myColor);
+  const rematchRequestedByOpponent =
+    !socket.isSpectator && !!(rematchRequested && rematchRequested !== socket.myColor);
+  const myRematchRequested =
+    !socket.isSpectator && !!(rematchRequested && rematchRequested === socket.myColor);
 
   // Save / Resume Game Cloud Actions
   const handleSaveGame = async (name: string) => {
@@ -648,8 +670,8 @@ export default function XiangqiPage() {
       turn: game.turn,
       boardJson: JSON.stringify(game.board),
       movesJson: JSON.stringify(game.moveHistory),
-      capturedRed: game.capturedRed,
-      capturedBlack: game.capturedBlack,
+      capturedRed: displayedCapturedRed,
+      capturedBlack: displayedCapturedBlack,
       difficulty: game.difficulty,
       timeLimit: game.timeLimit
     });
@@ -810,14 +832,14 @@ export default function XiangqiPage() {
                 title={topPlayerName}
                 badgeLabel={
                   game.gameMode === 'online'
-                    ? 'Đối thủ'
+                    ? (socket.isSpectator ? (!isRedAtBottom ? 'Quân Đỏ' : 'Quân Đen') : 'Đối thủ')
                     : game.gameMode === 'pvp'
                     ? (!isRedAtBottom ? 'P1' : 'P2')
                     : game.gameMode.startsWith('pve') && !isRedAtBottom
                     ? `Máy (${game.difficulty.toUpperCase()})`
                     : 'P2'
                 }
-                capturedPieces={isRedAtBottom ? game.capturedRed : game.capturedBlack}
+                capturedPieces={isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack}
                 timer={topTimerValue}
                 timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
                 formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
@@ -839,7 +861,7 @@ export default function XiangqiPage() {
               <BoardSideTray
                 playerColor={isRedAtBottom ? 'b' : 'r'}
                 playerName={topPlayerName}
-                pieces={isRedAtBottom ? game.capturedRed : game.capturedBlack}
+                pieces={isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack}
                 theme={game.theme}
                 orientation="horizontal"
                 className="w-screen max-w-[100vw]"
@@ -857,14 +879,14 @@ export default function XiangqiPage() {
               title={topPlayerName}
               badgeLabel={
                 game.gameMode === 'online'
-                  ? 'Đối thủ'
+                  ? (socket.isSpectator ? (!isRedAtBottom ? 'Quân Đỏ' : 'Quân Đen') : 'Đối thủ')
                   : game.gameMode === 'pvp'
                   ? (!isRedAtBottom ? 'P1' : 'P2')
                   : game.gameMode.startsWith('pve') && !isRedAtBottom
                   ? `Máy (${game.difficulty.toUpperCase()})`
                   : 'P2'
               }
-              capturedPieces={isRedAtBottom ? game.capturedRed : game.capturedBlack}
+              capturedPieces={isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack}
               timer={topTimerValue}
               timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
               formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
@@ -936,14 +958,14 @@ export default function XiangqiPage() {
               title={bottomPlayerName}
               badgeLabel={
                 game.gameMode === 'online'
-                  ? 'Bạn'
+                  ? (socket.isSpectator ? (isRedAtBottom ? 'Quân Đỏ' : 'Quân Đen') : 'Bạn')
                   : game.gameMode === 'pvp'
                   ? (isRedAtBottom ? 'P1' : 'P2')
                   : isRedAtBottom
                   ? 'Bạn'
                   : `Máy (${game.difficulty.toUpperCase()})`
               }
-              capturedPieces={isRedAtBottom ? game.capturedBlack : game.capturedRed}
+              capturedPieces={isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed}
               timer={bottomTimerValue}
               timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
               formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
@@ -972,7 +994,7 @@ export default function XiangqiPage() {
               <BoardSideTray
                 playerColor={isRedAtBottom ? 'r' : 'b'}
                 playerName={bottomPlayerName}
-                pieces={isRedAtBottom ? game.capturedBlack : game.capturedRed}
+                pieces={isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed}
                 theme={game.theme}
                 orientation="horizontal"
                 className="w-screen max-w-[100vw]"
@@ -988,14 +1010,14 @@ export default function XiangqiPage() {
                 title={bottomPlayerName}
                 badgeLabel={
                   game.gameMode === 'online'
-                    ? 'Bạn'
+                    ? (socket.isSpectator ? (isRedAtBottom ? 'Quân Đỏ' : 'Quân Đen') : 'Bạn')
                     : game.gameMode === 'pvp'
                     ? (isRedAtBottom ? 'P1' : 'P2')
                     : isRedAtBottom
                     ? 'Bạn'
                     : `Máy (${game.difficulty.toUpperCase()})`
                 }
-                capturedPieces={isRedAtBottom ? game.capturedBlack : game.capturedRed}
+                capturedPieces={isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed}
                 timer={bottomTimerValue}
                 timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
                 formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
@@ -1086,6 +1108,7 @@ export default function XiangqiPage() {
               canUndo={game.moveHistory.length > 0 && !game.isAiThinking && !game.isGameOver}
               onResign={() => {
                 if (game.gameMode === 'online') {
+                  if (socket.isSpectator) return;
                   setResignModalOpen(true);
                 } else {
                   game.setIsGameOver(true);
@@ -1099,7 +1122,7 @@ export default function XiangqiPage() {
                   recordMatchOutcome('loss', Math.ceil(game.moveHistory.length / 2));
                 }
               }}
-              canResign={!game.isGameOver}
+              canResign={!game.isGameOver && !(game.gameMode === 'online' && socket.isSpectator)}
               onNewGame={handleGameOverNewGame}
               isOnlineGame={game.gameMode === 'online'}
               isGameOver={game.isGameOver}
@@ -1206,9 +1229,10 @@ export default function XiangqiPage() {
         <GameOverModal
           modalData={game.modalData}
           isOnline={game.gameMode === 'online'}
+          isSpectator={socket.isSpectator}
           onClose={handleCloseGameOverModal}
           onNewGame={handleGameOverNewGame}
-          onRematch={handleGameOverRematch}
+          onRematch={socket.isSpectator ? undefined : handleGameOverRematch}
           rematchRequestedByOpponent={rematchRequestedByOpponent}
           myRematchRequested={myRematchRequested}
           onCreateOnlineRoom={handleCreateOnlineRoom}
@@ -1217,7 +1241,7 @@ export default function XiangqiPage() {
 
       {rulesOpen && <RulesModal isOpen={rulesOpen} onClose={() => setRulesOpen(false)} />}
 
-      {resignModalOpen && (
+      {resignModalOpen && !(game.gameMode === 'online' && socket.isSpectator) && (
         <ResignModal
           isOpen={resignModalOpen}
           onConfirm={() => {
@@ -1228,7 +1252,7 @@ export default function XiangqiPage() {
         />
       )}
 
-      {socket.incomingDrawOffer && (
+      {socket.incomingDrawOffer && !socket.isSpectator && (
         <DrawOfferModal
           isOpen={socket.incomingDrawOffer}
           onAccept={() => socket.respondDraw(true)}

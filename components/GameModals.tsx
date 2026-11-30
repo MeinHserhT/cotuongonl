@@ -15,6 +15,7 @@ export interface GameOverModalData {
 interface GameOverModalProps {
   modalData: GameOverModalData | null;
   isOnline?: boolean;
+  isSpectator?: boolean;
   onClose: () => void;
   onNewGame: () => void;
   onRematch?: () => void;
@@ -26,6 +27,7 @@ interface GameOverModalProps {
 export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
   modalData,
   isOnline = false,
+  isSpectator = false,
   onClose,
   onNewGame,
   onRematch,
@@ -106,12 +108,12 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
           <div className="flex flex-col gap-2 relative z-20">
             {isOnline ? (
               <div className="flex flex-col gap-2">
-                {rematchRequestedByOpponent && (
+                {!isSpectator && rematchRequestedByOpponent && (
                   <div className="py-2 px-3 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-200 text-xs font-semibold flex items-center justify-center gap-1.5 animate-pulse">
                     <span>⚔️ Đối thủ muốn đấu lại ván mới!</span>
                   </div>
                 )}
-                {myRematchRequested && (
+                {!isSpectator && myRematchRequested && (
                   <div className="py-2 px-3 rounded-xl bg-sky-500/20 border border-sky-500/50 text-sky-200 text-xs font-semibold flex items-center justify-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-sky-400 animate-ping" />
                     <span>Đã gửi lời mời đấu lại · Đang chờ đối thủ...</span>
@@ -119,7 +121,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                 )}
 
                 <div className="flex gap-2">
-                  {onRematch && (
+                  {!isSpectator && onRematch && (
                     <button
                       type="button"
                       onClick={onRematch}

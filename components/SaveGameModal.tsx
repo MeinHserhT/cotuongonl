@@ -11,6 +11,26 @@ interface SaveGameModalProps {
   defaultName?: string;
 }
 
+const DEFAULT_SAVE_ERROR_MESSAGE =
+  'Không thể lưu ván cờ lên đám mây. Vui lòng thử lại sau.';
+
+function toSafeSaveErrorMessage(err: unknown): string {
+  if (!(err instanceof Error)) {
+    return DEFAULT_SAVE_ERROR_MESSAGE;
+  }
+  const msg = err.message.trim();
+  if (
+    !msg ||
+    /[{}[\]]/.test(msg) ||
+    /FirebaseError|authInfo|providerInfo|tenantId|userId|\buid\b|@|users\/|projects\/[^\s]+\/databases/i.test(
+      msg
+    )
+  ) {
+    return DEFAULT_SAVE_ERROR_MESSAGE;
+  }
+  return msg.slice(0, 180);
+}
+
 export function SaveGameModal({
   isOpen,
   onClose,
@@ -35,7 +55,7 @@ export function SaveGameModal({
       await onSave(name.trim());
       onClose();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Lưu thất bại.');
+      setError(toSafeSaveErrorMessage(err));
     } finally {
       setLoading(false);
     }

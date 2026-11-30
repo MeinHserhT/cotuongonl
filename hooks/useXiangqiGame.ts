@@ -105,7 +105,11 @@ export function useXiangqiGame(
   const [cannonJumpAnim, setCannonJumpAnim] = useState<CannonJumpData | null>(null);
   const [chariotChargeAnim, setChariotChargeAnim] = useState<ChariotChargeData | null>(null);
   const [horseKickAnim, setHorseKickAnim] = useState<HorseKickData | null>(null);
-  const pendingMoveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const pendingMoveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const revealTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const landingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestAuthoritativeBoardRef = useRef<(string | null)[][] | null>(null);
+  const isOnlineAnimatingRef = useRef<boolean>(false);
 
   // Piece animations & Mobile Ergonomics toggles
   const [enablePieceAnimations, setEnablePieceAnimations] = useState<boolean>(true);
@@ -221,10 +225,39 @@ export function useXiangqiGame(
     });
   }, []);
 
+  const boardRef = useRef(board);
+  useEffect(() => {
+    boardRef.current = board;
+  }, [board]);
+
+  const variantRef = useRef(variant);
+  useEffect(() => {
+    variantRef.current = variant;
+  }, [variant]);
+
+  const isFlippedRef = useRef(isFlipped);
+  useEffect(() => {
+    isFlippedRef.current = isFlipped;
+  }, [isFlipped]);
+
+  const enablePieceAnimationsRef = useRef(enablePieceAnimations);
+  useEffect(() => {
+    enablePieceAnimationsRef.current = enablePieceAnimations;
+  }, [enablePieceAnimations]);
+
   useEffect(() => {
     return () => {
       if (shakeTimeoutRef.current) {
         clearTimeout(shakeTimeoutRef.current);
+      }
+      if (pendingMoveTimeoutRef.current) {
+        clearTimeout(pendingMoveTimeoutRef.current);
+      }
+      if (revealTimeoutRef.current) {
+        clearTimeout(revealTimeoutRef.current);
+      }
+      if (landingTimeoutRef.current) {
+        clearTimeout(landingTimeoutRef.current);
       }
     };
   }, []);
@@ -332,6 +365,20 @@ export function useXiangqiGame(
   // Execute Move
   const executeMove = useCallback((m: Move, isFromBot: boolean = false, isRemote: boolean = false) => {
     if (isGameOver) return;
+
+    if (gameMode === 'online') {
+      if (!isFromBot && !isRemote) {
+        setSelectedSquare(null);
+        setValidMoves([]);
+        onMoveRef.current?.({
+          fromR: m.fromR,
+          fromC: m.fromC,
+          toR: m.toR,
+          toC: m.toC
+        });
+      }
+      return;
+    }
 
     const currentPiece = board[m.fromR][m.fromC];
     if (!currentPiece) return;
@@ -526,9 +573,7 @@ export function useXiangqiGame(
             icon: '🤝',
             resultType: 'draw'
           });
-          if (gameMode !== 'online') {
-            onGameEndRef.current?.('draw', turnsCount);
-          }
+          onGameEndRef.current?.('draw', turnsCount);
           return;
         } else if (consecutiveCheckCount === 3) {
           onPerpetualCheckWarningRef.current?.(3, turn);
@@ -542,37 +587,25 @@ export function useXiangqiGame(
 
       if (opponentMoves.length === 0) {
         setIsGameOver(true);
-        if (nextInCheck) {
-          const winner = turn === 'r' ? 'Đỏ' : 'Đen';
-          const humanColor: PieceColor = gameMode === 'pve-black' ? 'b' : 'r';
-          const isHumanVictory = gameMode === 'pvp' ? true : turn === humanColor;
-          if (isHumanVictory) {
-            audioEngineRef.current?.playVictory();
-            triggerHaptic('victory', enableHaptics);
-          } else {
-            audioEngineRef.current?.playDefeat();
-          }
-          setModalData({
-            title: 'CHIẾU BÍ!',
-            desc: `Bên ${winner} đã chiếu bí thành công và giành chiến thắng vẻ vang!`,
-            icon: isHumanVictory ? '🏆' : '🍂',
-            resultType: isHumanVictory ? 'victory' : 'defeat'
-          });
-          if (gameMode !== 'online') {
-            onGameEndRef.current?.(isHumanVictory ? 'win' : 'loss', turnsCount);
-          }
+        const winner = turn === 'r' ? 'Đỏ' : 'Đen';
+        const loser = nextTurn === 'r' ? 'Đỏ' : 'Đen';
+        const humanColor: PieceColor = gameMode === 'pve-black' ? 'b' : 'r';
+        const isHumanVictory = gameMode === 'pvp' ? true : turn === humanColor;
+        if (isHumanVictory) {
+          audioEngineRef.current?.playVictory();
+          triggerHaptic('victory', enableHaptics);
         } else {
-          audioEngineRef.current?.playDraw();
-          setModalData({
-            title: 'Hòa cờ (Hết nước đi)',
-            desc: 'Không còn nước đi hợp lệ nào. Trận đấu kết thúc với kết quả Hòa.',
-            icon: '🤝',
-            resultType: 'draw'
-          });
-          if (gameMode !== 'online') {
-            onGameEndRef.current?.('draw', turnsCount);
-          }
+          audioEngineRef.current?.playDefeat();
         }
+        setModalData({
+          title: nextInCheck ? 'CHIẾU BÍ!' : 'KHỐN BÍ!',
+          desc: nextInCheck
+            ? `Bên ${winner} đã chiếu bí thành công và giành chiến thắng vẻ vang!`
+            : `Khốn bí (Hết nước đi)! Bên ${loser} không còn nước đi hợp lệ. Bên ${winner} giành chiến thắng!`,
+          icon: isHumanVictory ? '🏆' : '🍂',
+          resultType: isHumanVictory ? 'victory' : 'defeat'
+        });
+        onGameEndRef.current?.(isHumanVictory ? 'win' : 'loss', turnsCount);
         return;
       }
 
@@ -586,6 +619,192 @@ export function useXiangqiGame(
       }
     }, duration);
   }, [board, hiddenBoard, turn, variant, isGameOver, isFlipped, autoFlip, gameMode, timeLimit, audioEngineRef, triggerBoardShake, enablePieceAnimations, enableHaptics, moveHistory]);
+
+  const applyAuthoritativeMove = useCallback((
+    m: Move,
+    finalBoard: (string | null)[][],
+    capturedPiece: string | null,
+    revealedPiece?: string | null,
+    byColor?: PieceColor
+  ) => {
+    const clonedFinal = finalBoard.map((row) => [...row]);
+
+    // Flush any prior in-flight online animation so sourceBoard is exact
+    let sourceBoard: (string | null)[][];
+    if (pendingMoveTimeoutRef.current) {
+      clearTimeout(pendingMoveTimeoutRef.current);
+      pendingMoveTimeoutRef.current = null;
+      sourceBoard = (latestAuthoritativeBoardRef.current || boardRef.current).map((row) => [...row]);
+      setBoard(sourceBoard);
+      boardRef.current = sourceBoard;
+    } else {
+      sourceBoard = boardRef.current;
+    }
+
+    latestAuthoritativeBoardRef.current = clonedFinal;
+
+    const movingPiece = sourceBoard[m.fromR]?.[m.fromC];
+    if (!movingPiece) {
+      // Already committed or jumped position (e.g. reconnect or duplicate broadcast)
+      isOnlineAnimatingRef.current = false;
+      boardRef.current = clonedFinal;
+      setBoard(clonedFinal);
+      setLastMove(m);
+      setSelectedSquare(null);
+      setValidMoves([]);
+      setAnimatingPiece(null);
+      return;
+    }
+
+    const targetPiece = capturedPiece ?? sourceBoard[m.toR]?.[m.toC] ?? null;
+    const isCapture = Boolean(targetPiece);
+    const flipped = isFlippedRef.current;
+    const animEnabled = enablePieceAnimationsRef.current;
+
+    const pieceInfo = PIECES[movingPiece];
+    if (isCapture && animEnabled && pieceInfo) {
+      if (pieceInfo.type === 'c') {
+        const screenPos = findCannonScreenPiece(sourceBoard, m.fromR, m.fromC, m.toR, m.toC);
+        if (screenPos) {
+          setCannonJumpAnim({
+            fromR: m.fromR,
+            fromC: m.fromC,
+            toR: m.toR,
+            toC: m.toC,
+            screenR: screenPos.r,
+            screenC: screenPos.c,
+            screenPieceCode: sourceBoard[screenPos.r][screenPos.c] || 'r_c',
+            targetPieceCode: targetPiece || 'b_p',
+            isFlipped: flipped
+          });
+        }
+      } else if (pieceInfo.type === 'r') {
+        setChariotChargeAnim({
+          fromR: m.fromR,
+          fromC: m.fromC,
+          toR: m.toR,
+          toC: m.toC,
+          isFlipped: flipped
+        });
+      } else if (pieceInfo.type === 'h') {
+        setHorseKickAnim({
+          fromR: m.fromR,
+          fromC: m.fromC,
+          toR: m.toR,
+          toC: m.toC,
+          victimPieceCode: targetPiece || 'b_p',
+          victimColor: targetPiece ? (targetPiece.startsWith('r') ? 'r' : 'b') : 'b',
+          isFlipped: flipped,
+          isLandscape: typeof window !== 'undefined' ? window.innerHeight < window.innerWidth : false
+        });
+      }
+    }
+
+    const trajectory = (isCapture && animEnabled && (pieceInfo?.type === 'c' || pieceInfo?.type === 'h'))
+      ? computeCurveTrajectory(m.fromR, m.fromC, m.toR, m.toC, flipped, pieceInfo.type, isCapture)
+      : computeStraightTrajectory(m.fromR, m.fromC, m.toR, m.toC, flipped);
+    const duration =
+      (isCapture
+        ? Math.max(160, Math.min(300, trajectory.dist * 0.85))
+        : Math.max(120, Math.min(220, trajectory.dist * 0.6))) + 50;
+
+    isOnlineAnimatingRef.current = true;
+    setSelectedSquare(null);
+    setValidMoves([]);
+    setAnimatingPiece({
+      move: m,
+      pieceCode: movingPiece,
+      targetPiece,
+      trajectory,
+      startTime: performance.now(),
+      duration
+    });
+
+    pendingMoveTimeoutRef.current = setTimeout(() => {
+      pendingMoveTimeoutRef.current = null;
+      isOnlineAnimatingRef.current = false;
+
+      const committedBoard = (latestAuthoritativeBoardRef.current || clonedFinal).map((row) => [...row]);
+      boardRef.current = committedBoard;
+      setBoard(committedBoard);
+      setLastMove(m);
+      setAnimatingPiece(null);
+
+      if (revealedPiece) {
+        if (revealTimeoutRef.current) clearTimeout(revealTimeoutRef.current);
+        setJustRevealedSquare({ r: m.toR, c: m.toC });
+        revealTimeoutRef.current = setTimeout(() => {
+          setJustRevealedSquare(null);
+          revealTimeoutRef.current = null;
+        }, 800);
+      }
+
+      const hapticsOn = enableHapticsRef.current;
+      if (isCapture) {
+        audioEngineRef.current?.playCapture();
+        triggerHaptic('capture', hapticsOn);
+        if (landingTimeoutRef.current) clearTimeout(landingTimeoutRef.current);
+        setLandingEffect({ r: m.toR, c: m.toC, isCapture: true });
+        landingTimeoutRef.current = setTimeout(() => {
+          setLandingEffect(null);
+          landingTimeoutRef.current = null;
+        }, 400);
+        triggerBoardShake('capture');
+      } else {
+        audioEngineRef.current?.playMove();
+        triggerHaptic('move', hapticsOn);
+      }
+
+      const movedSide: PieceColor = byColor ?? (movingPiece.startsWith('r') ? 'r' : 'b');
+      const nextTurn: PieceColor = movedSide === 'r' ? 'b' : 'r';
+      const nextInCheck = variantRef.current === 'jieqi'
+        ? isJieqiKingInCheck(committedBoard, nextTurn)
+        : isKingInCheck(committedBoard, nextTurn);
+      if (nextInCheck) {
+        audioEngineRef.current?.playCheck();
+        triggerHaptic('check', hapticsOn);
+        triggerBoardShake('check');
+      }
+    }, duration);
+  }, [audioEngineRef, triggerBoardShake]);
+
+  const syncOnlineBoard = useCallback((
+    serverBoard: (string | null)[][],
+    opts?: { force?: boolean; lastMove?: Move | null }
+  ) => {
+    const cloned = serverBoard.map((row) => [...row]);
+    latestAuthoritativeBoardRef.current = cloned;
+
+    if (opts?.force) {
+      if (pendingMoveTimeoutRef.current) {
+        clearTimeout(pendingMoveTimeoutRef.current);
+        pendingMoveTimeoutRef.current = null;
+      }
+      if (revealTimeoutRef.current) {
+        clearTimeout(revealTimeoutRef.current);
+        revealTimeoutRef.current = null;
+      }
+      if (landingTimeoutRef.current) {
+        clearTimeout(landingTimeoutRef.current);
+        landingTimeoutRef.current = null;
+      }
+      isOnlineAnimatingRef.current = false;
+      setAnimatingPiece(null);
+      setCannonJumpAnim(null);
+      setChariotChargeAnim(null);
+      setHorseKickAnim(null);
+      setLandingEffect(null);
+      setJustRevealedSquare(null);
+    }
+
+    if (opts?.force || !isOnlineAnimatingRef.current) {
+      boardRef.current = cloned;
+      setBoard(cloned);
+      if (opts && 'lastMove' in opts) {
+        setLastMove(opts.lastMove ?? null);
+      }
+    }
+  }, []);
 
   // AI bot move trigger (Offloaded to Web Worker via computeAIMoveAsync so UI stays at 60fps)
   const isPaused = !!options?.isPaused;
@@ -672,6 +891,16 @@ export function useXiangqiGame(
       clearTimeout(pendingMoveTimeoutRef.current);
       pendingMoveTimeoutRef.current = null;
     }
+    if (revealTimeoutRef.current) {
+      clearTimeout(revealTimeoutRef.current);
+      revealTimeoutRef.current = null;
+    }
+    if (landingTimeoutRef.current) {
+      clearTimeout(landingTimeoutRef.current);
+      landingTimeoutRef.current = null;
+    }
+    isOnlineAnimatingRef.current = false;
+    latestAuthoritativeBoardRef.current = null;
     const targetMode = newMode || gameMode;
     const targetVariant = newVariant || variant;
 
@@ -754,7 +983,7 @@ export function useXiangqiGame(
 
   // Danh sách quân bị ăn theo từng góc nhìn (Perspective FOW):
   // "các quân chưa được lật thì khi vào khay tù binh sẽ được lật cho bên ăn còn bên bị ăn thì sẽ không thấy"
-  const getCapturedPiecesForViewer = useCallback((viewerColor: PieceColor) => {
+  const getCapturedPiecesForViewer = useCallback((viewerColor: PieceColor | 'spectator') => {
     // Quân Đỏ bị ăn (nằm ở khay của Đen)
     const redPieces = capturedRecords
       .filter(rec => rec.actualCode.startsWith('r'))
@@ -856,6 +1085,8 @@ export function useXiangqiGame(
     toggleEnableWakeLock,
     isCheck,
     executeMove,
+    applyAuthoritativeMove,
+    syncOnlineBoard,
     handleSquareClick,
     startNewGame,
     handleUndo
