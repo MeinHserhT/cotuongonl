@@ -384,10 +384,8 @@ export function isJieqiKingInCheck(board: (string | null)[][], color: PieceColor
 
   const enemyColor: PieceColor = color === 'r' ? 'b' : 'r';
 
-  // 1. Kiểm tra 2 Tướng đối mặt trực diện
   if (areGeneralsFacing(board)) return true;
 
-  // 2. Quét mọi quân địch (cả quân sáng và quân úp) xem có nước đi ăn vào ô Tướng không
   for (let r = 0; r < 10; r++) {
     for (let c = 0; c < 9; c++) {
       const pieceCode = board[r][c];
@@ -407,9 +405,6 @@ export function isJieqiKingInCheck(board: (string | null)[][], color: PieceColor
   return false;
 }
 
-/**
- * Lấy tất cả nước đi hợp lệ tuyệt đối của 1 quân cờ Cờ Úp (đã lọc chống chiếu và chống đối mặt tướng)
- */
 export function getJieqiLegalMoves(
   board: (string | null)[][],
   r: number,
@@ -424,12 +419,10 @@ export function getJieqiLegalMoves(
   const legal: Move[] = [];
 
   for (const m of rawMoves) {
-    // Mô phỏng nước đi
     const simBoard = board.map(row => [...row]);
     simBoard[m.toR][m.toC] = simBoard[m.fromR][m.fromC];
     simBoard[m.fromR][m.fromC] = null;
 
-    // Kiểm tra xem sau nước đi tướng mình có bị chiếu không
     if (!isJieqiKingInCheck(simBoard, color)) {
       legal.push(m);
     }
@@ -438,9 +431,6 @@ export function getJieqiLegalMoves(
   return legal;
 }
 
-/**
- * Lấy tất cả nước đi hợp lệ của toàn bộ phe color trong Cờ Úp
- */
 export function getAllJieqiLegalMoves(
   board: (string | null)[][],
   color: PieceColor
@@ -461,9 +451,8 @@ export function getAllJieqiLegalMoves(
 }
 
 /**
- * Thực hiện nước đi Cờ Úp trên bàn cờ:
- * - Nếu quân đi là quân úp: Lật mở quân bài thật từ hiddenBoard sang board
- * - Nếu ăn phải quân úp của địch: Tiết lộ quân thật cho bên ăn
+ * Executes a Jieqi move: reveals moving hidden pieces from hiddenBoard
+ * and resolves the true identity of any captured hidden piece.
  */
 export function executeJieqiMove(
   board: (string | null)[][],
@@ -484,7 +473,6 @@ export function executeJieqiMove(
   let revealedPiece: string | null = null;
   let capturedActual: string | null = null;
 
-  // 1. Xử lý quân bị ăn
   if (targetPiece) {
     if (isPieceHidden(targetPiece)) {
       capturedActual = newHiddenBoard[move.toR][move.toC];
@@ -494,15 +482,12 @@ export function executeJieqiMove(
     }
   }
 
-  // 2. Xử lý quân di chuyển
   if (movingPiece && isPieceHidden(movingPiece)) {
-    // Lật mở quân thật!
     revealedPiece = newHiddenBoard[move.fromR][move.fromC];
     newBoard[move.toR][move.toC] = revealedPiece;
     newBoard[move.fromR][move.fromC] = null;
     newHiddenBoard[move.fromR][move.fromC] = null;
   } else {
-    // Quân đã mở đi bình thường
     newBoard[move.toR][move.toC] = movingPiece;
     newBoard[move.fromR][move.fromC] = null;
   }

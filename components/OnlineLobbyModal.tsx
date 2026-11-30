@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { PublicRoomSummary, RoomState, LeaderboardEntry } from '@/lib/multiplayer-types';
 import { PieceColor, BoardTheme, GameVariant } from '@/lib/xiangqi-types';
+import { copyToClipboard } from '@/lib/clipboard';
 import { ModalShell } from './ui/ModalShell';
 import { WaitingRoomView } from './lobby/WaitingRoomView';
 import { PublicRoomsTab } from './lobby/PublicRoomsTab';
@@ -204,33 +205,15 @@ export function OnlineLobbyModal({
     setTimeout(() => setIsJoining(false), 5000);
   };
 
-  const copyTextSafe = (text: string) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).catch(() => {});
-    } else if (typeof document !== 'undefined') {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch {}
-    }
-  };
-
   const handleCopyCode = (code: string) => {
-    copyTextSafe(code);
+    void copyToClipboard(code);
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
   };
 
   const handleCopyLink = (code: string) => {
     const url = `${window.location.origin}${window.location.pathname}?room=${code}`;
-    copyTextSafe(url);
+    void copyToClipboard(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
     if (typeof navigator !== 'undefined' && navigator.share && window.matchMedia('(max-width: 767px)').matches) {

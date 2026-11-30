@@ -87,7 +87,7 @@ function runProductionVerification() {
   const initialRedElo = hostInitialColor === 'r' ? 1500 : 1300;
   const initialBlackElo = hostInitialColor === 'r' ? 1300 : 1500;
 
-  // Attempt malformed out-of-bounds moves from active Red player — server must NOT crash and must return ERROR
+  // Attempt malformed out-of-bounds moves from active Red player: server must NOT crash and must return ERROR
   const invalidPayloads = [
     { fromR: -1, fromC: 0, toR: 5, toC: 0 },
     { fromR: 99, fromC: 0, toR: 5, toC: 0 },

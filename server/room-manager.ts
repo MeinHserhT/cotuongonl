@@ -494,7 +494,7 @@ export class RoomManager {
       // Chưa đánh nước đầu tiên thì không trừ thời gian
       if (room.moveHistory.length === 0) continue;
 
-      // 1. Trừ tổng thời gian của bên đang tới lượt (cố định 15 phút)
+      // Decrement active side's total match clock (fixed 15m)
       if (room.turn === 'r') {
         room.redTimer = Math.max(0, room.redTimer - 1);
         if (room.redTimer === 0) {
@@ -509,7 +509,7 @@ export class RoomManager {
         }
       }
 
-      // 2. Trừ thời gian cho nước đi hiện tại (cố định 60 giây mỗi nước)
+      // Decrement per-move clock (fixed 60s per move)
       room.turnTimer = Math.max(0, (room.turnTimer ?? 60) - 1);
       if (room.turnTimer === 0) {
         const timeoutSide = room.turn;
@@ -828,20 +828,19 @@ export class RoomManager {
     this.wsToClientKey.set(ws, wsClientKey);
 
     ws.on('message', (data: RawData) => {
-      // 1. Giới hạn kích thước gói tin theo byte UTF-8 (Payload Cap: max 8KB chống tràn buffer)
+      // Cap incoming WS payloads at 8KB UTF-8 bytes
       if (this.getRawDataByteLength(data) > MAX_WS_PAYLOAD_BYTES) {
         safeSend(ws, { type: 'ERROR', message: 'Kích thước gói tin vượt quá giới hạn 8KB.' });
         return;
       }
 
-      // 2. Chống spam / rate-limiting dùng chung per-client (20/s) và per-IP (60/s)
+      // Shared per-client (20/s) and per-IP (60/s) rate limits
       const rl = this.rateLimiter.consume(wsClientKey, clientIp, 1);
       if (!rl.allowed) {
         safeSend(ws, { type: 'ERROR', message: 'Thao tác quá nhanh, vui lòng chờ trong giây lát.' });
         return;
       }
 
-      // 3. Kiểm tra cấu trúc JSON hợp lệ và xác thực schema chặt chẽ
       let raw: unknown;
       try {
         const dataStr = this.rawDataToUtf8String(data);

@@ -20,6 +20,7 @@ import {
   type LocalUndoSnapshot
 } from '@/lib/game-serialization';
 import { AudioEngine } from '@/lib/audio';
+import { copyToClipboard } from '@/lib/clipboard';
 import { useAuth } from '@/hooks/useAuth';
 import { useXiangqiSocket } from '@/hooks/useXiangqiSocket';
 import type { SavedGameData } from '@/lib/firebase';
@@ -28,7 +29,6 @@ import { useScreenWakeLock } from '@/lib/mobile-ergonomics';
 
 import dynamic from 'next/dynamic';
 
-// Modular UI Components
 import { GameHeader } from '@/components/GameHeader';
 import { XiangqiBoard } from '@/components/XiangqiBoard';
 import { BoardSideTray } from '@/components/BoardSideTray';
@@ -596,51 +596,22 @@ export default function XiangqiPage() {
     }
   }, [socket.roomState, socket.myColor, socket.isSpectator, user, profile?.elo, profile?.eloStandard, profile?.eloJieqi, localEloStandard, localEloJieqi, refreshProfile]);
 
-  // Resilient cross-browser clipboard helper for mobile Safari / Android WebViews
-  const copyToClipboard = useCallback(async (text: string) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch {
-        // Fallback below
-      }
-    }
-    if (typeof document !== 'undefined') {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        return true;
-      } catch {
-        return false;
-      }
-    }
-    return false;
-  }, []);
-
   // FEN String & Copy State
   const [copiedFen, setCopiedFen] = useState<boolean>(false);
   const currentFen = useMemo(() => boardToFen(game.displayBoard, game.turn), [game.displayBoard, game.turn]);
   const handleCopyFen = useCallback(() => {
-    copyToClipboard(currentFen);
+    void copyToClipboard(currentFen);
     setCopiedFen(true);
     showToast('Đã sao chép chuỗi thế cờ FEN!');
     setTimeout(() => setCopiedFen(false), 2000);
-  }, [currentFen, copyToClipboard, showToast]);
+  }, [currentFen, showToast]);
 
   // Share Room Link (Supports native mobile Web Share API + Clipboard fallback)
   const [copiedShareLink, setCopiedShareLink] = useState<boolean>(false);
   const handleShareRoom = useCallback(() => {
     if (typeof window !== 'undefined' && socket.roomState?.roomCode) {
       const shareUrl = `${window.location.origin}?room=${socket.roomState.roomCode}`;
-      copyToClipboard(shareUrl);
+      void copyToClipboard(shareUrl);
       setCopiedShareLink(true);
       showToast('Đã sao chép liên kết mời vào phòng chơi!');
       setTimeout(() => setCopiedShareLink(false), 2500);
@@ -652,7 +623,7 @@ export default function XiangqiPage() {
         }).catch(() => {});
       }
     }
-  }, [socket.roomState, copyToClipboard, showToast]);
+  }, [socket.roomState, showToast]);
 
   const matchStartedAtRef = useRef<number>(0);
   useEffect(() => {
@@ -1202,11 +1173,8 @@ export default function XiangqiPage() {
 
             <div className="w-full flex justify-center">
               <BoardSideTray
-                playerColor={isRedAtBottom ? 'b' : 'r'}
-                playerName={topPlayerName}
                 pieces={isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack}
                 theme={game.theme}
-                orientation="horizontal"
                 className="w-full max-w-[min(100%,calc(66dvh*0.9))]"
                 colorMode={colorMode}
               />
@@ -1321,11 +1289,8 @@ export default function XiangqiPage() {
           <div className="xq-only-portrait w-full flex-col items-center gap-2">
             <div className="w-full flex justify-center">
               <BoardSideTray
-                playerColor={isRedAtBottom ? 'r' : 'b'}
-                playerName={bottomPlayerName}
                 pieces={isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed}
                 theme={game.theme}
-                orientation="horizontal"
                 className="w-full max-w-[min(100%,calc(66dvh*0.9))]"
                 colorMode={colorMode}
               />
