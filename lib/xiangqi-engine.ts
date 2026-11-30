@@ -6,9 +6,7 @@ import {
 } from './xiangqi-rules';
 import { getOpeningBookMove } from './xiangqi-openings';
 
-// ============================================================================
-// 1. ZOBRIST HASHING (BẢNG BĂM HOÁN VỊ THẾ CỜ 64-BIT QUA CẶP 32-BIT)
-// ============================================================================
+// 64-bit Zobrist hashing via a pair of 32-bit unsigned integers
 
 const PIECE_INDEX_MAP: Record<string, number> = {
   r_k: 0, r_a: 1, r_e: 2, r_h: 3, r_r: 4, r_c: 5, r_p: 6,
@@ -68,9 +66,7 @@ export function computeZobristHash(board: (string | null)[][], turn: PieceColor)
   return { hi, lo };
 }
 
-// ============================================================================
-// 2. TRANSPOSITION TABLE (BẢNG CHUYỂN VỊ LƯU TRỮ THẾ CỜ)
-// ============================================================================
+// Transposition table for caching evaluated positions
 
 export enum TTFlag {
   EXACT = 0,       // Giá trị chính xác (nằm trong khoảng [alpha, beta])
@@ -131,9 +127,7 @@ function recordTT(
   }
 }
 
-// ============================================================================
-// 3. ĐÁNH GIÁ VẬT CHẤT & PIECE-SQUARE TABLES THEO GIAI ĐOẠN (TAPERED EVALUATION)
-// ============================================================================
+// Material values and tapered piece-square tables
 
 export const MATERIAL_VALUES_MG: Record<PieceType, number> = {
   k: 10000,
@@ -313,9 +307,7 @@ const PST_KING_EG: number[][] = [
   [0, 0, 0, 10, 10, 10, 0, 0, 0]
 ];
 
-// ============================================================================
-// 4. HÀM ĐÁNH GIÁ THẾ CỜ TOÀN DIỆN (EVALUATION FUNCTION)
-// ============================================================================
+// Static position evaluation
 
 export function evaluateBoard(board: (string | null)[][]): number {
   let materialRedMG = 0;
@@ -507,9 +499,7 @@ export function evaluateBoard(board: (string | null)[][]): number {
   return Math.round(totalRed - totalBlack);
 }
 
-// ============================================================================
-// 5. MOVE ORDERING (TỐI ƯU HÓA THỨ TỰ NƯỚC ĐI - MVV-LVA, KILLER, HISTORY)
-// ============================================================================
+// Move ordering (PV, MVV-LVA, killer moves, history heuristic)
 
 const killerMoves: [Move | null, Move | null][] = Array.from({ length: 32 }, () => [null, null]);
 const historyTable: number[][] = Array.from({ length: 90 }, () => new Array(90).fill(0));
@@ -1024,56 +1014,3 @@ export function findBestMoveEngine(
   };
 }
 
-export function findOptimalAnalysisMove(
-  board: (string | null)[][],
-  color: PieceColor,
-  depth: number = 3
-): BotSearchResult | null {
-  const startTime = Date.now();
-  const legalMoves = getAllLegalMoves(board, color);
-  if (legalMoves.length === 0) return null;
-
-  const isRed = color === 'r';
-  const ctx: SearchContext = {
-    startTime,
-    timeLimitMs: 900,
-    isAborted: false,
-    nodesEvaluated: 0,
-    useQuiescence: true,
-    maxQuiescenceDepth: 2
-  };
-
-  const hash = computeZobristHash(board, color);
-  const ttEntry = probeTT(hash);
-  const pvMove = ttEntry ? ttEntry.bestMove : null;
-  const ordered = orderMoves(board, legalMoves, pvMove, 0);
-
-  let bestMove = ordered[0];
-  let bestScore = isRed ? -Infinity : Infinity;
-
-  for (const m of ordered) {
-    const nextB = simulateMove(board, m);
-    const score = minimax(nextB, depth - 1, -Infinity, Infinity, !isRed, 1, ctx);
-    if (ctx.isAborted) break;
-
-    if (isRed) {
-      if (score > bestScore) {
-        bestScore = score;
-        bestMove = m;
-      }
-    } else {
-      if (score < bestScore) {
-        bestScore = score;
-        bestMove = m;
-      }
-    }
-  }
-
-  return {
-    move: bestMove,
-    depthReached: depth,
-    score: bestScore,
-    nodesEvaluated: ctx.nodesEvaluated,
-    timeSpentMs: Date.now() - startTime
-  };
-}

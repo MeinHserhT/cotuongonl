@@ -183,30 +183,3 @@ export function computeStraightTrajectory(
   };
 }
 
-/**
- * Tìm vị trí quân Ngòi (Screen piece) giữa quân Pháo và quân mục tiêu bị ăn
- */
-export function findCannonScreen(
-  board: (string | null)[][],
-  fromR: number,
-  fromC: number,
-  toR: number,
-  toC: number
-): { r: number; c: number; pieceCode: string } | null {
-  if (fromR === toR) {
-    const minC = Math.min(fromC, toC);
-    const maxC = Math.max(fromC, toC);
-    for (let c = minC + 1; c < maxC; c++) {
-      const code = board[fromR][c];
-      if (code) return { r: fromR, c, pieceCode: code };
-    }
-  } else if (fromC === toC) {
-    const minR = Math.min(fromR, toR);
-    const maxR = Math.max(fromR, toR);
-    for (let r = minR + 1; r < maxR; r++) {
-      const code = board[r][fromC];
-      if (code) return { r, c: fromC, pieceCode: code };
-    }
-  }
-  return null;
-}

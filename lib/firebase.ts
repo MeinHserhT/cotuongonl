@@ -1,18 +1,6 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  updateProfile,
-  signOut,
-  sendPasswordResetEmail,
-  signInAnonymously,
-  onAuthStateChanged,
-  User
-} from 'firebase/auth';
-import { initializeFirestore, getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, limit, getDocFromServer } from 'firebase/firestore';
+import { getAuth, GoogleAuthProvider, User } from 'firebase/auth';
+import { initializeFirestore, getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, limit } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import { getRankTier } from './xiangqi-types';
 
@@ -97,17 +85,6 @@ export function handleFirestoreError(
   const code = extractSafeFirestoreCode(error);
   console.error(`[Firestore] ${operationType} failed (${code})`);
   throw new Error(getSafeFirestoreErrorMessage(code, operationType));
-}
-
-// Connection test as required by skill
-export async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firebase client is offline or initializing.');
-    }
-  }
 }
 
 export interface UserProfileData {
@@ -389,7 +366,6 @@ export async function saveGameState(
 }
 
 export async function fetchUserSavedGames(userId: string): Promise<SavedGameData[]> {
-  const path = `users/${userId}/savedGames`;
   try {
     const savedCol = collection(db, 'users', userId, 'savedGames');
     const q = query(savedCol, orderBy('updatedAt', 'desc'), limit(15));
