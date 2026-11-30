@@ -47,6 +47,15 @@ export function ChariotChargeAnimation({
   useEffect(() => {
     if (!data) return;
 
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      onImpactRef.current?.();
+      onCompleteRef.current?.();
+      return;
+    }
+
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');

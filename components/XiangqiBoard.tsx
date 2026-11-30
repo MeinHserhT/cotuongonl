@@ -158,22 +158,76 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
     };
   };
 
-  // O(1) lookup set for capturable squares & memoized empty valid moves
-  const { capturableSet, emptyValidMoves } = React.useMemo(() => {
+  // O(1) lookup maps for capturable squares & empty valid moves
+  const { capturableSet, emptyValidMap } = React.useMemo(() => {
     const capSet = new Set<string>();
-    const emptyMoves: Move[] = [];
+    const emptyMap = new Map<string, Move>();
     if (!isInspecting) {
       for (let i = 0; i < validMoves.length; i++) {
         const m = validMoves[i];
+        const key = `${m.toR},${m.toC}`;
         if (board[m.toR]?.[m.toC] !== null) {
-          capSet.add(`${m.toR},${m.toC}`);
+          capSet.add(key);
         } else {
-          emptyMoves.push(m);
+          emptyMap.set(key, m);
         }
       }
     }
-    return { capturableSet: capSet, emptyValidMoves: emptyMoves };
+    return { capturableSet: capSet, emptyValidMap: emptyMap };
   }, [validMoves, board, isInspecting]);
+
+  // Roving tabindex state in display coordinates (dr: 0..9, dc: 0..8)
+  const [focusedCell, setFocusedCell] = React.useState<{ dr: number; dc: number }>({ dr: 9, dc: 4 });
+  const cellRefs = React.useRef<(HTMLButtonElement | null)[][]>(
+    Array.from({ length: 10 }, () => Array.from({ length: 9 }, () => null))
+  );
+
+  const focusDisplayCell = React.useCallback((dr: number, dc: number) => {
+    const nextDr = Math.max(0, Math.min(9, dr));
+    const nextDc = Math.max(0, Math.min(8, dc));
+    setFocusedCell({ dr: nextDr, dc: nextDc });
+    cellRefs.current[nextDr]?.[nextDc]?.focus();
+  }, []);
+
+  const handleCellKeyDown = React.useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>, dr: number, dc: number) => {
+      switch (e.key) {
+        case 'ArrowUp':
+          e.preventDefault();
+          focusDisplayCell(dr - 1, dc);
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          focusDisplayCell(dr + 1, dc);
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          focusDisplayCell(dr, dc - 1);
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          focusDisplayCell(dr, dc + 1);
+          break;
+        case 'Home':
+          e.preventDefault();
+          focusDisplayCell(dr, 0);
+          break;
+        case 'End':
+          e.preventDefault();
+          focusDisplayCell(dr, 8);
+          break;
+        case 'Escape':
+          if (selectedSquare) {
+            e.preventDefault();
+            onSquareClick(selectedSquare.r, selectedSquare.c);
+          }
+          break;
+        default:
+          break;
+      }
+    },
+    [focusDisplayCell, selectedSquare, onSquareClick]
+  );
 
   // Find King in check for red alert ring
   const checkedGeneral = React.useMemo(
@@ -231,7 +285,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
   const pieceBgStyle = isMarble
     ? 'radial-gradient(circle at 32% 28%, #ffffff 0%, #f4fbf8 75%, #dceee7 92%, #c6e2d8 100%)'
     : isLacquer
-    ? 'radial-gradient(circle at 32% 28%, #fffbeb 0%, #fef3c7 72%, #fde68a 92%, #f59e0b 100%)'
+    ? 'radial-gradient(circle at 32% 28%, #FFFDF7 0%, #FFFDF7 68%, #FDE68A 90%, #F59E0B 100%)'
     : isZen
     ? 'radial-gradient(circle at 32% 28%, #ffffff 0%, #faf8f5 75%, #ece5d8 92%, #e2d9c8 100%)'
     : 'radial-gradient(circle at 32% 28%, #ffffff 0%, #ffffff 75%, #f8fafc 92%, #f1f5f9 100%)';
@@ -243,6 +297,8 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
     : isZen
     ? 'border-[#f5efe6]'
     : 'border-white';
+
+  const redPieceTextClass = isLacquer ? 'text-[#991B1B]' : 'text-[#B91C1C]';
 
   return (
     <div
@@ -260,6 +316,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
       {/* Board Surface with SVG Lines and River */}
       <div className="relative w-full h-full aspect-[9/10] rounded-xl overflow-hidden shadow-[inset_0_0_12px_rgba(0,0,0,0.32)] border border-amber-950/40">
         <svg
+          aria-hidden="true"
           viewBox="0 0 450 500"
           className="absolute inset-0 w-full h-full pointer-events-none"
           xmlns="http://www.w3.org/2000/svg"
@@ -396,163 +453,193 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
           </text>
         </svg>
 
-        {/* Board Click Hitboxes (90 Intersections) */}
-        <div className="absolute inset-0 touch-manipulation">
-          {Array.from({ length: 10 }).map((_, r) =>
-            Array.from({ length: 9 }).map((_, c) => {
-              const pos = getPct(r, c);
-              const pieceCode = board[r][c];
-              const isSelected = selectedSquare?.r === r && selectedSquare?.c === c;
-              const isLastMoveFrom = lastMove?.fromR === r && lastMove?.fromC === c;
-              const isLastMoveTo = lastMove?.toR === r && lastMove?.toC === c;
-              const isCheckedKing = checkedGeneral?.r === r && checkedGeneral?.c === c;
-              const isCapturable = pieceCode !== null && capturableSet.has(`${r},${c}`);
+        {/* Accessible 9x10 Contiguous Keyboard Grid (90 Intersections) */}
+        <div
+          role="grid"
+          aria-label="Bàn cờ tướng 9 cột 10 hàng"
+          className="absolute inset-0 grid grid-rows-10 touch-manipulation z-20"
+        >
+          {Array.from({ length: 10 }).map((_, dr) => (
+            <div key={`row-${dr}`} role="row" className="grid grid-cols-9 w-full h-full">
+              {Array.from({ length: 9 }).map((__, dc) => {
+                const r = isFlipped ? 9 - dr : dr;
+                const c = isFlipped ? 8 - dc : dc;
+                const cellKey = `${r},${c}`;
+                const pieceCode = board[r][c];
+                const isSelected = selectedSquare?.r === r && selectedSquare?.c === c;
+                const isLastMoveFrom = lastMove?.fromR === r && lastMove?.fromC === c;
+                const isLastMoveTo = lastMove?.toR === r && lastMove?.toC === c;
+                const isCheckedKing = checkedGeneral?.r === r && checkedGeneral?.c === c;
+                const isCapturable = pieceCode !== null && capturableSet.has(cellKey);
+                const emptyValidMove =
+                  !isInspecting && selectedSquare ? emptyValidMap.get(cellKey) : undefined;
 
-              const isAnimatingThisPiece =
-                animatingPiece &&
-                animatingPiece.move.fromR === r &&
-                animatingPiece.move.fromC === c;
+                const isAnimatingThisPiece =
+                  animatingPiece &&
+                  animatingPiece.move.fromR === r &&
+                  animatingPiece.move.fromC === c;
 
-              return (
-                <div
-                  key={`cell-${r}-${c}`}
-                  onClick={() => !disabled && onSquareClick(r, c)}
-                  style={pos}
-                  className="absolute w-[9.6%] h-[8.64%] -translate-x-1/2 -translate-y-1/2 flex items-center justify-center cursor-pointer z-20 group touch-manipulation before:absolute before:-inset-1.5 before:content-['']"
-                >
-                  {/* Selected square indicator */}
-                  {isSelected && (
-                    <div className="absolute -inset-0.5 sm:-inset-1 rounded-full border-2 border-amber-400 bg-amber-400/20 ring-2 ring-amber-300 animate-pulse pointer-events-none z-30" />
-                  )}
+                const isRovingFocus = focusedCell.dr === dr && focusedCell.dc === dc;
+                const pieceInfo = pieceCode ? PIECES[pieceCode] : null;
+                const sideLabel = pieceInfo?.color === 'r' ? 'Đỏ' : 'Đen';
+                const fileNumber = 9 - dc;
+                const rankNumber = 10 - dr;
 
-                  {/* Last move: Origin square */}
-                  {isLastMoveFrom && !isSelected && (
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-15">
-                      <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-amber-400/25 border-1.5 sm:border-2 border-dashed border-amber-400/80 shadow-[0_0_10px_rgba(251,191,36,0.6)] flex items-center justify-center animate-pulse">
-                        <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.9)]" />
+                const cellAriaLabel = pieceInfo
+                  ? `${pieceCode === 'r_u' || pieceCode === 'b_u' ? `Quân úp ${sideLabel}` : `Quân ${pieceInfo.nameVn} ${sideLabel}`}, hàng ${rankNumber}, cột ${fileNumber}${isSelected ? ', đang chọn' : ''}${isCapturable ? ', có thể ăn' : ''}${isCheckedKing ? ', đang bị chiếu' : ''}`
+                  : `Ô trống, hàng ${rankNumber}, cột ${fileNumber}${emptyValidMove ? ', nước đi hợp lệ' : ''}`;
+
+                return (
+                  <button
+                    key={`cell-${r}-${c}`}
+                    ref={(el) => {
+                      cellRefs.current[dr][dc] = el;
+                    }}
+                    type="button"
+                    role="gridcell"
+                    tabIndex={isRovingFocus ? 0 : -1}
+                    aria-label={cellAriaLabel}
+                    aria-selected={isSelected}
+                    aria-disabled={disabled || undefined}
+                    onFocus={() => setFocusedCell({ dr, dc })}
+                    onKeyDown={(e) => handleCellKeyDown(e, dr, dc)}
+                    onClick={() => {
+                      if (disabled || animatingPiece) return;
+                      if (emptyValidMove) {
+                        onExecuteMove(emptyValidMove);
+                        return;
+                      }
+                      onSquareClick(r, c);
+                    }}
+                    className="relative w-full h-full flex items-center justify-center bg-transparent border-0 p-0 group touch-manipulation focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] focus-visible:-outline-offset-2 rounded-sm"
+                  >
+                    {/* Selected square indicator */}
+                    {isSelected && (
+                      <div className="absolute w-[90%] h-[90%] rounded-full border-2 border-[#F59E0B] bg-[#F59E0B]/20 ring-2 ring-[#FDE68A] pointer-events-none z-30" />
+                    )}
+
+                    {/* Last move: Origin square */}
+                    {isLastMoveFrom && !isSelected && (
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-15">
+                        <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#F59E0B]/25 border-2 border-dashed border-[#F59E0B] flex items-center justify-center">
+                          <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#F59E0B]" />
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Last move: Destination square */}
-                  {isLastMoveTo && !isSelected && (
-                    <>
-                      <div className="absolute -inset-0.5 rounded-full border-2 border-amber-400 bg-amber-400/20 ring-2 ring-amber-300/60 shadow-[0_0_14px_rgba(251,191,36,0.85)] pointer-events-none z-25 animate-pulse" />
-                      <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-400 border border-white shadow-[0_0_8px_rgba(251,191,36,1)] pointer-events-none z-30 animate-ping opacity-75" />
-                      <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-400 border border-white shadow-[0_0_8px_rgba(251,191,36,1)] pointer-events-none z-30" />
-                    </>
-                  )}
+                    {/* Last move: Destination square */}
+                    {isLastMoveTo && !isSelected && (
+                      <>
+                        <div className="absolute w-[90%] h-[90%] rounded-full border-2 border-[#F59E0B] bg-[#F59E0B]/15 ring-2 ring-[#FDE68A]/70 pointer-events-none z-25" />
+                        <div className="absolute top-[4%] right-[4%] w-2.5 h-2.5 rounded-full bg-[#F59E0B] border border-[#120E0A] pointer-events-none z-30" />
+                      </>
+                    )}
 
-                  {/* King in check warning ring */}
-                  {isCheckedKing && (
-                    <div className="absolute -inset-1 rounded-full border-3 border-red-500 bg-red-600/30 ring-4 ring-red-400 animate-ping pointer-events-none z-35" />
-                  )}
+                    {/* Valid move dot on empty square (WCAG 1.4.11 >= 7:1 ring contrast) */}
+                    {emptyValidMove && !pieceCode && (
+                      <span
+                        aria-hidden="true"
+                        className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#34D399] border-2 border-[#120E0A] shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform [@media(hover:hover)]:group-hover:scale-125 group-active:scale-110 pointer-events-none z-30"
+                      />
+                    )}
 
-                  {/* Chess piece rendering */}
-                  {pieceCode && !isAnimatingThisPiece && (() => {
-                    const piece = PIECES[pieceCode];
-                    if (!piece) return null;
-                    const isRed = piece.color === 'r';
-                    const isKing = piece.type === 'k';
-                    const isHidden = pieceCode === 'r_u' || pieceCode === 'b_u';
-                    const isJustRevealed = justRevealedSquare?.r === r && justRevealedSquare?.c === c;
+                    {/* Chess piece rendering */}
+                    {pieceCode && !isAnimatingThisPiece && (() => {
+                      const piece = PIECES[pieceCode];
+                      if (!piece) return null;
+                      const isRed = piece.color === 'r';
+                      const isKing = piece.type === 'k';
+                      const isHidden = pieceCode === 'r_u' || pieceCode === 'b_u';
+                      const isJustRevealed = justRevealedSquare?.r === r && justRevealedSquare?.c === c;
 
-                    if (isHidden) {
+                      if (isHidden) {
+                        return (
+                          <div
+                            className={`piece relative w-[86.4%] h-[86.4%] rounded-full flex items-center justify-center select-none border-2 transition-transform duration-150 ${
+                              isSelected ? 'scale-110 shadow-2xl ring-2 ring-[#F59E0B]' : '[@media(hover:hover)]:group-hover:scale-105'
+                            } ${
+                              isRed
+                                ? 'bg-[#7F1D1D] border-[#F59E0B] text-[#FDE68A]'
+                                : 'bg-[#1E293B] border-[#94A3B8] text-[#E2E8F0]'
+                            }`}
+                            style={{
+                              boxShadow: '0 4px 10px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.22)'
+                            }}
+                          >
+                            <div
+                              className={`absolute inset-[3px] rounded-full pointer-events-none ${
+                                isRed
+                                  ? 'border-2 border-dashed border-[#F59E0B]'
+                                  : 'border border-solid border-[#94A3B8]'
+                              }`}
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="font-piece font-bold select-none pointer-events-none text-[clamp(13px,3.8vw,22px)] leading-none"
+                            >
+                              {isRed ? '紅' : '黑'}
+                            </span>
+
+                            {isCapturable && (
+                              <div className="absolute -inset-1 rounded-full border-2 border-[#DC2626] bg-[#DC2626]/20 ring-2 ring-[#FCA5A5] pointer-events-none flex items-center justify-center z-40">
+                                <div className="w-[84%] h-[84%] rounded-full border border-dashed border-[#FCA5A5] pointer-events-none" />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+
                       return (
                         <div
-                          className={`piece relative w-full h-full rounded-full flex items-center justify-center select-none border-2 transition-transform duration-150 ${
-                            isSelected ? 'scale-110 shadow-2xl ring-2 ring-amber-400' : '[@media(hover:hover)]:hover:scale-105'
+                          className={`piece relative w-[86.4%] h-[86.4%] rounded-full flex items-center justify-center select-none border-2 transition-all duration-150 ${
+                            isSelected ? 'scale-110 shadow-2xl' : '[@media(hover:hover)]:group-hover:scale-105'
+                          } ${isKing ? 'piece-king' : ''} ${
+                            isCheckedKing ? 'piece-king-in-check' : ''
                           } ${
-                            isRed
-                              ? 'bg-[radial-gradient(circle_at_32%_28%,#3a1515_0%,#240b0b_70%,#150505_100%)] border-red-700/80 text-amber-200'
-                              : 'bg-[radial-gradient(circle_at_32%_28%,#1f242d_0%,#14171f_70%,#090a0e_100%)] border-slate-600/80 text-slate-300'
-                          }`}
+                            isJustRevealed ? 'ring-3 ring-[#F59E0B] shadow-[0_0_14px_rgba(245,158,11,0.7)]' : ''
+                          } ${pieceBorderClass} ${isRed ? redPieceTextClass : 'text-[#0F172A]'}`}
                           style={{
-                            background: isRed
-                              ? 'radial-gradient(circle at 32% 28%, #3a1515 0%, #240b0b 70%, #150505 100%)'
-                              : 'radial-gradient(circle at 32% 28%, #1f242d 0%, #14171f 70%, #090a0e 100%)',
-                            boxShadow: '0 4px 10px rgba(0,0,0,0.5), inset 0 2px 3px rgba(255,255,255,0.25), inset 0 -2px 4px rgba(0,0,0,0.6)'
+                            background: pieceBgStyle,
+                            boxShadow:
+                              '0 4px 10px rgba(0,0,0,0.38), inset 0 2px 4px #ffffff, inset 0 -2px 4px rgba(0,0,0,0.22)'
                           }}
                         >
-                          <div className={`absolute inset-[2.5px] sm:inset-[3px] rounded-full border border-dashed ${isRed ? 'border-amber-500/40' : 'border-slate-400/30'} pointer-events-none`} />
-                          <div className={`w-[58%] h-[58%] rounded-full flex items-center justify-center border shadow-inner ${
-                            isRed
-                              ? 'bg-red-950/70 border-amber-500/50 text-amber-300 shadow-[0_0_8px_rgba(245,158,11,0.3)]'
-                              : 'bg-slate-900/80 border-slate-400/40 text-slate-200 shadow-[0_0_8px_rgba(148,163,184,0.2)]'
-                          }`} />
+                          <div className="absolute inset-[2px] sm:inset-[3px] rounded-full border border-slate-400/50 pointer-events-none" />
+
+                          <span
+                            aria-hidden="true"
+                            className="font-piece font-bold select-none pointer-events-none text-[clamp(15px,4.5vw,28px)] sm:text-[24px] md:text-[28px] tracking-tight leading-none"
+                            style={{
+                              fontFamily: '"Iansui", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", serif',
+                              textShadow: isKing
+                                ? isRed
+                                  ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(153,27,27,0.65), 0 0 8px rgba(245,158,11,0.45)'
+                                  : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.7), 0 0 8px rgba(245,158,11,0.45)'
+                                : isRed
+                                ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(153,27,27,0.55)'
+                                : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.65)'
+                            }}
+                          >
+                            {piece.nameCn}
+                          </span>
 
                           {isCapturable && (
-                            <div className="absolute -inset-1 sm:-inset-1.5 rounded-full border-2 border-red-500 bg-red-600/20 ring-2 ring-red-400/80 shadow-[0_0_16px_rgba(239,68,68,0.9)] animate-pulse pointer-events-none flex items-center justify-center z-40">
-                              <div className="w-[84%] h-[84%] rounded-full border border-dashed border-red-300 pointer-events-none" />
+                            <div className="absolute -inset-1 rounded-full border-2 border-[#DC2626] bg-[#DC2626]/20 ring-2 ring-[#FCA5A5] pointer-events-none flex items-center justify-center z-40">
+                              <div className="w-[84%] h-[84%] rounded-full border border-dashed border-[#FCA5A5] pointer-events-none" />
                             </div>
                           )}
                         </div>
                       );
-                    }
+                    })()}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
 
-                    return (
-                      <div
-                        className={`piece relative w-full h-full rounded-full flex items-center justify-center select-none border-2 transition-all duration-200 ${
-                          isSelected ? 'scale-110 shadow-2xl' : '[@media(hover:hover)]:hover:scale-105'
-                        } ${isKing ? 'piece-king' : ''} ${
-                          isJustRevealed ? 'animate-bounce ring-4 ring-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.9)]' : ''
-                        } ${pieceBorderClass} ${isRed ? 'text-[#dc2626]' : 'text-[#0f172a]'}`}
-                        style={{
-                          background: pieceBgStyle,
-                          boxShadow:
-                            '0 4px 10px rgba(0,0,0,0.38), inset 0 2px 4px #ffffff, inset 0 -2px 4px rgba(0,0,0,0.22)'
-                        }}
-                      >
-                        <div className="absolute inset-[2px] sm:inset-[3px] rounded-full border border-slate-400/45 pointer-events-none" />
-
-                        <span
-                          className="font-piece font-bold select-none pointer-events-none text-[clamp(15px,4.5vw,28px)] sm:text-[24px] md:text-[28px] tracking-tight leading-none"
-                          style={{
-                            fontFamily: '"Iansui", "Ma Shan Zheng", "Zhi Mang Xing", "LXGW WenKai TC", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", "ZCOOL XiaoWei", "Noto Serif SC", cursive, serif',
-                            textShadow: isKing
-                              ? isRed
-                                ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(185,28,28,0.7), 0 0 8px rgba(245,158,11,0.55)'
-                                : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.75), 0 0 8px rgba(245,158,11,0.55)'
-                              : isRed
-                              ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(185,28,28,0.65)'
-                              : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.7)'
-                          }}
-                        >
-                          {piece.nameCn}
-                        </span>
-
-                        {isCapturable && (
-                          <div className="absolute -inset-1 sm:-inset-1.5 rounded-full border-2 border-red-500 bg-red-600/20 ring-2 ring-red-400/80 shadow-[0_0_16px_rgba(239,68,68,0.9)] animate-pulse pointer-events-none flex items-center justify-center z-40">
-                            <div className="w-[84%] h-[84%] rounded-full border border-dashed border-red-300 pointer-events-none" />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-              );
-            })
-          )}
-
-          {/* Valid Move Dots for Empty Squares */}
-          {!isInspecting && selectedSquare &&
-            emptyValidMoves.map((m, idx) => {
-              const pos = getPct(m.toR, m.toC);
-              return (
-                <div
-                  key={`dot-${m.toR}-${m.toC}-${idx}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onExecuteMove(m);
-                  }}
-                  style={pos}
-                  className="absolute w-[10.8%] h-[9.72%] -translate-x-1/2 -translate-y-1/2 cursor-pointer z-35 flex items-center justify-center touch-manipulation group/dot"
-                >
-                  <div className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9),inset_0_0_2px_#fff] transition-transform [@media(hover:hover)]:group-hover/dot:scale-135 active:scale-125" />
-                </div>
-              );
-            })}
-
+        {/* Non-interactive Animation Layer */}
+        <div className="absolute inset-0 pointer-events-none z-40">
           {/* Dynamic Parabolic Flight Piece */}
           {animatingPiece && (() => {
             const animPiece = PIECES[animatingPiece.pieceCode];
@@ -567,25 +654,29 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                   ref={animatingPieceRef}
                   className={`piece absolute z-50 pointer-events-none w-[9.6%] h-[8.64%] rounded-full flex items-center justify-center select-none border-2 ${
                     isRed
-                      ? 'bg-[radial-gradient(circle_at_32%_28%,#3a1515_0%,#240b0b_70%,#150505_100%)] border-red-700 text-amber-200'
-                      : 'bg-[radial-gradient(circle_at_32%_28%,#1f242d_0%,#14171f_70%,#090a0e_100%)] border-slate-600 text-slate-300'
+                      ? 'bg-[#7F1D1D] border-[#F59E0B] text-[#FDE68A]'
+                      : 'bg-[#1E293B] border-[#94A3B8] text-[#E2E8F0]'
                   }`}
                   style={{
                     left: `${initPt.pctX}%`,
                     top: `${initPt.pctY}%`,
                     transform: 'translate(-50%, -50%) scale(1)',
-                    background: isRed
-                      ? 'radial-gradient(circle at 32% 28%, #3a1515 0%, #240b0b 70%, #150505 100%)'
-                      : 'radial-gradient(circle at 32% 28%, #1f242d 0%, #14171f 70%, #090a0e 100%)',
-                    boxShadow: '0 6px 16px rgba(0,0,0,0.55), inset 0 2px 3px rgba(255,255,255,0.25)'
+                    boxShadow: '0 6px 16px rgba(0,0,0,0.55), inset 0 1px 2px rgba(255,255,255,0.22)'
                   }}
                 >
-                  <div className={`absolute inset-[2.5px] sm:inset-[3px] rounded-full border border-dashed ${isRed ? 'border-amber-500/40' : 'border-slate-400/30'} pointer-events-none`} />
-                  <div className={`w-[58%] h-[58%] rounded-full flex items-center justify-center border shadow-inner ${
-                    isRed
-                      ? 'bg-red-950/70 border-amber-500/50 text-amber-300 shadow-[0_0_8px_rgba(245,158,11,0.3)]'
-                      : 'bg-slate-900/80 border-slate-400/40 text-slate-200 shadow-[0_0_8px_rgba(148,163,184,0.2)]'
-                  }`} />
+                  <div
+                    className={`absolute inset-[3px] rounded-full pointer-events-none ${
+                      isRed
+                        ? 'border-2 border-dashed border-[#F59E0B]'
+                        : 'border border-solid border-[#94A3B8]'
+                    }`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="font-piece font-bold select-none pointer-events-none text-[clamp(13px,3.8vw,22px)] leading-none"
+                  >
+                    {isRed ? '紅' : '黑'}
+                  </span>
                 </div>
               );
             }
@@ -595,7 +686,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                 ref={animatingPieceRef}
                 className={`piece absolute z-50 pointer-events-none w-[9.6%] h-[8.64%] rounded-full flex items-center justify-center select-none border-2 ${
                   isAnimKing ? 'piece-king' : ''
-                } ${pieceBorderClass} ${isRed ? 'text-[#dc2626]' : 'text-[#0f172a]'}`}
+                } ${pieceBorderClass} ${isRed ? redPieceTextClass : 'text-[#0F172A]'}`}
                 style={{
                   left: `${initPt.pctX}%`,
                   top: `${initPt.pctY}%`,
@@ -604,18 +695,19 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                   boxShadow: '0 6px 16px rgba(0,0,0,0.45), inset 0 2px 4px #ffffff'
                 }}
               >
-                <div className="absolute inset-[2px] sm:inset-[3px] rounded-full border border-slate-400/45 pointer-events-none" />
+                <div className="absolute inset-[2px] sm:inset-[3px] rounded-full border border-slate-400/50 pointer-events-none" />
                 <span
+                  aria-hidden="true"
                   className="font-piece font-bold select-none pointer-events-none text-[clamp(15px,4.5vw,28px)] sm:text-[24px] md:text-[28px] tracking-tight leading-none"
                   style={{
-                    fontFamily: '"Iansui", "Ma Shan Zheng", "Zhi Mang Xing", "LXGW WenKai TC", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", "ZCOOL XiaoWei", "Noto Serif SC", cursive, serif',
+                    fontFamily: '"Iansui", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", serif',
                     textShadow: isAnimKing
                       ? isRed
-                        ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(185,28,28,0.7), 0 0 8px rgba(245,158,11,0.55)'
-                        : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.75), 0 0 8px rgba(245,158,11,0.55)'
+                        ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(153,27,27,0.65), 0 0 8px rgba(245,158,11,0.45)'
+                        : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.7), 0 0 8px rgba(245,158,11,0.45)'
                       : isRed
-                      ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(185,28,28,0.65)'
-                      : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.7)'
+                      ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(153,27,27,0.55)'
+                      : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.65)'
                   }}
                 >
                   {animPiece?.nameCn}

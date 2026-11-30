@@ -22,27 +22,30 @@
   --color-content-muted: var(--text-muted);
   --color-content-inverse: var(--text-inverse);
   --color-content-accent: var(--text-accent);
+  --color-content-victory: var(--text-victory);
   --color-content-danger: var(--text-danger);
+  --color-content-danger-strong: var(--text-danger-strong);
   --color-content-success: var(--text-success);
+  --color-content-warning: var(--text-warning);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
 
   /* High-Contrast Semantic Color Tokens for Borders & Outlines */
   --color-stroke-subtle: var(--border-subtle);
   --color-stroke-default: var(--border-default);
+  --color-stroke-interactive: var(--border-interactive);
   --color-stroke-strong: var(--border-strong);
   --color-stroke-focus: var(--border-focus);
 }
 
-/* ==========================================================================
-   Comprehensive High-Contrast Semantic Color System (Light & Dark)
-   Strictly paired WCAG AAA background and text contrast combinations
-   ========================================================================== */
+/* Semantic Color System (Light & Dark) - Verified WCAG 2.x AA contrast pairs */
 
 :root,
 [data-theme="dark"],
 .dark {
   color-scheme: dark;
 
-  /* Dark Mode (Phương án 1): Gỗ Mun & Hổ Phách (#120E0A, #1F1812, #EFE6D5, #D97706) */
+  /* Dark Mode: Go Mun & Ho Phach */
   --bg-canvas: #120E0A;
   --bg-surface: #1F1812;
   --bg-surface-elevated: #2A2018;
@@ -52,15 +55,21 @@
   /* Text Colors */
   --text-primary: #EFE6D5;
   --text-secondary: #C9B8A3;
-  --text-muted: #9C8A74;
+  --text-muted: #A8957E;
   --text-inverse: #120E0A;
-  --text-accent: #D97706;
+  --accent: #D97706;
+  --accent-hover: #F59E0B;
+  --text-accent: #F59E0B;
+  --text-victory: #FCD34D;
   --text-danger: #FCA5A5;
+  --text-danger-strong: #F87171;
   --text-success: #86EFAC;
+  --text-warning: #FCD34D;
 
   /* Borders */
   --border-subtle: #2A2018;
   --border-default: #36291E;
+  --border-interactive: #8A735C;
   --border-strong: #D97706;
   --border-focus: #F59E0B;
 
@@ -71,10 +80,10 @@
 .light {
   color-scheme: light;
 
-  /* Light Mode (Phương án 2): Ngọc Trắng & Ngọc Bích (#EEF2F0, #FFFFFF, #132226, #0F766E) */
+  /* Light Mode: Ngoc Trang & Ngoc Bich */
   --bg-canvas: #EEF2F0;
   --bg-surface: #FFFFFF;
-  --bg-surface-elevated: #FFFFFF;
+  --bg-surface-elevated: #F7FAF9;
   --bg-surface-subtle: #F4F7F6;
   --bg-surface-active: #E6ECEA;
 
@@ -83,17 +92,44 @@
   --text-secondary: #2E444A;
   --text-muted: #4A6368;
   --text-inverse: #FFFFFF;
+  --accent: #0F766E;
+  --accent-hover: #115E59;
   --text-accent: #0F766E;
+  --text-victory: #92400E;
   --text-danger: #991B1B;
-  --text-success: #0F766E;
+  --text-danger-strong: #991B1B;
+  --text-success: #047857;
+  --text-warning: #92400E;
 
   /* Borders */
   --border-subtle: #E2E9E6;
   --border-default: #D5DFDB;
+  --border-interactive: #6B8084;
   --border-strong: #0F766E;
-  --border-focus: #0D9488;
+  --border-focus: #0F766E;
 
   --shadow-surface: 0 10px 25px -4px rgba(19, 34, 38, 0.08);
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+  }
 }
 
 html {
@@ -723,7 +759,6 @@ textarea {
   -webkit-clip-path: inset(0 round 999px);
   z-index: 2;
   cursor: pointer;
-  outline: 0;
   border: 0;
   padding: 0;
   appearance: none;
@@ -882,3 +917,71 @@ textarea {
 .daynight-switch.is-active .switch__cloud.--2 {
   transform: translate3d(-1em, 3em, 0);
 }
+
+@keyframes xq-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes xq-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes xq-drawer-in {
+  from {
+    opacity: 0;
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.xq-modal-backdrop {
+  animation: xq-backdrop-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xq-modal-panel {
+  animation: xq-modal-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xq-drawer-panel {
+  animation: xq-drawer-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xq-modal-backdrop,
+  .xq-modal-panel,
+  .xq-drawer-panel,
+  .piece.piece-king.piece-king-in-check,
+  .shockwave-ripple,
+  .animate-shake-gentle,
+  .shake-capture,
+  .animate-shake-intense,
+  .shake-checkmate,
+  .piece-pop-in,
+  .cannonball-core,
+  .cannon-screen-pulse,
+  .cannon-explosion-burst,
+  .cannon-shrapnel-particle,
+  [class*="animate-"] {
+    animation: none !important;
+  }
+
+  .piece {
+    transition: none !important;
+  }
+}
+

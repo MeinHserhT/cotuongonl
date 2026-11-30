@@ -67,14 +67,14 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
         <button
           type="button"
           onClick={onOpenOnlineLobby}
-          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-lg border font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 touch-manipulation ${
+          className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-lg border font-semibold text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
             isDark
-              ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[#36291E] text-[#EFE6D5]'
-              : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[#D5DFDB] text-[#132226]'
+              ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
+              : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
           }`}
           title="Phòng Đấu Trực Tuyến & Ghép Cặp"
         >
-          <Swords className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
+          <Swords className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
           <span>Phòng Đấu</span>
         </button>
 
@@ -90,17 +90,18 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
           <button
             type="button"
             onClick={onShareRoom}
-            className={`p-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 touch-manipulation ${
+            aria-label={copiedShareLink ? 'Đã sao chép link mời phòng' : 'Sao chép link mời phòng'}
+            className={`p-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg border transition-colors shrink-0 touch-manipulation ${
               isDark
-                ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[#36291E] text-[#EFE6D5]'
-                : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[#D5DFDB] text-[#132226]'
+                ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
+                : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
             }`}
             title="Sao chép link mời phòng"
           >
             {copiedShareLink ? (
-              <Check className="w-4 h-4 text-emerald-500" />
+              <Check className="w-4 h-4 text-[var(--text-success)]" aria-hidden="true" />
             ) : (
-              <Share2 className={`w-4 h-4 ${isDark ? 'text-[#D97706]' : 'text-[#0F766E]'}`} />
+              <Share2 className="w-4 h-4 text-[var(--text-accent)]" aria-hidden="true" />
             )}
           </button>
         )}
@@ -112,30 +113,20 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
           <button
             type="button"
             onClick={onOpenProfileDrawer}
-            className={`flex items-center gap-2 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 touch-manipulation ${
+            className={`flex items-center gap-2 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-lg border transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
               isDark
-                ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[#36291E] text-[#EFE6D5]'
-                : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[#D5DFDB] text-[#132226]'
+                ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
+                : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
             }`}
             title="Xem hồ sơ & Lịch sử ván đấu"
           >
-            <div
-              className={`w-5 h-5 rounded-full flex items-center justify-center font-semibold text-xs border shrink-0 ${
-                isDark
-                  ? 'bg-[#D97706]/20 text-[#D97706] border-[#D97706]/40'
-                  : 'bg-[#0F766E]/15 text-[#0F766E] border-[#0F766E]/40'
-              }`}
-            >
-              {userName?.charAt(0).toUpperCase() || <UserIcon className="w-3 h-3" />}
+            <div className="w-5 h-5 rounded-full flex items-center justify-center font-semibold text-xs border shrink-0 bg-[var(--bg-surface-active)] text-[var(--text-accent)] border-[var(--border-strong)]">
+              {userName?.charAt(0).toUpperCase() || <UserIcon className="w-3 h-3" aria-hidden="true" />}
             </div>
             <span className="hidden md:inline text-xs font-semibold truncate max-w-[110px]">
               {userName || 'Kỳ Thủ'}
             </span>
-            <span
-              className={`hidden lg:inline text-xs font-mono tabular-nums ${
-                isDark ? 'text-[#B8A996]' : 'text-[#4A6368]'
-              }`}
-            >
+            <span className="hidden lg:inline text-xs font-mono tabular-nums text-[var(--text-secondary)]">
               · {userElo} · {rankTier.tier}
             </span>
           </button>
@@ -143,14 +134,10 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
           <button
             type="button"
             onClick={onOpenAuthModal}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-lg text-white font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 touch-manipulation ${
-              isDark
-                ? 'bg-[#D97706] hover:bg-amber-500'
-                : 'bg-[#0F766E] hover:bg-teal-600'
-            }`}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation"
             title="Đăng nhập để lưu điểm Elo và bảng xếp hạng"
           >
-            <UserCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <UserCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Đăng nhập</span>
           </button>
         )}
@@ -158,15 +145,15 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
         <button
           type="button"
           onClick={onOpenMenu}
-          className={`p-1.5 min-h-[36px] min-w-[36px] rounded-lg border transition-colors cursor-pointer flex items-center justify-center shrink-0 touch-manipulation ${
+          className={`p-1.5 min-h-[36px] min-w-[36px] rounded-lg border transition-colors flex items-center justify-center shrink-0 touch-manipulation ${
             isDark
-              ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[#36291E] text-[#EFE6D5]'
-              : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[#D5DFDB] text-[#132226]'
+              ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
+              : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
           }`}
           title="Menu cài đặt"
           aria-label="Menu cài đặt"
         >
-          <Menu className="w-4 h-4 shrink-0" />
+          <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
         </button>
       </div>
     </header>
@@ -174,3 +161,4 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
 });
 
 GameHeader.displayName = 'GameHeader';
+

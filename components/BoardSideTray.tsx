@@ -61,22 +61,28 @@ export const BoardSideTray = React.memo(function BoardSideTray({
                   return (
                     <div
                       key={`v-cap-${code}-${index}`}
-                      className={`piece-pop-in relative shrink-0 flex items-center justify-center cursor-pointer ${
+                      className={`piece-pop-in relative shrink-0 flex items-center justify-center ${
                         isLatest ? 'z-25' : ''
                       }`}
-                      title="Quân úp bí ẩn (chưa lật mở)"
+                      title={`Quân úp bí ẩn (${isRedPiece ? 'Đỏ' : 'Đen'})`}
                     >
                       <div
-                        className={`w-[22px] h-[22px] sm:w-[24px] sm:h-[24px] md:w-[26px] md:h-[26px] rounded-full flex items-center justify-center select-none font-serif font-black text-[9px] sm:text-[10px] md:text-[10.5px] border-[1.5px] shadow-2xs transition-colors ${
-                          isLatest ? 'ring-2 ring-amber-400/90' : ''
+                        className={`w-[22px] h-[22px] sm:w-[24px] sm:h-[24px] md:w-[26px] md:h-[26px] rounded-full flex items-center justify-center select-none font-piece font-bold text-[10px] sm:text-[11px] border-[1.5px] shadow-2xs transition-colors ${
+                          isLatest ? 'ring-2 ring-[#F59E0B]' : ''
                         } ${
                           isRedPiece
-                            ? 'bg-[radial-gradient(circle_at_35%_25%,#3a1515_0%,#240b0b_70%,#150505_100%)] text-amber-300 border-red-700/80'
-                            : 'bg-[radial-gradient(circle_at_35%_25%,#1f242d_0%,#14171f_70%,#090a0e_100%)] text-slate-300 border-slate-600/80'
+                            ? 'bg-[#7F1D1D] text-[#FDE68A] border-[#F59E0B]'
+                            : 'bg-[#1E293B] text-[#E2E8F0] border-[#94A3B8]'
                         }`}
                       >
-                        <div className="absolute inset-[1.5px] rounded-full border border-dashed border-amber-500/30 pointer-events-none" />
-                        <span>?</span>
+                        <div
+                          className={`absolute inset-[1.5px] rounded-full pointer-events-none ${
+                            isRedPiece
+                              ? 'border border-dashed border-[#F59E0B]'
+                              : 'border border-solid border-[#94A3B8]'
+                          }`}
+                        />
+                        <span aria-hidden="true">{isRedPiece ? '紅' : '黑'}</span>
                       </div>
                     </div>
                   );
@@ -85,35 +91,36 @@ export const BoardSideTray = React.memo(function BoardSideTray({
                 return (
                   <div
                     key={`v-cap-${code}-${index}`}
-                    className={`piece-pop-in relative shrink-0 flex items-center justify-center cursor-pointer ${
+                    className={`piece-pop-in relative shrink-0 flex items-center justify-center ${
                       isLatest ? 'z-25' : ''
                     }`}
                     title={`${piece.nameVn} (Ăn ở nước #${index + 1})`}
                   >
                     <div
                       className={`w-[22px] h-[22px] sm:w-[24px] sm:h-[24px] md:w-[26px] md:h-[26px] rounded-full flex items-center justify-center select-none font-serif font-black text-[10px] sm:text-[11px] md:text-[11.5px] border-[1.5px] shadow-2xs transition-colors ${
-                        isLatest ? 'ring-2 ring-amber-400/90' : ''
+                        isLatest ? 'ring-2 ring-[#F59E0B]' : ''
                       } ${
                         isRedPiece
                           ? isZen
-                            ? 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fed7aa_100%)] text-[#b91c1c] border-amber-300'
-                            : 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fecaca_100%)] text-[#dc2626] border-red-300'
+                            ? 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fed7aa_100%)] text-[#991B1B] border-amber-300'
+                            : 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fecaca_100%)] text-[#B91C1C] border-red-300'
                           : isZen
                           ? 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#f1f5f9_65%,#94a3b8_100%)] text-[#0f172a] border-slate-300'
                           : 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#f8fafc_65%,#cbd5e1_100%)] text-[#0f172a] border-slate-300'
                       }`}
                       style={{
                         textShadow: isRedPiece
-                          ? '0 0.5px 1px rgba(255,255,255,0.9), 0 -0.5px 1px rgba(185,28,28,0.4)'
+                          ? '0 0.5px 1px rgba(255,255,255,0.9), 0 -0.5px 1px rgba(153,27,27,0.4)'
                           : '0 0.5px 1px rgba(255,255,255,0.9), 0 -0.5px 1px rgba(0,0,0,0.5)'
                       }}
                     >
                       <div className="absolute inset-[1.5px] rounded-full border border-slate-300/35 pointer-events-none" />
                       <span
+                        aria-hidden="true"
                         className="font-piece font-bold"
                         style={{
                           fontFamily:
-                            '"Iansui", "Ma Shan Zheng", "Zhi Mang Xing", "LXGW WenKai TC", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", "ZCOOL XiaoWei", "Noto Serif SC", cursive, serif'
+                            '"Iansui", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", serif'
                         }}
                       >
                         {piece.nameCn}
@@ -127,7 +134,11 @@ export const BoardSideTray = React.memo(function BoardSideTray({
 
         {pieces.length > 0 && (
           <div className={`pt-1.5 mt-1 border-t shrink-0 text-[10px] sm:text-[11px] font-mono tabular-nums font-bold text-center ${
-            isDark ? 'border-[#36291E] text-[#D97706]' : 'border-[#D5DFDB] text-[#0F766E]'
+            isLacquer
+              ? 'border-[#B45309] text-[#FDE68A]'
+              : isDark
+              ? 'border-[#36291E] text-[#F59E0B]'
+              : 'border-[#D5DFDB] text-[#0F766E]'
           }`}>
             {pieces.length}
           </div>
@@ -155,22 +166,28 @@ export const BoardSideTray = React.memo(function BoardSideTray({
                 return (
                   <div
                     key={`cap-${code}-${index}`}
-                    className={`piece-pop-in relative shrink-0 flex items-center justify-center cursor-pointer ${
+                    className={`piece-pop-in relative shrink-0 flex items-center justify-center ${
                       isLatest ? 'z-25' : ''
                     }`}
-                    title="Quân úp bí ẩn (chưa lật mở)"
+                    title={`Quân úp bí ẩn (${isRedPiece ? 'Đỏ' : 'Đen'})`}
                   >
                     <div
-                      className={`w-[22px] h-[22px] sm:w-[25px] sm:h-[25px] md:w-[27px] md:h-[27px] rounded-full flex items-center justify-center select-none font-serif font-black text-[10px] sm:text-[11px] md:text-[12px] border-[1.5px] shadow-2xs transition-colors ${
-                        isLatest ? 'ring-2 ring-amber-400/90' : ''
+                      className={`w-[22px] h-[22px] sm:w-[25px] sm:h-[25px] md:w-[27px] md:h-[27px] rounded-full flex items-center justify-center select-none font-piece font-bold text-[10px] sm:text-[11px] md:text-[12px] border-[1.5px] shadow-2xs transition-colors ${
+                        isLatest ? 'ring-2 ring-[#F59E0B]' : ''
                       } ${
                         isRedPiece
-                          ? 'bg-[radial-gradient(circle_at_35%_25%,#3a1515_0%,#240b0b_70%,#150505_100%)] text-amber-300 border-red-700/80'
-                          : 'bg-[radial-gradient(circle_at_35%_25%,#1f242d_0%,#14171f_70%,#090a0e_100%)] text-slate-300 border-slate-600/80'
+                          ? 'bg-[#7F1D1D] text-[#FDE68A] border-[#F59E0B]'
+                          : 'bg-[#1E293B] text-[#E2E8F0] border-[#94A3B8]'
                       }`}
                     >
-                      <div className="absolute inset-[1.5px] rounded-full border border-dashed border-amber-500/30 pointer-events-none" />
-                      <span>?</span>
+                      <div
+                        className={`absolute inset-[1.5px] rounded-full pointer-events-none ${
+                          isRedPiece
+                            ? 'border border-dashed border-[#F59E0B]'
+                            : 'border border-solid border-[#94A3B8]'
+                        }`}
+                      />
+                      <span aria-hidden="true">{isRedPiece ? '紅' : '黑'}</span>
                     </div>
                   </div>
                 );
@@ -179,7 +196,7 @@ export const BoardSideTray = React.memo(function BoardSideTray({
               return (
                 <div
                   key={`cap-${code}-${index}`}
-                  className={`piece-pop-in relative shrink-0 flex items-center justify-center cursor-pointer ${
+                  className={`piece-pop-in relative shrink-0 flex items-center justify-center ${
                     isLatest ? 'z-25' : ''
                   }`}
                   title={`${piece.nameVn} (Ăn ở nước #${index + 1})`}
@@ -187,29 +204,30 @@ export const BoardSideTray = React.memo(function BoardSideTray({
                   <div
                     className={`w-[22px] h-[22px] sm:w-[25px] sm:h-[25px] md:w-[27px] md:h-[27px] rounded-full flex items-center justify-center select-none font-serif font-black text-[10px] sm:text-[11px] md:text-[12px] border-[1.5px] shadow-sm transition-all ${
                       isLatest
-                        ? 'ring-2 ring-amber-400/90 shadow-[0_0_8px_rgba(251,191,36,0.8)]'
+                        ? 'ring-2 ring-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.7)]'
                         : ''
                     } ${
                       isRedPiece
                         ? isZen
-                          ? 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fed7aa_100%)] text-[#b91c1c] border-amber-300 shadow-[0_1px_3px_rgba(185,28,28,0.35)]'
-                          : 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fecaca_100%)] text-[#dc2626] border-red-300 shadow-[0_1px_3px_rgba(220,38,38,0.35)]'
+                          ? 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fed7aa_100%)] text-[#991B1B] border-amber-300 shadow-[0_1px_3px_rgba(153,27,27,0.35)]'
+                          : 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fecaca_100%)] text-[#B91C1C] border-red-300 shadow-[0_1px_3px_rgba(185,28,28,0.35)]'
                         : isZen
                         ? 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#f1f5f9_65%,#94a3b8_100%)] text-[#0f172a] border-slate-300 shadow-[0_1px_3px_rgba(15,23,42,0.4)]'
                         : 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#f8fafc_65%,#cbd5e1_100%)] text-[#0f172a] border-slate-300 shadow-[0_1px_3px_rgba(15,23,42,0.4)]'
                     }`}
                     style={{
                       textShadow: isRedPiece
-                        ? '0 0.5px 1px rgba(255,255,255,0.9), 0 -0.5px 1px rgba(185,28,28,0.4)'
+                        ? '0 0.5px 1px rgba(255,255,255,0.9), 0 -0.5px 1px rgba(153,27,27,0.4)'
                         : '0 0.5px 1px rgba(255,255,255,0.9), 0 -0.5px 1px rgba(0,0,0,0.5)'
                     }}
                   >
                     <div className="absolute inset-[1.5px] rounded-full border border-slate-300/35 pointer-events-none" />
                     <span
+                      aria-hidden="true"
                       className="font-piece font-bold"
                       style={{
                         fontFamily:
-                          '"Iansui", "Ma Shan Zheng", "Zhi Mang Xing", "LXGW WenKai TC", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", "ZCOOL XiaoWei", "Noto Serif SC", cursive, serif'
+                          '"Iansui", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", serif'
                       }}
                     >
                       {piece.nameCn}
@@ -223,7 +241,11 @@ export const BoardSideTray = React.memo(function BoardSideTray({
 
       {pieces.length > 0 && (
         <div className={`pl-2 ml-1 border-l shrink-0 text-[10px] sm:text-[11px] font-mono tabular-nums font-bold ${
-          isDark ? 'border-[#36291E] text-[#D97706]' : 'border-[#D5DFDB] text-[#0F766E]'
+          isLacquer
+            ? 'border-[#B45309] text-[#FDE68A]'
+            : isDark
+            ? 'border-[#36291E] text-[#F59E0B]'
+            : 'border-[#D5DFDB] text-[#0F766E]'
         }`}>
           {pieces.length}
         </div>
@@ -231,4 +253,5 @@ export const BoardSideTray = React.memo(function BoardSideTray({
     </div>
   );
 });
+
 

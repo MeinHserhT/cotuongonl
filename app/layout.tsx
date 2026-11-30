@@ -248,7 +248,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
           }}
         />
       </head>
-      <body className="antialiased bg-[#120E0A] text-[#EFE6D5] selection:bg-[#D97706] selection:text-white" suppressHydrationWarning>
+      <body className="antialiased bg-[var(--bg-canvas)] text-[var(--text-primary)] selection:bg-[var(--accent)] selection:text-[var(--text-inverse)]" suppressHydrationWarning>
         <noscript>
           <iframe
             src="https://www.googletagmanager.com/ns.html?id=GTM-5Z7H2M7D"
