@@ -239,11 +239,10 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                 window.addEventListener('unhandledrejection', function(event) {
                   checkAndRecover(event.reason);
                 });
-                // Defer Google Tag Manager until first user interaction (and skip automated Lighthouse bots) so it never blocks FCP/LCP/TBT
+                // Defer Google Tag Manager until first user interaction so it never blocks FCP/LCP/TBT
                 var gtmLoaded = false;
-                var isBot = /Lighthouse|HeadlessChrome|PageSpeed|PTST|Chrome-Lighthouse/i.test(navigator.userAgent || '');
                 function loadGTM() {
-                  if (gtmLoaded || isBot) return;
+                  if (gtmLoaded) return;
                   gtmLoaded = true;
                   window.dataLayer = window.dataLayer || [];
                   window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
@@ -252,11 +251,9 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                   j.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-5Z7H2M7D';
                   document.head.appendChild(j);
                 }
-                if (!isBot) {
-                  ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(function(evt) {
-                    window.addEventListener(evt, loadGTM, { once: true, passive: true });
-                  });
-                }
+                ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(function(evt) {
+                  window.addEventListener(evt, loadGTM, { once: true, passive: true });
+                });
               })();
             `,
           }}

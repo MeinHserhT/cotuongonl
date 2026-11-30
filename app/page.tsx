@@ -301,9 +301,19 @@ export default function XiangqiPage() {
           setColorMode(savedMode);
         }
         const savedStd = localStorage.getItem('xq_player_elo_standard') || localStorage.getItem('xq_player_elo');
-        if (savedStd) setLocalEloStandard(parseInt(savedStd, 10));
+        if (savedStd) {
+          const parsedStd = parseInt(savedStd, 10);
+          if (Number.isFinite(parsedStd) && parsedStd >= 800 && parsedStd <= 4000) {
+            setLocalEloStandard(parsedStd);
+          }
+        }
         const savedJq = localStorage.getItem('xq_player_elo_jieqi');
-        if (savedJq) setLocalEloJieqi(parseInt(savedJq, 10));
+        if (savedJq) {
+          const parsedJq = parseInt(savedJq, 10);
+          if (Number.isFinite(parsedJq) && parsedJq >= 800 && parsedJq <= 4000) {
+            setLocalEloJieqi(parsedJq);
+          }
+        }
         const statsStd = localStorage.getItem('xq_player_stats_standard');
         if (statsStd) setLocalStatsStandard(JSON.parse(statsStd));
         const statsJq = localStorage.getItem('xq_player_stats_jieqi');
@@ -1382,6 +1392,7 @@ export default function XiangqiPage() {
             <UnifiedGameConsole
               variant={game.variant}
               onChangeVariant={(newV) => {
+                if (game.gameMode === 'online') socket.leaveRoom();
                 game.handleToggleVariant(newV);
                 setIsConsoleCollapsed(true);
                 showToast(`Đã chuyển sang chế độ ${newV === 'jieqi' ? 'Cờ Úp (Jieqi)' : 'Cờ Ngửa'}!`);
@@ -1477,6 +1488,7 @@ export default function XiangqiPage() {
         }}
         variant={game.variant}
         onChangeVariant={(newV) => {
+          if (game.gameMode === 'online') socket.leaveRoom();
           game.handleToggleVariant(newV);
         }}
         gameMode={hasSelectedMode ? game.gameMode : null}
@@ -1606,7 +1618,6 @@ export default function XiangqiPage() {
           onJoinRoom={(code, name, asSpectator, playerElo) => {
             game.setModalData(null);
             socket.joinRoom(code, name, asSpectator, playerElo || activeUserElo);
-            game.startNewGame('online');
           }}
           onLeaveRoom={() => {
             socket.leaveRoom();
@@ -1693,6 +1704,7 @@ export default function XiangqiPage() {
           onClose={() => setSettingsModalOpen(false)}
           variant={game.variant}
           onToggleVariant={() => {
+            if (game.gameMode === 'online') socket.leaveRoom();
             const next = game.variant === 'standard' ? 'jieqi' : 'standard';
             game.handleToggleVariant(next);
             showToast(`Đã chuyển sang chế độ ${next === 'jieqi' ? 'Cờ Úp (Jieqi)' : 'Cờ Ngửa'}!`);

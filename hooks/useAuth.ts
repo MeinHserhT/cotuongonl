@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { User } from 'firebase/auth';
 import type { UserProfileData } from '@/lib/firebase';
 
@@ -9,6 +9,10 @@ export function useAuth() {
   const [profile, setProfile] = useState<UserProfileData | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  const listenerAttachedRef = useRef<boolean>(false);
+  const unsubscribeRef = useRef<(() => void) | null>(null);
+  const cancelledRef = useRef<boolean>(false);
 
   const refreshProfile = useCallback(async (currUser?: User | null) => {
     const targetUser = currUser !== undefined ? currUser : user;
@@ -25,73 +29,100 @@ export function useAuth() {
     }
   }, [user]);
 
+  const ensureAuthListener = useCallback(async () => {
+    if (typeof window === 'undefined' || listenerAttachedRef.current || cancelledRef.current) {
+      return;
+    }
+    listenerAttachedRef.current = true;
+    try {
+      const [{ onAuthStateChanged }, { auth, getOrCreateUserProfile }] = await Promise.all([
+        import('firebase/auth'),
+        import('@/lib/firebase')
+      ]);
+      if (cancelledRef.current) {
+        listenerAttachedRef.current = false;
+        return;
+      }
+      unsubscribeRef.current = onAuthStateChanged(auth, async (currentUser) => {
+        if (cancelledRef.current) return;
+        setUser(currentUser);
+        if (currentUser) {
+          try {
+            localStorage.setItem('xq_auth_active', '1');
+          } catch {}
+          try {
+            const prof = await getOrCreateUserProfile(currentUser);
+            if (!cancelledRef.current) setProfile(prof);
+          } catch (err) {
+            console.error('Profile fetch error:', err);
+          }
+        } else {
+          try {
+            localStorage.removeItem('xq_auth_active');
+          } catch {}
+          setProfile(null);
+        }
+        setLoading(false);
+      });
+    } catch {
+      listenerAttachedRef.current = false;
+      if (!cancelledRef.current) setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    let unsubscribe: (() => void) | null = null;
-    let cancelled = false;
+    cancelledRef.current = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
-    const initFirebaseAuth = async () => {
+    const detectCachedSession = async (): Promise<boolean> => {
       try {
-        const [{ onAuthStateChanged }, { auth, getOrCreateUserProfile }] = await Promise.all([
-          import('firebase/auth'),
-          import('@/lib/firebase')
-        ]);
-        if (cancelled) return;
-        unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-          if (cancelled) return;
-          setUser(currentUser);
-          if (currentUser) {
-            try {
-              localStorage.setItem('xq_auth_active', '1');
-            } catch {}
-            try {
-              const prof = await getOrCreateUserProfile(currentUser);
-              if (!cancelled) setProfile(prof);
-            } catch (err) {
-              console.error('Profile fetch error:', err);
-            }
-          } else {
-            try {
-              localStorage.removeItem('xq_auth_active');
-            } catch {}
-            setProfile(null);
-          }
-          setLoading(false);
-        });
-      } catch {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    // Only auto-load the Firebase SDK on mount if the user has a cached auth session
-    let hasCachedAuth = false;
-    try {
-      if (localStorage.getItem('xq_auth_active') === '1') {
-        hasCachedAuth = true;
-      } else {
+        if (localStorage.getItem('xq_auth_active') === '1') {
+          return true;
+        }
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
           if (k && k.startsWith('firebase:authUser:')) {
-            hasCachedAuth = true;
-            break;
+            return true;
           }
         }
+      } catch {
+        // localStorage unavailable
       }
-    } catch {}
 
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    if (hasCachedAuth) {
+      // Firebase Auth Web SDK v10+ persists sessions in IndexedDB (`firebaseLocalStorageDb`)
+      try {
+        if (typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function') {
+          const dbs = await indexedDB.databases();
+          if (dbs.some((dbInfo) => dbInfo.name === 'firebaseLocalStorageDb')) {
+            return true;
+          }
+        }
+      } catch {
+        // indexedDB.databases() unsupported or blocked
+      }
+
+      return false;
+    };
+
+    void detectCachedSession().then((hasCachedAuth) => {
+      if (cancelledRef.current || !hasCachedAuth) return;
+      setLoading(true);
       timer = setTimeout(() => {
-        void initFirebaseAuth();
+        void ensureAuthListener();
       }, 150);
-    }
+    });
 
     return () => {
-      cancelled = true;
+      cancelledRef.current = true;
       if (timer) clearTimeout(timer);
-      if (unsubscribe) unsubscribe();
+      if (unsubscribeRef.current) {
+        unsubscribeRef.current();
+        unsubscribeRef.current = null;
+      }
+      listenerAttachedRef.current = false;
     };
-  }, []);
+  }, [ensureAuthListener]);
 
   const signInWithEmail = async (email: string, pass: string) => {
     setAuthError(null);
@@ -103,6 +134,7 @@ export function useAuth() {
       const res = await signInWithEmailAndPassword(auth, email.trim(), pass);
       try { localStorage.setItem('xq_auth_active', '1'); } catch {}
       setUser(res.user);
+      void ensureAuthListener();
       const prof = await getOrCreateUserProfile(res.user);
       setProfile(prof);
       return res.user;
@@ -127,6 +159,7 @@ export function useAuth() {
       }
       try { localStorage.setItem('xq_auth_active', '1'); } catch {}
       setUser(res.user);
+      void ensureAuthListener();
       const prof = await getOrCreateUserProfile(res.user);
       setProfile(prof);
       return res.user;
@@ -141,35 +174,20 @@ export function useAuth() {
   const signInWithGoogle = async () => {
     setAuthError(null);
     try {
-      const [{ signInWithPopup }, { auth, googleProvider, getOrCreateUserProfile }] = await Promise.all([
+      const [{ signInWithPopup }, { auth, googleProvider, getOrCreateUserProfile, createDefaultProfile }] = await Promise.all([
         import('firebase/auth'),
         import('@/lib/firebase')
       ]);
       const res = await signInWithPopup(auth, googleProvider);
       try { localStorage.setItem('xq_auth_active', '1'); } catch {}
       setUser(res.user);
+      void ensureAuthListener();
       try {
         const prof = await getOrCreateUserProfile(res.user);
         setProfile(prof);
       } catch (profErr) {
         console.warn('Could not sync profile to Firestore, using fallback profile:', profErr);
-        const fallbackProf: UserProfileData = {
-          uid: res.user.uid,
-          email: res.user.email || null,
-          displayName: (res.user.displayName?.trim() || 'Kỳ thủ Google').slice(0, 80),
-          photoURL: res.user.photoURL ? String(res.user.photoURL).slice(0, 480) : null,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          elo: 1200,
-          rankTier: 'Tập Sự',
-          gamesPlayed: 0,
-          wins: 0,
-          losses: 0,
-          draws: 0,
-          winRate: 0,
-          isAnonymous: false
-        };
-        setProfile(fallbackProf);
+        setProfile(createDefaultProfile(res.user));
       }
       return res.user;
     } catch (err: unknown) {
@@ -183,34 +201,20 @@ export function useAuth() {
   const signInGuest = async () => {
     setAuthError(null);
     try {
-      const [{ signInAnonymously }, { auth, getOrCreateUserProfile }] = await Promise.all([
+      const [{ signInAnonymously }, { auth, getOrCreateUserProfile, createDefaultProfile }] = await Promise.all([
         import('firebase/auth'),
         import('@/lib/firebase')
       ]);
       const res = await signInAnonymously(auth);
       try { localStorage.setItem('xq_auth_active', '1'); } catch {}
       setUser(res.user);
+      void ensureAuthListener();
       try {
         const prof = await getOrCreateUserProfile(res.user);
         setProfile(prof);
       } catch (profErr) {
         console.warn('Guest profile fallback:', profErr);
-        setProfile({
-          uid: res.user.uid,
-          email: null,
-          displayName: 'Kỳ thủ Ẩn danh',
-          photoURL: null,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          elo: 1200,
-          rankTier: 'Tập Sự',
-          gamesPlayed: 0,
-          wins: 0,
-          losses: 0,
-          draws: 0,
-          winRate: 0,
-          isAnonymous: true
-        });
+        setProfile(createDefaultProfile(res.user));
       }
       return res.user;
     } catch (err: unknown) {

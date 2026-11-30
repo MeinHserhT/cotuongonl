@@ -204,6 +204,14 @@ export function useXiangqiSocket(
     roomStateRef.current = roomState;
   }, [roomState]);
 
+  useEffect(() => {
+    if (!opponentDisconnected || roomState?.isGameOver) return;
+    const timer = setInterval(() => {
+      setOpponentGraceSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [opponentDisconnected, roomState?.isGameOver]);
+
   const onRemoteMoveRef = useRef(onRemoteMove);
   useEffect(() => {
     onRemoteMoveRef.current = onRemoteMove;
@@ -778,6 +786,8 @@ export function useXiangqiSocket(
 
         case 'GAME_OVER':
           if (!activeSessionRef.current) break;
+          setOpponentDisconnected(false);
+          setOpponentGraceSeconds(45);
           setRoomState((prev) => {
             if (!prev) return null;
             return {
@@ -794,7 +804,9 @@ export function useXiangqiSocket(
         case 'OPPONENT_PRESENCE':
           if (!activeSessionRef.current) break;
           setOpponentDisconnected(!msg.connected);
-          if (msg.graceSeconds) {
+          if (msg.connected) {
+            setOpponentGraceSeconds(45);
+          } else if (typeof msg.graceSeconds === 'number') {
             setOpponentGraceSeconds(msg.graceSeconds);
           }
           break;

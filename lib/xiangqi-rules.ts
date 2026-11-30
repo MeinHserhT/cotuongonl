@@ -87,18 +87,19 @@ export function areGeneralsFacing(board: (string | null)[][]): boolean {
 }
 
 export function getPseudoMoves(board: (string | null)[][], r: number, c: number): Move[] {
-  const code = board[r][c];
-  if (!code) return [];
+  if (!isValidPos(r, c)) return [];
+  const code = board[r]?.[c];
+  if (!code || !PIECES[code]) return [];
   const piece = PIECES[code];
   const color = piece.color;
   const moves: Move[] = [];
 
   const addMove = (tr: number, tc: number) => {
     if (!isValidPos(tr, tc)) return;
-    const target = board[tr][tc];
+    const target = board[tr]?.[tc];
     if (!target) {
       moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: null });
-    } else if (PIECES[target].color !== color) {
+    } else if (PIECES[target] && PIECES[target].color !== color) {
       moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: target });
     }
   };
@@ -159,11 +160,12 @@ export function getPseudoMoves(board: (string | null)[][], r: number, c: number)
         let tr = r + dr;
         let tc = c + dc;
         while (isValidPos(tr, tc)) {
-          if (board[tr][tc] === null) {
+          const target = board[tr]?.[tc];
+          if (!target) {
             moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: null });
           } else {
-            if (PIECES[board[tr][tc]!].color !== color) {
-              moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: board[tr][tc] });
+            if (PIECES[target] && PIECES[target].color !== color) {
+              moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: target });
             }
             break;
           }
@@ -180,16 +182,17 @@ export function getPseudoMoves(board: (string | null)[][], r: number, c: number)
         let tc = c + dc;
         let foundScreen = false;
         while (isValidPos(tr, tc)) {
+          const target = board[tr]?.[tc];
           if (!foundScreen) {
-            if (board[tr][tc] === null) {
+            if (!target) {
               moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: null });
             } else {
               foundScreen = true; // Quân làm ngòi
             }
           } else {
-            if (board[tr][tc] !== null) {
-              if (PIECES[board[tr][tc]!].color !== color) {
-                moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: board[tr][tc] });
+            if (target) {
+              if (PIECES[target] && PIECES[target].color !== color) {
+                moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: target });
               }
               break;
             }
@@ -229,7 +232,7 @@ export function isKingInCheck(board: (string | null)[][], color: PieceColor): bo
   for (let r = 0; r < 10; r++) {
     for (let c = 0; c < 9; c++) {
       const code = board[r][c];
-      if (code && PIECES[code].color === enemy) {
+      if (code && PIECES[code]?.color === enemy) {
         const moves = getPseudoMoves(board, r, c);
         for (const m of moves) {
           if (m.toR === king.r && m.toC === king.c) return true;
@@ -241,8 +244,11 @@ export function isKingInCheck(board: (string | null)[][], color: PieceColor): bo
 }
 
 export function getLegalMoves(board: (string | null)[][], r: number, c: number): Move[] {
+  if (!isValidPos(r, c)) return [];
+  const code = board[r]?.[c];
+  if (!code || !PIECES[code]) return [];
   const pseudo = getPseudoMoves(board, r, c);
-  const color = PIECES[board[r][c]!].color;
+  const color = PIECES[code].color;
   const legal: Move[] = [];
   for (const m of pseudo) {
     const nextB = simulateMove(board, m);

@@ -1985,6 +1985,7 @@ export class RoomManager {
       room.redEloDelta = undefined;
       room.blackEloDelta = undefined;
       room.matchIndex += 1;
+      room.createdAt = now;
       room.matchStartedAt = now;
       room.eloSettled = false;
       room.lastTimerTick = now;
