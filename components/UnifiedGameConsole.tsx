@@ -150,12 +150,29 @@ export function UnifiedGameConsole({
     setChatInput('');
   };
 
+  const canStepPrev = moveHistory.length > 0 && currentIndex > 0;
+  const canStepNext = moveHistory.length > 0 && inspectMoveIndex !== null && inspectMoveIndex < moveHistory.length - 1;
+
+  const handleStepPrev = () => {
+    if (!canStepPrev) return;
+    onSelectMove(Math.max(0, currentIndex - 1));
+  };
+
+  const handleStepNext = () => {
+    if (inspectMoveIndex === null) return;
+    if (inspectMoveIndex + 1 >= moveHistory.length - 1) {
+      onExitInspect();
+    } else {
+      onSelectMove(inspectMoveIndex + 1);
+    }
+  };
+
   return (
     <div
-      className={`relative mx-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col transition-all duration-150 ease-out select-none overflow-hidden shrink-0 ${
+      className={`relative mx-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col transition-all duration-150 ease-out select-none overflow-hidden shrink-0 w-full ${
         isCollapsed
-          ? 'w-full max-w-[420px] lg:w-12 lg:max-w-[48px] lg:min-h-[480px]'
-          : 'w-full max-w-[440px] lg:w-[440px] lg:max-w-[460px] xl:max-w-[480px] h-auto'
+          ? 'xl:w-12 xl:max-w-[48px] xl:min-h-[480px]'
+          : 'h-full xl:h-auto'
       } ${
         isHiddenBeforeDock
           ? 'opacity-0 invisible pointer-events-none scale-95'
@@ -163,19 +180,19 @@ export function UnifiedGameConsole({
       } ${!isDark ? 'shadow-xs' : ''}`}
     >
       {isCollapsed ? (
-        <div className="w-full h-full lg:min-h-[480px] flex flex-row lg:flex-col items-center justify-between lg:justify-start gap-2 lg:gap-3 py-2 lg:py-3 px-3 lg:px-1">
+        <div className="w-full h-full xl:min-h-[480px] flex flex-row xl:flex-col items-center justify-between xl:justify-start gap-2 xl:gap-3 py-1.5 xl:py-3 px-2.5 xl:px-1">
           <button
             type="button"
             onClick={onToggleCollapse}
             aria-label="Mở rộng bảng điều khiển"
-            className="p-2 rounded-lg transition-colors flex items-center gap-1.5 hover:bg-[var(--bg-surface-active)] text-[var(--text-accent)]"
+            className="min-h-[44px] min-w-[44px] px-2 rounded-lg transition-colors flex items-center justify-center gap-1.5 hover:bg-[var(--bg-surface-active)] text-[var(--text-accent)]"
             title="Mở rộng bảng điều khiển"
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-            <span className="text-xs font-semibold lg:hidden">Mở bảng điều khiển</span>
+            <span className="text-xs font-semibold xl:hidden">Mở bảng điều khiển</span>
           </button>
 
-          <div className="flex flex-row lg:flex-col items-center gap-2">
+          <div className="flex flex-row xl:flex-col items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -183,10 +200,10 @@ export function UnifiedGameConsole({
                 onToggleCollapse?.();
               }}
               aria-label="Mở biên bản ván đấu"
-              className={`p-2 rounded-lg transition-colors ${
+              className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg transition-colors ${
                 activeTab === 'moves'
                   ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
               }`}
               title="Biên bản ván đấu"
             >
@@ -200,10 +217,10 @@ export function UnifiedGameConsole({
                 onToggleCollapse?.();
               }}
               aria-label="Mở thao tác và cài đặt"
-              className={`p-2 rounded-lg transition-colors ${
+              className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg transition-colors ${
                 activeTab === 'controls'
                   ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
               }`}
               title="Thao tác & Cài đặt"
             >
@@ -218,10 +235,10 @@ export function UnifiedGameConsole({
                   onToggleCollapse?.();
                 }}
                 aria-label="Mở trò chuyện phòng đấu"
-                className={`p-2 rounded-lg relative transition-colors ${
+                className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg relative transition-colors ${
                   activeTab === 'chat'
                     ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
                 }`}
                 title="Trò chuyện"
               >
@@ -231,19 +248,19 @@ export function UnifiedGameConsole({
           </div>
         </div>
       ) : (
-        <div className="w-full lg:w-[438px] flex flex-col">
-          <div className="px-3 py-2.5 border-b border-[var(--border-default)] flex items-center justify-between shrink-0 gap-2">
+        <div className="w-full h-full flex flex-col">
+          <div className="px-3 py-2 border-b border-[var(--border-default)] flex items-center justify-between shrink-0 gap-2">
             <div
               role="tablist"
               aria-label="Mục bảng điều khiển"
-              className="flex items-center p-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-xs font-semibold"
+              className="flex items-center p-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-xs font-semibold overflow-x-auto scrollbar-none"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'controls'}
                 onClick={() => setActiveTab('controls')}
-                className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                className={`min-h-[38px] px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   activeTab === 'controls'
                     ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -258,7 +275,7 @@ export function UnifiedGameConsole({
                 role="tab"
                 aria-selected={activeTab === 'moves'}
                 onClick={() => setActiveTab('moves')}
-                className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                className={`min-h-[38px] px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   activeTab === 'moves'
                     ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -274,7 +291,7 @@ export function UnifiedGameConsole({
                   role="tab"
                   aria-selected={activeTab === 'chat'}
                   onClick={() => setActiveTab('chat')}
-                  className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  className={`min-h-[38px] px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     activeTab === 'chat'
                       ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -286,13 +303,13 @@ export function UnifiedGameConsole({
               )}
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               {onToggleCollapse && (
                 <button
                   type="button"
                   onClick={onToggleCollapse}
                   aria-label="Thu gọn bảng điều khiển"
-                  className="p-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors flex items-center justify-center"
+                  className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors flex items-center justify-center"
                   title="Thu gọn bảng điều khiển"
                 >
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -319,7 +336,7 @@ export function UnifiedGameConsole({
                     <button
                       type="button"
                       onClick={onLeaveRoom}
-                      className="py-1.5 px-3 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                      className="min-h-[44px] py-1.5 px-3 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                     >
                       <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Rời phòng</span>
@@ -332,7 +349,7 @@ export function UnifiedGameConsole({
                     <button
                       type="button"
                       onClick={onAcceptDraw}
-                      className="flex-1 py-2 px-3 rounded-lg bg-[#047857] hover:bg-[#065F46] text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                      className="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[#047857] hover:bg-[#065F46] text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                     >
                       <Handshake className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Đồng ý hòa</span>
@@ -342,7 +359,7 @@ export function UnifiedGameConsole({
                       type="button"
                       onClick={onOfferDraw}
                       disabled={isGameOver}
-                      className="flex-1 py-2 px-3 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40"
+                      className="flex-1 min-h-[44px] py-2 px-3 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40"
                     >
                       <Handshake className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
                       <span>Cầu hòa</span>
@@ -353,7 +370,7 @@ export function UnifiedGameConsole({
                     type="button"
                     onClick={onResign}
                     disabled={!canResign}
-                    className={`flex-1 py-2 px-3 rounded-lg border text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${
+                    className={`flex-1 min-h-[44px] py-2 px-3 rounded-lg border text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${
                       isDark
                         ? 'border-red-500/50 bg-red-950/40 text-red-200 hover:bg-red-950/70'
                         : 'border-red-300 bg-red-50 text-[#991B1B] hover:bg-red-100'
@@ -368,7 +385,7 @@ export function UnifiedGameConsole({
                       type="button"
                       onClick={onRequestRematch}
                       disabled={myRematchRequested}
-                      className="flex-1 py-2 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40"
+                      className="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40"
                     >
                       <Swords className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span className="truncate">
@@ -384,7 +401,7 @@ export function UnifiedGameConsole({
                   type="button"
                   onClick={onUndo}
                   disabled={!canUndo}
-                  className="w-full py-2 px-2.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="w-full min-h-[44px] py-2 px-2.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
                   <span className="truncate">Hoãn nước</span>
@@ -394,7 +411,7 @@ export function UnifiedGameConsole({
                   type="button"
                   onClick={onResign}
                   disabled={!canResign}
-                  className={`w-full py-2 px-2.5 rounded-lg border text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  className={`w-full min-h-[44px] py-2 px-2.5 rounded-lg border text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
                     isDark
                       ? 'border-red-500/50 bg-red-950/40 text-red-200 hover:bg-red-950/70'
                       : 'border-red-300 bg-red-50 text-[#991B1B] hover:bg-red-100'
@@ -407,7 +424,7 @@ export function UnifiedGameConsole({
                 <button
                   type="button"
                   onClick={onNewGame}
-                  className="w-full py-2 px-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="w-full min-h-[44px] py-2 px-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <Swords className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">Ván mới</span>
@@ -416,11 +433,11 @@ export function UnifiedGameConsole({
             )}
           </div>
 
-          <div className="flex-initial h-auto flex flex-col p-3.5 overflow-hidden">
+          <div className="flex-1 flex flex-col p-3.5 overflow-y-auto">
             {activeTab === 'moves' && (
               <div className="flex flex-col space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-1.5">
                     <span className="font-semibold text-[var(--text-primary)]">
                       Lịch sử ({moveHistory.length} nước)
                     </span>
@@ -428,20 +445,41 @@ export function UnifiedGameConsole({
                       <button
                         type="button"
                         onClick={onExitInspect}
-                        className="text-xs px-2 py-0.5 rounded-md font-mono font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] transition-colors"
+                        className="min-h-[36px] text-xs px-2.5 py-1 rounded-lg font-mono font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] transition-colors"
                       >
-                        Về nước hiện tại
+                        Về hiện tại
                       </button>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={handleStepPrev}
+                      disabled={!canStepPrev}
+                      aria-label="Xem nước đi trước (Mũi tên trái)"
+                      title="Nước trước (←)"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] disabled:opacity-40 transition-colors"
+                    >
+                      <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleStepNext}
+                      disabled={!canStepNext && inspectMoveIndex === null}
+                      aria-label="Xem nước đi tiếp theo (Mũi tên phải)"
+                      title="Nước sau (→)"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] disabled:opacity-40 transition-colors"
+                    >
+                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+
                     <div className="flex items-center rounded-lg p-0.5 text-[11px] border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
                       <button
                         type="button"
                         aria-pressed={notationMode === 'full'}
                         onClick={() => setNotationMode('full')}
-                        className={`px-2 py-0.5 rounded-md font-medium transition-colors ${
+                        className={`min-h-[36px] px-2 py-1 rounded-md font-medium transition-colors ${
                           notationMode === 'full'
                             ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
                             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -453,7 +491,7 @@ export function UnifiedGameConsole({
                         type="button"
                         aria-pressed={notationMode === 'short'}
                         onClick={() => setNotationMode('short')}
-                        className={`px-2 py-0.5 rounded-md font-medium transition-colors ${
+                        className={`min-h-[36px] px-2 py-1 rounded-md font-medium transition-colors ${
                           notationMode === 'short'
                             ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
                             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -467,7 +505,7 @@ export function UnifiedGameConsole({
                       type="button"
                       onClick={onCopyFen}
                       aria-label={copiedFen ? 'Đã sao chép chuỗi FEN' : 'Sao chép chuỗi FEN'}
-                      className="p-1.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
                       title="Sao chép FEN"
                     >
                       {copiedFen ? (

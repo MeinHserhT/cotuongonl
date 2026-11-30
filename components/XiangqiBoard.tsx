@@ -110,7 +110,6 @@ interface XiangqiBoardProps {
   onHorseComplete: () => void;
   boardRef?: React.Ref<HTMLDivElement>;
   justRevealedSquare?: { r: number; c: number } | null;
-  isLandscape?: boolean;
 }
 
 export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
@@ -141,8 +140,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
   onHorseImpact,
   onHorseComplete,
   boardRef,
-  justRevealedSquare,
-  isLandscape = false
+  justRevealedSquare
 }) => {
   const isZen = theme === 'zen';
   const isMarble = theme === 'marble';
@@ -237,7 +235,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
 
   const isDark = colorMode !== 'light';
 
-  // Theme tokens for SVG board and pieces (harmonized with Dark Rosewood #1F1812/#36291E & Light Jade #0F766E/#132226)
+  // Theme tokens for SVG board and pieces (all 4 frames verified >= 4.5:1 against coordinate strips)
   const boardFrameClass = isMarble
     ? 'bg-gradient-to-b from-[#1f5c52] via-[#15463e] to-[#0e332d] border-[#09221e] shadow-[0_12px_36px_rgba(0,0,0,0.65),inset_0_1px_2px_rgba(255,255,255,0.28),inset_0_-2px_4px_rgba(0,0,0,0.45)]'
     : isLacquer
@@ -245,10 +243,12 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
     : isZen
     ? isDark
       ? 'bg-gradient-to-b from-[#36291E] via-[#281E15] to-[#1F1812] border-[#5C4430] shadow-[0_14px_38px_rgba(0,0,0,0.78),inset_0_1px_2px_rgba(239,230,213,0.18),inset_0_-2px_4px_rgba(0,0,0,0.55)]'
-      : 'bg-gradient-to-b from-[#b88c5a] via-[#a77c4b] to-[#916738] border-[#5e3e1a] shadow-[0_12px_32px_rgba(19,34,38,0.22),inset_0_1px_2px_rgba(255,255,255,0.25),inset_0_-2px_4px_rgba(0,0,0,0.35)]'
+      : 'bg-gradient-to-b from-[#6B4826] via-[#5C3C1E] to-[#4A2F17] border-[#3E2712] shadow-[0_12px_32px_rgba(19,34,38,0.22),inset_0_1px_2px_rgba(255,255,255,0.2),inset_0_-2px_4px_rgba(0,0,0,0.35)]'
     : isDark
     ? 'bg-gradient-to-b from-[#3A2818] via-[#291C10] to-[#1F1812] border-[#D97706]/50 shadow-[0_14px_38px_rgba(0,0,0,0.82),inset_0_1px_2px_rgba(239,230,213,0.22),inset_0_-2px_4px_rgba(0,0,0,0.6)]'
     : 'bg-gradient-to-b from-[#1A423F] via-[#133230] to-[#132226] border-[#0F766E] shadow-[0_14px_34px_rgba(19,34,38,0.26),inset_0_1px_2px_rgba(255,255,255,0.28),inset_0_-2px_4px_rgba(0,0,0,0.4)]';
+
+  const coordTextClass = isLacquer ? 'text-[#FDE68A]' : 'text-[#EFE6D5]';
 
   const surfaceStops = isMarble
     ? ['#dff2eb', '#c6e5da', '#add6c8']
@@ -303,7 +303,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
   return (
     <div
       ref={boardRef}
-      className={`relative xq-board-frame shrink-0 rounded-2xl p-1.5 sm:p-2.5 shadow-2xl select-none border-4 ${
+      className={`relative xq-board-frame shrink-0 rounded-xl px-1.5 py-0.5 sm:px-2 sm:py-1 shadow-2xl select-none border-4 flex flex-col justify-between ${
         boardShake ? 'transition-none' : 'transition-colors duration-200'
       } ${boardFrameClass} ${
         boardShake === 'check'
@@ -313,8 +313,18 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
           : ''
       }`}
     >
+      {/* Top File Coordinates (1..9 from opponent perspective) */}
+      <div
+        aria-hidden="true"
+        className={`grid grid-cols-9 w-full text-center font-mono tabular-nums font-bold text-[10px] sm:text-[11px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
+      >
+        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+          <span key={`top-file-${num}`}>{num}</span>
+        ))}
+      </div>
+
       {/* Board Surface with SVG Lines and River */}
-      <div className="relative w-full h-full aspect-[9/10] rounded-xl overflow-hidden shadow-[inset_0_0_12px_rgba(0,0,0,0.32)] border border-amber-950/40">
+      <div className="relative flex-1 min-h-0 w-full rounded-lg overflow-hidden shadow-[inset_0_0_12px_rgba(0,0,0,0.32)] border border-amber-950/40">
         <svg
           aria-hidden="true"
           viewBox="0 0 450 500"
@@ -660,7 +670,8 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                   style={{
                     left: `${initPt.pctX}%`,
                     top: `${initPt.pctY}%`,
-                    transform: 'translate(-50%, -50%) scale(1)',
+                    transform: 'translate3d(-50%, -50%, 0) scale(1)',
+                    willChange: 'transform',
                     boxShadow: '0 6px 16px rgba(0,0,0,0.55), inset 0 1px 2px rgba(255,255,255,0.22)'
                   }}
                 >
@@ -690,7 +701,8 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                 style={{
                   left: `${initPt.pctX}%`,
                   top: `${initPt.pctY}%`,
-                  transform: 'translate(-50%, -50%) scale(1)',
+                  transform: 'translate3d(-50%, -50%, 0) scale(1)',
+                  willChange: 'transform',
                   background: pieceBgStyle,
                   boxShadow: '0 6px 16px rgba(0,0,0,0.45), inset 0 2px 4px #ffffff'
                 }}
@@ -755,6 +767,16 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
             />
           )}
         </div>
+      </div>
+
+      {/* Bottom File Coordinates (9..1 from bottom player perspective) */}
+      <div
+        aria-hidden="true"
+        className={`grid grid-cols-9 w-full text-center font-mono tabular-nums font-bold text-[10px] sm:text-[11px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
+      >
+        {[9, 8, 7, 6, 5, 4, 3, 2, 1].map((num) => (
+          <span key={`bottom-file-${num}`}>{num}</span>
+        ))}
       </div>
     </div>
   );

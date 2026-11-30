@@ -150,7 +150,7 @@ export function AuthModal({
           onClick={onClose}
           disabled={loading}
           aria-label="Đóng cửa sổ đăng nhập"
-          className="absolute top-3.5 right-3.5 p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+          className="absolute top-2.5 right-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
         >
           <X className="w-5 h-5" aria-hidden="true" />
         </button>
@@ -162,7 +162,7 @@ export function AuthModal({
           <div>
             <h2
               id="auth-modal-title"
-              className="text-lg font-extrabold text-[var(--text-primary)] tracking-wide"
+              className="text-lg font-heading font-bold text-[var(--text-primary)] tracking-wide"
             >
               {tab === 'login' ? 'Đăng Nhập Kỳ Thủ' : tab === 'register' ? 'Đăng Ký Tài Khoản' : 'Khôi Phục Mật Khẩu'}
             </h2>
@@ -186,7 +186,7 @@ export function AuthModal({
                 setTab('login');
                 setErrorMsg(null);
               }}
-              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+              className={`flex-1 min-h-[44px] py-2 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
                 tab === 'login'
                   ? 'bg-[var(--accent)] text-[var(--text-inverse)] shadow-sm'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -203,7 +203,7 @@ export function AuthModal({
                 setTab('register');
                 setErrorMsg(null);
               }}
-              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+              className={`flex-1 min-h-[44px] py-2 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
                 tab === 'register'
                   ? 'bg-[var(--accent)] text-[var(--text-inverse)] shadow-sm'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

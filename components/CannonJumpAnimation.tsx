@@ -83,6 +83,8 @@ export function CannonJumpAnimation({
     const totalDuration = flightDuration + explosionDuration;
 
     let hasImpacted = false;
+    let hasSpawnedMuzzle = false;
+    let lastTime = startTime;
     const particles: Particle[] = [];
 
     const getPos = (r: number, c: number, width: number, height: number) => {
@@ -136,6 +138,8 @@ export function CannonJumpAnimation({
 
     const render = (now: number) => {
       const elapsed = now - startTime;
+      const dtScale = Math.min(2.5, Math.max(0.1, (now - lastTime) / 16.667));
+      lastTime = now;
       const width = canvas.width;
       const height = canvas.height;
 
@@ -144,7 +148,8 @@ export function CannonJumpAnimation({
       const pFrom = getPos(data.fromR, data.fromC, width, height);
       const pTo = getPos(data.toR, data.toC, width, height);
 
-      if (elapsed === now - startTime && particles.length === 0) {
+      if (!hasSpawnedMuzzle) {
+        hasSpawnedMuzzle = true;
         initMuzzleBlast(pFrom.x, pFrom.y, pTo.x, pTo.y);
       }
 
@@ -193,9 +198,9 @@ export function CannonJumpAnimation({
       ctx.save();
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.alpha -= p.decay;
+        p.x += p.vx * dtScale;
+        p.y += p.vy * dtScale;
+        p.alpha -= p.decay * dtScale;
 
         if (p.alpha <= 0) {
           particles.splice(i, 1);

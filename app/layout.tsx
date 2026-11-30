@@ -1,10 +1,32 @@
 import type { Metadata, Viewport } from 'next';
+import { Be_Vietnam_Pro, Newsreader, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
+
+const beVietnamPro = Be_Vietnam_Pro({
+  subsets: ['vietnamese', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-be-vietnam',
+});
+
+const newsreader = Newsreader({
+  subsets: ['vietnamese', 'latin'],
+  weight: ['500', '600', '700'],
+  display: 'swap',
+  variable: '--font-newsreader',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['vietnamese', 'latin'],
+  weight: ['400', '600', '700'],
+  display: 'swap',
+  variable: '--font-jetbrains',
+});
 
 const appUrl = process.env.APP_URL || 'https://cotuong-online.web.app';
 const seoTitle = 'Cờ Tướng - Xiangqi Master';
 const seoDescription =
-  'Chơi Cờ Tướng, Cờ Úp online miễn phí phong cách Ziga. Đấu cờ tướng trực tuyến xếp hạng Elo, đấu với máy AI Kiện Tướng, tạo phòng chơi cờ cùng bạn bè.';
+  'Chơi Cờ Tướng và Cờ Úp online miễn phí. Đấu cờ tướng trực tuyến xếp hạng Elo, đấu với máy AI Kiện Tướng, tạo phòng chơi cờ cùng bạn bè.';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -51,13 +73,9 @@ export const metadata: Metadata = {
     'chơi cờ',
     'chơi cờ tướng',
     'cờ tướng online',
-    'ziga',
-    'cờ tướng ziga',
-    'ziga cờ tướng',
     'cờ úp',
     'cờ úp online',
     'chơi cờ úp',
-    'cờ úp ziga',
     'cờ tướng trực tuyến',
     'cờ tướng miễn phí',
     'đấu cờ tướng',
@@ -118,14 +136,13 @@ const jsonLd = {
       alternateName: [
         'Cờ Tướng Online',
         'Chơi Cờ Tướng',
-        'Cờ Tướng Ziga',
         'Cờ Úp Online',
         'Game Cờ Tướng Miễn Phí',
       ],
       url: appUrl,
       description: seoDescription,
       keywords:
-        'cờ tướng, chơi cờ, chơi cờ tướng, cờ tướng online, ziga, cờ tướng ziga, cờ úp, cờ úp online, đấu cờ tướng, cờ tướng AI, xiangqi, jieqi',
+        'cờ tướng, chơi cờ, chơi cờ tướng, cờ tướng online, cờ úp, cờ úp online, đấu cờ tướng, cờ tướng AI, xiangqi, jieqi',
       genre: ['Board Game', 'Strategy Game', 'Xiangqi', 'Jieqi', 'Chinese Chess'],
       gamePlatform: ['Web Browser', 'Mobile Web', 'Desktop'],
       applicationCategory: 'GameApplication',
@@ -134,7 +151,7 @@ const jsonLd = {
       playMode: ['MultiPlayer', 'SinglePlayer', 'CoOp'],
       featureList: [
         'Chơi Cờ Tướng (Cờ Ngửa) và Cờ Úp (Jieqi) trực tuyến miễn phí',
-        'Ghép trận đấu xếp hạng Elo tự động phong cách Ziga Kỳ Vương',
+        'Ghép trận đấu xếp hạng Elo tự động công bằng theo thể loại cờ',
         'Đấu với máy AI 4 cấp độ từ Nhập Môn đến Kiện Tướng',
         'Đấu 2 người trên cùng thiết bị và tạo phòng đấu bạn bè',
         'Cẩm nang khai cuộc cờ tướng, biên bản kỳ phổ chuẩn và xem trực tiếp',
@@ -154,7 +171,7 @@ const jsonLd = {
           name: 'Chơi cờ tướng và cờ úp online trên Cờ Tướng - Xiangqi Master có miễn phí không?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Hoàn toàn miễn phí trên trình duyệt web máy tính và điện thoại không cần tải ứng dụng. Người chơi có thể đấu cờ tướng (cờ ngửa) và cờ úp trực tuyến phong cách Ziga, tìm trận xếp hạng Elo hoặc tạo phòng riêng cùng bạn bè.',
+            text: 'Hoàn toàn miễn phí trên trình duyệt web máy tính và điện thoại không cần tải ứng dụng. Người chơi có thể đấu cờ tướng (cờ ngửa) và cờ úp trực tuyến, tìm trận xếp hạng Elo hoặc tạo phòng riêng cùng bạn bè.',
           },
         },
         {
@@ -172,22 +189,12 @@ const jsonLd = {
 
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
-    <html lang="vi" suppressHydrationWarning>
+    <html
+      lang="vi"
+      className={`${beVietnamPro.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
-        <link
-          rel="preload"
-          href="/fonts/lemonada-vi.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/fonts/lemonada-latin.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
         <link
           rel="preload"
           href="/fonts/iansui-subset.woff2"
@@ -203,6 +210,13 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
+                try {
+                  var savedTheme = localStorage.getItem('xiangqi_color_mode');
+                  var theme = (savedTheme === 'light' || savedTheme === 'dark') ? savedTheme : 'dark';
+                  document.documentElement.setAttribute('data-theme', theme);
+                  document.documentElement.classList.remove('dark', 'light');
+                  document.documentElement.classList.add(theme);
+                } catch (e) {}
                 function checkAndRecover(err) {
                   try {
                     var msg = (err && (err.message || (err.target && err.target.src) || '')) + '';

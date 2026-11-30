@@ -150,7 +150,7 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
           type="button"
           onClick={() => triggerFlyToConsole(onClose)}
           aria-label="Đóng chọn chế độ chơi"
-          className="p-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
           title="Đóng"
         >
           <X className="w-4 h-4" aria-hidden="true" />
@@ -208,7 +208,7 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
             }
             triggerFlyToConsole(onStartGame);
           }}
-          className="w-full py-2.5 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+          className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
         >
           <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
           <span>Bắt Đầu Vào Ván</span>
