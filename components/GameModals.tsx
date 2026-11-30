@@ -1,14 +1,14 @@
 'use client';
 
-import React from 'react';
-import { Flag, Handshake, X, Trophy, ShieldAlert, Scale, Swords, Plus } from 'lucide-react';
+import React, { useState } from 'react';
+import { Flag, Handshake, X, Trophy, ShieldAlert, Scale, Swords, Plus, Layers } from 'lucide-react';
 import { MatchResultType, MatchResultOverlay } from './MatchResultOverlay';
 import { ModalShell } from './ui/ModalShell';
 
 export interface GameOverModalData {
   title: string;
   desc: string;
-  icon: string;
+  icon?: string;
   resultType?: MatchResultType;
   eloDelta?: number;
 }
@@ -61,7 +61,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
           type="button"
           onClick={onClose}
           aria-label="Đóng bảng kết quả"
-          className="absolute top-3.5 right-3.5 p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors z-30"
+          className="absolute top-2.5 right-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors z-30"
           title="Đóng bảng kết quả (Xem bàn cờ)"
         >
           <X className="w-4 h-4" aria-hidden="true" />
@@ -89,7 +89,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
 
         <h2
           id="game-over-title"
-          className={`text-2xl font-heading font-black mb-2 tracking-wide ${
+          className={`text-2xl font-heading font-bold mb-2 tracking-wide ${
             isVictory
               ? 'text-[var(--text-victory)]'
               : isDefeat
@@ -142,7 +142,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                     type="button"
                     disabled={myRematchRequested}
                     onClick={onRematch}
-                    className={`flex-1 py-2.5 px-3 rounded-lg font-bold text-xs shadow-sm transition-all active:scale-95 flex items-center justify-center gap-1.5 disabled:opacity-70 disabled:cursor-not-allowed ${
+                    className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-lg font-bold text-xs shadow-sm transition-colors flex items-center justify-center gap-1.5 disabled:opacity-70 disabled:cursor-not-allowed ${
                       myRematchRequested
                         ? 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] border border-[var(--border-interactive)]'
                         : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)]'
@@ -162,7 +162,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                   <button
                     type="button"
                     onClick={onCreateOnlineRoom}
-                    className="flex-1 py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-all active:scale-95 flex items-center justify-center gap-1"
+                    className="flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-colors flex items-center justify-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Tạo phòng mới</span>
@@ -174,14 +174,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                 <button
                   type="button"
                   onClick={onNewGame}
-                  className="flex-1 py-2 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-all active:scale-95"
+                  className="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-colors"
                 >
                   Chơi với máy
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-lg bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-all active:scale-95"
+                  className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-colors"
                 >
                   Xem bàn cờ
                 </button>
@@ -192,14 +192,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
               <button
                 type="button"
                 onClick={onNewGame}
-                className="flex-1 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs shadow-sm transition-all active:scale-95"
+                className="flex-1 min-h-[44px] py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs shadow-sm transition-colors"
               >
                 Chơi ván mới
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-all active:scale-95"
+                className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-colors"
               >
                 Xem bàn cờ
               </button>
@@ -219,6 +219,8 @@ interface RulesModalProps {
 }
 
 export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClose }) => {
+  const [rulesTab, setRulesTab] = useState<'standard' | 'jieqi'>('standard');
+
   return (
     <ModalShell
       isOpen={isOpen}
@@ -230,35 +232,83 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
       <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-[var(--border-default)]">
         <h2
           id="rules-modal-title"
-          className="text-base font-extrabold text-[var(--text-accent)] uppercase tracking-wide"
+          className="text-base font-heading font-bold text-[var(--text-accent)] tracking-wide"
         >
-          Luật Cờ Tướng (Xiangqi)
+          Hướng Dẫn Luật Cờ
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Đóng hướng dẫn luật cờ"
-          className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
-      <ul className="text-xs text-[var(--text-primary)] space-y-2.5 leading-relaxed list-disc pl-4">
-        <li><strong>Tướng (帥/將):</strong> Di chuyển 1 ô thẳng/ngang trong Cung (3x3). Hai Tướng không được nhìn thấy nhau trên cùng một đường thẳng không có quân cản (Lộ mặt tướng).</li>
-        <li><strong>Sĩ (仕/士):</strong> Di chuyển 1 ô đường chéo trong Cung (chỉ đi 5 điểm cố định trong Cờ Ngửa; Cờ Úp cho phép Sĩ mở đi chéo toàn bàn).</li>
-        <li><strong>Tượng (相/象):</strong> Đi chéo 2 ô (hình vuông 2x2), bị cản khi có quân nằm giữa đường chéo (Mắt tượng). Trong Cờ Ngửa không được qua sông; trong Cờ Úp Tượng mở được qua sông.</li>
-        <li><strong>Mã (傌/馬):</strong> Đi hình chữ L (1 ô thẳng rồi 1 ô chéo). Bị cản nếu hướng bước đầu tiên có quân đứng (Cản chân mã).</li>
-        <li><strong>Xe (俥/車):</strong> Đi và ăn quân theo đường ngang và dọc nếu không bị cản.</li>
-        <li><strong>Pháo (炮/包):</strong> Đi như Xe khi không ăn quân; khi ăn quân bắt buộc phải nhảy qua đúng một quân làm ngòi (Giá pháo).</li>
-        <li><strong>Tốt/Binh (兵/卒):</strong> Chưa qua sông chỉ được tiến 1 ô; qua sông rồi được tiến 1 ô hoặc đi ngang 1 ô. Không bao giờ được đi lùi.</li>
-        <li><strong>Hết nước đi:</strong> Trong Cờ Tướng, bên bị hết nước đi hợp lệ (dù không bị chiếu) bị tính THUA.</li>
-        <li><strong>Trường chiếu:</strong> Không được dùng quân liên tục chiếu Tướng lặp lại 3 lần cùng thế cờ mà không đổi nước.</li>
-      </ul>
+
+      <div
+        role="tablist"
+        aria-label="Chọn thể loại luật cờ"
+        className="grid grid-cols-2 gap-1.5 p-1 mb-4 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={rulesTab === 'standard'}
+          onClick={() => setRulesTab('standard')}
+          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+            rulesTab === 'standard'
+              ? 'bg-[var(--accent)] text-[var(--text-inverse)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+          }`}
+        >
+          <Swords className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Cờ Ngửa (Xiangqi)</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={rulesTab === 'jieqi'}
+          onClick={() => setRulesTab('jieqi')}
+          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+            rulesTab === 'jieqi'
+              ? 'bg-[var(--accent)] text-[var(--text-inverse)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Cờ Úp (Jieqi)</span>
+        </button>
+      </div>
+
+      {rulesTab === 'standard' ? (
+        <ul className="text-xs text-[var(--text-primary)] space-y-2.5 leading-relaxed list-disc pl-4">
+          <li><strong>Tướng (帥/將):</strong> Di chuyển 1 ô thẳng hoặc ngang trong Cung (3x3). Hai Tướng không được nhìn thấy nhau trên cùng một cột dọc không có quân cản (Lộ mặt tướng).</li>
+          <li><strong>Sĩ (仕/士):</strong> Di chuyển 1 ô theo đường chéo trong phạm vi Cung (5 điểm cố định).</li>
+          <li><strong>Tượng (相/象):</strong> Đi chéo 2 ô (hình vuông 2x2), bị cản khi có quân nằm ở tâm đường chéo (Mắt tượng). Không được vượt qua sông.</li>
+          <li><strong>Mã (傌/馬):</strong> Đi hình chữ L (1 ô thẳng rồi 1 ô chéo). Bị cản nếu ô liền kề theo hướng bước thẳng có quân đứng (Cản chân mã).</li>
+          <li><strong>Xe (俥/車):</strong> Đi và ăn quân theo đường ngang và dọc không giới hạn số ô nếu không bị cản.</li>
+          <li><strong>Pháo (炮/包):</strong> Đi như Xe khi không ăn quân; khi ăn quân bắt buộc phải nhảy qua đúng một quân làm ngòi (Giá pháo).</li>
+          <li><strong>Tốt/Binh (兵/卒):</strong> Chưa qua sông chỉ tiến 1 ô; sau khi qua sông được tiến 1 ô hoặc đi ngang 1 ô. Không được đi lùi.</li>
+          <li><strong>Hết nước đi (Khốn bí):</strong> Trong Cờ Tướng, bên hết nước đi hợp lệ (dù không bị chiếu) bị xử THUA.</li>
+          <li><strong>Trường chiếu:</strong> Không được chiếu lặp lại cùng thế cờ 3 lần liên tiếp; bên chiếu trường bị xử THUA (nếu cả hai cùng chiếu lặp lại thì hòa).</li>
+        </ul>
+      ) : (
+        <ul className="text-xs text-[var(--text-primary)] space-y-2.5 leading-relaxed list-disc pl-4">
+          <li><strong>Khởi tạo 30 quân úp:</strong> Trừ 2 quân Tướng (帥/將) mở sẵn ở vị trí gốc, toàn bộ 15 quân còn lại của mỗi bên được tráo ngẫu nhiên và đặt úp mặt xuống bàn cờ.</li>
+          <li><strong>Nước đi đầu tiên của quân úp:</strong> Quân úp di chuyển theo quy tắc của vị trí xuất phát ban đầu (ví dụ: quân úp đứng ở góc Xe đi như Xe, đứng ở vị trí Pháo đi như Pháo).</li>
+          <li><strong>Lật mở quân:</strong> Ngay khi quân úp hoàn thành nước đi đầu tiên, mặt thật của quân sẽ được lật ngửa và từ lượt sau đi theo đúng chức năng thật của quân đó.</li>
+          <li><strong>Sĩ mở được đi toàn bàn:</strong> Theo luật Cờ Úp chuẩn, Sĩ sau khi lật ngửa được đi chéo 1 ô trên toàn bộ bàn cờ, không bị giới hạn trong Cung 3x3.</li>
+          <li><strong>Tượng mở được qua sông:</strong> Tượng sau khi lật ngửa được đi chéo 2 ô vượt sông tấn công sang phần sân đối phương (vẫn chịu luật cản Mắt tượng).</li>
+          <li><strong>Bảo mật thông tin (Fog of War):</strong> Khi ăn quân úp của đối thủ, chỉ người ăn quân mới thấy quân thật bị ăn trong khay quân; đối phương và khán giả chỉ thấy là quân úp cho đến khi ván đấu kết thúc.</li>
+        </ul>
+      )}
+
       <div className="mt-5 flex justify-end">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-all"
+          className="min-h-[44px] px-5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors"
         >
           Đã hiểu
         </button>

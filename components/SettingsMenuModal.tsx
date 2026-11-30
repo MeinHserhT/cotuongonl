@@ -127,10 +127,10 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
         <button
           type="button"
           onClick={onClose}
-          className="p-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
           aria-label="Đóng menu cài đặt"
         >
-          <X className="w-3.5 h-3.5" aria-hidden="true" />
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
@@ -152,7 +152,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
               onClick={() => {
                 if (variant !== 'standard') onToggleVariant?.();
               }}
-              className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors whitespace-nowrap ${
                 variant === 'standard'
                   ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] shadow-2xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -168,7 +168,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
               onClick={() => {
                 if (variant !== 'jieqi') onToggleVariant?.();
               }}
-              className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors whitespace-nowrap ${
                 variant === 'jieqi'
                   ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] shadow-2xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -188,7 +188,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                 Thời gian ván đấu (Đấu Máy / 2 Người)
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {LOCAL_TIME_OPTIONS.map((opt) => {
                 const isSelected = timeLimit === opt.seconds;
                 return (
@@ -197,7 +197,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => onChangeTimeLimit(opt.seconds)}
-                    className={`py-1.5 px-2 rounded-lg border text-xs font-semibold transition-colors ${
+                    className={`min-h-[44px] py-1.5 px-2 rounded-lg border text-xs font-semibold transition-colors ${
                       isSelected
                         ? 'bg-[var(--accent)] border-[var(--border-strong)] text-[var(--text-inverse)]'
                         : 'bg-[var(--bg-surface-subtle)] border-[var(--border-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'

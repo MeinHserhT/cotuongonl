@@ -115,7 +115,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                 <button
                   type="button"
                   onClick={onExitInspect}
-                  className="w-full px-1.5 py-1 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[10px] transition-colors truncate"
+                  className="w-full min-h-[44px] px-1.5 py-1 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[10px] transition-colors truncate"
                 >
                   Về hiện tại
                 </button>
@@ -438,7 +438,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
             <button
               type="button"
               onClick={onExitInspect}
-              className="px-2.5 py-1 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors whitespace-nowrap"
+              className="min-h-[44px] px-3 py-1.5 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors whitespace-nowrap"
             >
               Về nước hiện tại
             </button>

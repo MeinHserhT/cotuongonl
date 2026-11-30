@@ -71,7 +71,7 @@ export function OpeningBookModal({
           type="button"
           onClick={onClose}
           aria-label="Đóng cẩm nang khai cuộc"
-          className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -80,14 +80,14 @@ export function OpeningBookModal({
       <div
         role="tablist"
         aria-label="Phân loại khai cuộc"
-        className="flex items-center gap-2 px-4 sm:px-6 py-2.5 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-default)] overflow-x-auto scrollbar-none text-xs"
+        className="flex items-center gap-2 px-4 sm:px-6 py-2 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-default)] overflow-x-auto scrollbar-none text-xs"
       >
         <button
           type="button"
           role="tab"
           aria-selected={categoryFilter === 'all'}
           onClick={() => setCategoryFilter('all')}
-          className={`px-3 py-1.5 rounded-lg font-medium transition-all shrink-0 ${
+          className={`min-h-[44px] px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
             categoryFilter === 'all'
               ? 'bg-[var(--accent)] text-[var(--text-inverse)] font-bold shadow-xs'
               : 'bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-active)]'
@@ -100,7 +100,7 @@ export function OpeningBookModal({
           role="tab"
           aria-selected={categoryFilter === 'attack'}
           onClick={() => setCategoryFilter('attack')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all shrink-0 ${
+          className={`min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
             categoryFilter === 'attack'
               ? 'bg-[var(--accent)] text-[var(--text-inverse)] font-bold shadow-xs'
               : 'bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-active)]'
@@ -114,7 +114,7 @@ export function OpeningBookModal({
           role="tab"
           aria-selected={categoryFilter === 'defense'}
           onClick={() => setCategoryFilter('defense')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all shrink-0 ${
+          className={`min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
             categoryFilter === 'defense'
               ? 'bg-[var(--accent)] text-[var(--text-inverse)] font-bold shadow-xs'
               : 'bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-active)]'
@@ -128,7 +128,7 @@ export function OpeningBookModal({
           role="tab"
           aria-selected={categoryFilter === 'tactical'}
           onClick={() => setCategoryFilter('tactical')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all shrink-0 ${
+          className={`min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
             categoryFilter === 'tactical'
               ? 'bg-[var(--accent)] text-[var(--text-inverse)] font-bold shadow-xs'
               : 'bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-active)]'

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { ImageResponse } from 'next/og';
 
 export const size = {
@@ -5,6 +7,8 @@ export const size = {
   height: 64,
 };
 export const contentType = 'image/png';
+
+const iansuiFont = readFileSync(path.join(process.cwd(), 'public/fonts/iansui-icon.ttf'));
 
 export default function Icon() {
   return new ImageResponse(
@@ -31,8 +35,8 @@ export default function Icon() {
             justifyContent: 'center',
             color: '#FDF6E9',
             fontSize: '36px',
-            fontWeight: 700,
-            fontFamily: 'serif',
+            fontWeight: 400,
+            fontFamily: 'Iansui',
             lineHeight: 1,
           }}
         >
@@ -42,6 +46,14 @@ export default function Icon() {
     ),
     {
       ...size,
+      fonts: [
+        {
+          name: 'Iansui',
+          data: iansuiFont,
+          weight: 400,
+          style: 'normal',
+        },
+      ],
     }
   );
 }

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { ImageResponse } from 'next/og';
 
 export const size = {
@@ -5,6 +7,8 @@ export const size = {
   height: 180,
 };
 export const contentType = 'image/png';
+
+const iansuiFont = readFileSync(path.join(process.cwd(), 'public/fonts/iansui-icon.ttf'));
 
 export default function AppleIcon() {
   return new ImageResponse(
@@ -21,8 +25,8 @@ export default function AppleIcon() {
           border: '8px solid #C89D66',
           color: '#FDF6E9',
           fontSize: '104px',
-          fontWeight: 700,
-          fontFamily: 'serif',
+          fontWeight: 400,
+          fontFamily: 'Iansui',
           lineHeight: 1,
         }}
       >
@@ -31,6 +35,14 @@ export default function AppleIcon() {
     ),
     {
       ...size,
+      fonts: [
+        {
+          name: 'Iansui',
+          data: iansuiFont,
+          weight: 400,
+          style: 'normal',
+        },
+      ],
     }
   );
 }

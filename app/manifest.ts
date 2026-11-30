@@ -5,12 +5,12 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Cờ Tướng - Xiangqi Master',
     short_name: 'Cờ Tướng Master',
     description:
-      'Chơi Cờ Tướng, Cờ Úp online miễn phí phong cách Ziga. Đấu cờ tướng trực tuyến xếp hạng Elo, đấu với máy AI Kiện Tướng, tạo phòng chơi cờ cùng bạn bè.',
+      'Chơi Cờ Tướng và Cờ Úp online miễn phí. Đấu cờ tướng trực tuyến xếp hạng Elo, đấu với máy AI Kiện Tướng, tạo phòng chơi cờ cùng bạn bè.',
     start_url: '/',
     display: 'standalone',
     background_color: '#120E0A',
     theme_color: '#120E0A',
-    orientation: 'portrait',
+    orientation: 'any',
     icons: [
       {
         src: '/icon.svg',

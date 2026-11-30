@@ -297,25 +297,29 @@ export function useXiangqiGame(
     variant === 'jieqi' ? isJieqiKingInCheck(displayBoard, turn) : isKingInCheck(displayBoard, turn)
   );
 
-  // Parabolic Trajectory Animation Frame Loop
+  // GPU-composited Parabolic Trajectory Animation Frame Loop (transform-only, zero layout thrash)
   useEffect(() => {
     if (!animatingPiece) return;
 
     let animId: number;
     const { trajectory, duration, startTime } = animatingPiece;
+    const initPt = trajectory.getPoint(0);
+    const el = animatingPieceRef.current;
+    const parent = (el?.offsetParent as HTMLElement | null) ?? el?.parentElement ?? null;
+    const parentW = parent?.clientWidth ?? 0;
+    const parentH = parent?.clientHeight ?? 0;
 
     const animate = () => {
       const now = performance.now();
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / duration);
-
       const pt = trajectory.getPoint(t);
 
-      if (animatingPieceRef.current) {
-        animatingPieceRef.current.style.left = `${pt.pctX}%`;
-        animatingPieceRef.current.style.top = `${pt.pctY}%`;
-        animatingPieceRef.current.style.transform = `translate(-50%, -50%) scale(${pt.scale})`;
-        animatingPieceRef.current.style.boxShadow = `0 ${pt.shadowOffsetY}px ${pt.shadowBlur}px rgba(0,0,0,0.55), inset 0 2px 4px #ffffff`;
+      const node = animatingPieceRef.current;
+      if (node) {
+        const dxPx = ((pt.pctX - initPt.pctX) / 100) * parentW;
+        const dyPx = ((pt.pctY - initPt.pctY) / 100) * parentH;
+        node.style.transform = `translate3d(calc(-50% + ${dxPx.toFixed(2)}px), calc(-50% + ${dyPx.toFixed(2)}px), 0) scale(${pt.scale.toFixed(3)})`;
       }
 
       if (t < 1) {
@@ -341,7 +345,6 @@ export function useXiangqiGame(
     setModalData({
       title: 'Hết giờ!',
       desc: `Bên ${color === 'r' ? 'Đỏ' : 'Đen'} đã hết thời gian đi quân. Bên ${color === 'r' ? 'Đen' : 'Đỏ'} giành chiến thắng!`,
-      icon: isHumanVictory ? '🏆' : '⏳',
       resultType: isHumanVictory ? 'victory' : 'defeat'
     });
     if (gameMode !== 'online') {
@@ -506,8 +509,7 @@ export function useXiangqiGame(
           toC: m.toC,
           victimPieceCode: targetPiece || 'b_p',
           victimColor: targetPiece ? (targetPiece.startsWith('r') ? 'r' : 'b') : 'b',
-          isFlipped,
-          isLandscape: typeof window !== 'undefined' ? window.innerHeight < window.innerWidth : false
+          isFlipped
         });
       }
     }
@@ -627,7 +629,6 @@ export function useXiangqiGame(
           desc: nextInCheck
             ? `Bên ${winner} đã chiếu bí thành công và giành chiến thắng vẻ vang!`
             : `Khốn bí (Hết nước đi)! Bên ${loser} không còn nước đi hợp lệ. Bên ${winner} giành chiến thắng!`,
-          icon: isHumanVictory ? '🏆' : '🍂',
           resultType: isHumanVictory ? 'victory' : 'defeat'
         });
         onGameEndRef.current?.(isHumanVictory ? 'win' : 'loss', turnsCount);
@@ -660,7 +661,6 @@ export function useXiangqiGame(
           setModalData({
             title: 'Phạm Luật Trường Chiếu!',
             desc: `Bên ${checkerName} đã chiếu lặp lại ${perpetual.repeatCount} lần không đổi nước và bị xử Thua. Bên ${winnerName} giành chiến thắng!`,
-            icon: isHumanVictory ? '🏆' : '🍂',
             resultType: isHumanVictory ? 'victory' : 'defeat'
           });
           onGameEndRef.current?.(isHumanVictory ? 'win' : 'loss', turnsCount);
@@ -672,7 +672,6 @@ export function useXiangqiGame(
           setModalData({
             title: 'Hòa cờ (Lưỡng chiếu)',
             desc: 'Cả hai bên liên tục chiếu Tướng không thay đổi thế cờ. Ván đấu kết thúc với kết quả Hòa.',
-            icon: '🤝',
             resultType: 'draw'
           });
           onGameEndRef.current?.('draw', turnsCount);
@@ -786,8 +785,7 @@ export function useXiangqiGame(
           toC: m.toC,
           victimPieceCode: targetPiece || 'b_p',
           victimColor: targetPiece ? (targetPiece.startsWith('r') ? 'r' : 'b') : 'b',
-          isFlipped: flipped,
-          isLandscape: typeof window !== 'undefined' ? window.innerHeight < window.innerWidth : false
+          isFlipped: flipped
         });
       }
     }

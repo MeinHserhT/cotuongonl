@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Moon, Sun } from 'lucide-react';
 
 export interface DayNightSwitchProps {
   isDark: boolean;
@@ -9,88 +10,31 @@ export interface DayNightSwitchProps {
   className?: string;
 }
 
-/**
- * Day/Night Animated Switch from CodePen (ReGGae/pen/MWOjoRL)
- * Features morphing Sun with clouds in day mode, and Moon with craters, crescent shadow, and stars in night mode
- */
 export const DayNightSwitch: React.FC<DayNightSwitchProps> = ({
   isDark,
   onToggle,
   size = 'md',
   className = '',
 }) => {
-  const fontSizes = {
-    sm: '3.1px',
-    md: '3.6px',
-    lg: '4.8px',
-  };
+  const iconClass =
+    size === 'lg' ? 'w-5 h-5' : size === 'sm' ? 'w-4 h-4' : 'w-4 h-4';
 
   return (
-    <div className={`daynight-switch-wrapper ${className}`}>
-      <span className="daynight-shadow">
-        <button
-          type="button"
-          onClick={onToggle}
-          className={`daynight-switch ${isDark ? 'is-active' : ''}`}
-          style={{ '--font-size': fontSizes[size] } as React.CSSProperties}
-          aria-label={isDark ? 'Chuyển sang chế độ Sáng (Ngày)' : 'Chuyển sang chế độ Tối (Đêm)'}
-          title={isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
-        >
-          {/* Day clouds */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="switch__cloud --2"
-            src="/switch/cloud-1.svg"
-            width={24}
-            height={16}
-            decoding="async"
-            alt=""
-            aria-hidden="true"
-          />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="switch__cloud --1"
-            src="/switch/cloud-2.svg"
-            width={28}
-            height={18}
-            decoding="async"
-            alt=""
-            aria-hidden="true"
-          />
-
-          {/* Celestial body (Sun in Day, Moon in Night) */}
-          <div className="switch__inner">
-            <div className="switch-globe">
-              {/* Moon texture with craters */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                className="switch-globe__moon"
-                src="/switch/moon_1.png"
-                width={28}
-                height={28}
-                decoding="async"
-                alt=""
-                aria-hidden="true"
-              />
-              {/* Crescent shadow mask */}
-              <div className="switch-globe__circle" />
-            </div>
-
-            {/* Night starry sky */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              className="switch__stars"
-              src="/switch/stars.svg"
-              width={48}
-              height={24}
-              decoding="async"
-              alt=""
-              aria-hidden="true"
-            />
-          </div>
-        </button>
-      </span>
-    </div>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isDark}
+      onClick={onToggle}
+      aria-label={isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
+      title={isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
+      className={`min-h-[44px] min-w-[44px] px-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 transition-colors shrink-0 ${className}`}
+    >
+      {isDark ? (
+        <Moon className={`${iconClass} text-[var(--text-accent)]`} aria-hidden="true" />
+      ) : (
+        <Sun className={`${iconClass} text-[var(--text-accent)]`} aria-hidden="true" />
+      )}
+    </button>
   );
 };
 

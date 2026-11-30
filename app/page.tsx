@@ -220,9 +220,9 @@ export default function XiangqiPage() {
     showToast(`Cảnh báo: Bên ${color === 'r' ? 'Đỏ' : 'Đen'} đã lặp lại thế chiếu lần thứ ${count}! Lặp lại lần thứ 3 sẽ bị xử Thua.`);
   }, [showToast]);
 
-  // Start Game Mode Selection Pop-up (opens automatically every time the page is freshly entered)
+  // Start Game Mode Selection Pop-up (pre-selected pve-red default so one click starts cleanly)
   const [startMenuOpen, setStartMenuOpen] = useState<boolean>(true);
-  const [hasSelectedMode, setHasSelectedMode] = useState<boolean>(false);
+  const [hasSelectedMode, setHasSelectedMode] = useState<boolean>(true);
   const [isConsoleDocked, setIsConsoleDocked] = useState<boolean>(false);
   const [isConsoleCollapsed, setIsConsoleCollapsed] = useState<boolean>(true);
   const [consoleDockHighlight, setConsoleDockHighlight] = useState<boolean>(false);
@@ -546,7 +546,6 @@ export default function XiangqiPage() {
                 : winner === 'r'
                 ? 'Kỳ thủ cầm quân Đỏ đã giành chiến thắng.'
                 : 'Kỳ thủ cầm quân Đen đã giành chiến thắng.'),
-            icon: winner === 'draw' ? '🤝' : '🏆',
             resultType: 'draw',
             eloDelta: undefined
           });
@@ -555,7 +554,6 @@ export default function XiangqiPage() {
           g.setModalData({
             title: 'Hòa Cờ',
             desc: rs.gameOverReason || 'Hai bên đã đồng ý hòa ván đấu.',
-            icon: '🤝',
             resultType: 'draw',
             eloDelta: delta
           });
@@ -567,7 +565,6 @@ export default function XiangqiPage() {
           g.setModalData({
             title: 'Chiến Thắng!',
             desc: rs.gameOverReason || 'Bạn đã giành chiến thắng vẻ vang!',
-            icon: '🏆',
             resultType: 'victory',
             eloDelta: delta
           });
@@ -576,7 +573,6 @@ export default function XiangqiPage() {
           g.setModalData({
             title: 'Thất Bại',
             desc: rs.gameOverReason || 'Đối thủ đã giành chiến thắng.',
-            icon: '🍂',
             resultType: 'defeat',
             eloDelta: delta
           });
@@ -1058,13 +1054,74 @@ export default function XiangqiPage() {
     winRate: profile?.winRateJieqi ?? ((profile?.gamesPlayedJieqi ?? localStatsJieqi.games) > 0 ? Math.round(((profile?.winsJieqi ?? localStatsJieqi.wins) / (profile?.gamesPlayedJieqi ?? localStatsJieqi.games)) * 100) : 0),
   };
 
+  // Keyboard move-history stepping (ArrowLeft / ArrowRight) & Escape to close slide-over console drawer
+  const anyOverlayOpen =
+    startMenuOpen ||
+    authModalOpen ||
+    userDrawerOpen ||
+    saveGameModalOpen ||
+    openingBookModalOpen ||
+    rulesOpen ||
+    resignModalOpen ||
+    isOnlineModalOpen ||
+    settingsModalOpen ||
+    Boolean(game.modalData) ||
+    Boolean(socket.incomingDrawOffer && !socket.isSpectator);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (anyOverlayOpen) return;
+
+      if (e.key === 'Escape' && !isConsoleCollapsed && window.innerWidth < 1280) {
+        e.preventDefault();
+        setIsConsoleCollapsed(true);
+        return;
+      }
+
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (game.moveHistory.length === 0) return;
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          target.closest('[role="grid"]'))
+      ) {
+        return;
+      }
+
+      e.preventDefault();
+      const total = game.moveHistory.length;
+      const curIdx = game.inspectMoveIndex !== null ? game.inspectMoveIndex : total - 1;
+      if (e.key === 'ArrowLeft') {
+        if (curIdx > 0) {
+          game.setInspectMoveIndex(curIdx - 1);
+        }
+      } else if (e.key === 'ArrowRight') {
+        if (game.inspectMoveIndex !== null) {
+          if (game.inspectMoveIndex + 1 >= total - 1) {
+            game.setInspectMoveIndex(null);
+          } else {
+            game.setInspectMoveIndex(game.inspectMoveIndex + 1);
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [anyOverlayOpen, isConsoleCollapsed, game]);
+
   return (
     <div
       suppressHydrationWarning
       data-theme={colorMode}
       className={`min-h-screen min-h-[100dvh] flex flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] xq-page-shell sm:p-4 select-none overflow-x-hidden font-sans transition-colors duration-200 ${colorMode} bg-[var(--bg-canvas)] text-[var(--text-primary)]`}
     >
-      {/* Top Application Header */}
       <GameHeader
         colorMode={colorMode}
         onToggleColorMode={handleToggleColorMode}
@@ -1100,14 +1157,12 @@ export default function XiangqiPage() {
         </p>
       </section>
 
-      {/* Main Game Stage */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto flex flex-col lg:flex-row items-center lg:items-start justify-center gap-3 sm:gap-4 lg:gap-5 xq-main-stage sm:px-4">
-        {/* Left Column: Board & Players */}
+      <main className="flex-1 max-w-[1440px] w-full mx-auto flex flex-col xl:flex-row items-center xl:items-start justify-center gap-3 sm:gap-4 xl:gap-5 xq-main-stage sm:px-4">
         <div
           ref={boardStageRef}
           className="w-full max-w-none xq-board-column flex flex-col items-center gap-2 sm:gap-2.5"
         >
-          {/* Top Player Block & Captured Tray (when vh >= vw: displayed above chessboard via CSS) */}
+          {/* Portrait Top Player Block & Captured Tray */}
           <div className="xq-only-portrait w-full flex-col items-center gap-2">
             <div className="w-full flex justify-center">
               <PlayerBlock
@@ -1131,7 +1186,7 @@ export default function XiangqiPage() {
                 otherPlayerName={bottomPlayerName}
                 colorMode={colorMode}
                 orientation="horizontal"
-                className="w-screen max-w-[100vw]"
+                className="w-full max-w-[min(100%,calc(66dvh*0.9))]"
               />
             </div>
 
@@ -1142,13 +1197,13 @@ export default function XiangqiPage() {
                 pieces={isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack}
                 theme={game.theme}
                 orientation="horizontal"
-                className="w-screen max-w-[100vw]"
+                className="w-full max-w-[min(100%,calc(66dvh*0.9))]"
                 colorMode={colorMode}
               />
             </div>
           </div>
 
-          {/* Chessboard & Side Panels (when vh < vw: PlayerBlock with integrated sidetray on the 2 sides of chessboard via CSS) */}
+          {/* Chessboard & Landscape Side Player Panels */}
           <div className="w-full flex items-center justify-center gap-1.5 sm:gap-2.5">
             <PlayerBlock
               isActive={game.turn === (isRedAtBottom ? 'b' : 'r') && !game.isGameOver}
@@ -1252,7 +1307,7 @@ export default function XiangqiPage() {
             />
           </div>
 
-          {/* Bottom Captured Tray & Player Block (when vh >= vw: displayed below chessboard via CSS) */}
+          {/* Portrait Bottom Captured Tray & Player Block */}
           <div className="xq-only-portrait w-full flex-col items-center gap-2">
             <div className="w-full flex justify-center">
               <BoardSideTray
@@ -1261,7 +1316,7 @@ export default function XiangqiPage() {
                 pieces={isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed}
                 theme={game.theme}
                 orientation="horizontal"
-                className="w-screen max-w-[100vw]"
+                className="w-full max-w-[min(100%,calc(66dvh*0.9))]"
                 colorMode={colorMode}
               />
             </div>
@@ -1293,19 +1348,28 @@ export default function XiangqiPage() {
                 opponentGraceSeconds={socket.opponentGraceSeconds}
                 colorMode={colorMode}
                 orientation="horizontal"
-                className="w-screen max-w-[100vw]"
+                className="w-full max-w-[min(100%,calc(66dvh*0.9))]"
               />
             </div>
           </div>
         </div>
 
-        {/* Right Column: Unified Single-Card Game Console */}
+        {/* Slide-over backdrop when console drawer is expanded on viewports < 1280px */}
+        {!isConsoleCollapsed && (isConsoleDocked || !startMenuOpen) && (
+          <div
+            aria-hidden="true"
+            onClick={() => setIsConsoleCollapsed(true)}
+            className="fixed inset-0 z-30 bg-black/55 xl:hidden xq-modal-backdrop"
+          />
+        )}
+
+        {/* Right Column: Slide-over Drawer below xl (<1280px), Docked Sidebar at xl (>=1280px) */}
         <div
           id="game-console-dock"
-          className={`flex justify-center shrink-0 self-center lg:self-start mx-auto lg:mx-0 rounded-xl ${
+          className={`flex justify-center shrink-0 self-center xl:self-start mx-auto xl:mx-0 rounded-xl ${
             isConsoleCollapsed
-              ? 'w-full max-w-[420px] min-h-[44px] lg:w-12 lg:max-w-[48px] lg:min-h-[48px]'
-              : 'w-full max-w-[420px] lg:w-[440px] lg:max-w-[440px]'
+              ? 'w-full max-w-[min(100%,calc(66dvh*0.9))] min-h-[44px] xl:w-12 xl:max-w-[48px] xl:min-h-[48px]'
+              : 'fixed inset-y-0 right-0 z-40 w-[min(92vw,380px)] p-2 xl:static xl:z-auto xl:p-0 xl:w-[340px] 2xl:w-[380px] xl:max-w-[380px]'
           } ${
             consoleDockHighlight
               ? colorMode === 'dark'
@@ -1363,20 +1427,8 @@ export default function XiangqiPage() {
               onUndo={game.handleUndo}
               canUndo={game.moveHistory.length > 0 && !game.isAiThinking && !game.isGameOver}
               onResign={() => {
-                if (game.gameMode === 'online') {
-                  if (socket.isSpectator) return;
-                  setResignModalOpen(true);
-                } else {
-                  game.setIsGameOver(true);
-                  setIsConsoleCollapsed(false);
-                  audio.current?.playDefeat();
-                  game.setModalData({
-                    title: 'Đầu Hàng',
-                    desc: `Bên ${game.turn === 'r' ? 'Đỏ' : 'Đen'} đã xin hàng.`,
-                    icon: '🏳️'
-                  });
-                  recordMatchOutcome('loss', Math.ceil(game.moveHistory.length / 2));
-                }
+                if (game.gameMode === 'online' && socket.isSpectator) return;
+                setResignModalOpen(true);
               }}
               canResign={!game.isGameOver && !(game.gameMode === 'online' && socket.isSpectator)}
               onNewGame={handleGameOverNewGame}
@@ -1416,7 +1468,6 @@ export default function XiangqiPage() {
         </div>
       </main>
 
-      {/* Game Modals & Drawers */}
       <StartGameMenuModal
         isOpen={startMenuOpen}
         onClose={() => {
@@ -1501,7 +1552,21 @@ export default function XiangqiPage() {
         <ResignModal
           isOpen={resignModalOpen}
           onConfirm={() => {
-            socket.resign();
+            if (game.gameMode === 'online') {
+              socket.resign();
+            } else {
+              game.setIsGameOver(true);
+              setIsConsoleCollapsed(false);
+              audio.current?.playDefeat();
+              game.setModalData({
+                title: 'Đầu Hàng',
+                desc: `Bên ${game.turn === 'r' ? 'Đỏ' : 'Đen'} đã xin hàng.`,
+                resultType: 'defeat'
+              });
+              if (game.moveHistory.length > 0) {
+                void recordMatchOutcome('loss', Math.ceil(game.moveHistory.length / 2));
+              }
+            }
             setResignModalOpen(false);
           }}
           onCancel={() => setResignModalOpen(false)}
