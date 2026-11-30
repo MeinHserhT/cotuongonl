@@ -17,7 +17,7 @@ import {
   getAllLegalMoves,
   formatNotation,
   findCannonScreenPiece,
-  countConsecutiveChecksSamePieceAndPos
+  detectPerpetualCheck
 } from '@/lib/xiangqi-rules';
 import {
   createInitialJieqiGame,
@@ -28,6 +28,7 @@ import {
   formatJieqiNotation,
   isPieceHidden
 } from '@/lib/jieqi-rules';
+import type { LocalUndoSnapshot } from '@/lib/game-serialization';
 import { computeAIMoveAsync } from '@/lib/ai-worker-client';
 import { triggerHaptic } from '@/lib/mobile-ergonomics';
 import { AudioEngine } from '@/lib/audio';
@@ -95,6 +96,13 @@ export function useXiangqiGame(
 
   // Danh sách quân bị ăn chi tiết
   const [capturedRecords, setCapturedRecords] = useState<CapturedPieceRecord[]>([]);
+  const [undoSnapshots, setUndoSnapshots] = useState<LocalUndoSnapshot[]>(() => [
+    {
+      board: INITIAL_BOARD.map((r) => [...r]),
+      hiddenBoard: Array.from({ length: 10 }, () => Array<string | null>(9).fill(null)),
+      capturedRecords: []
+    }
+  ]);
 
   // Animation States
   const [animatingPiece, setAnimatingPiece] = useState<AnimatingPieceData | null>(null);
@@ -110,6 +118,7 @@ export function useXiangqiGame(
   const landingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestAuthoritativeBoardRef = useRef<(string | null)[][] | null>(null);
   const isOnlineAnimatingRef = useRef<boolean>(false);
+  const gameOverFiredRef = useRef<boolean>(false);
 
   // Piece animations & Mobile Ergonomics toggles
   const [enablePieceAnimations, setEnablePieceAnimations] = useState<boolean>(true);
@@ -120,11 +129,28 @@ export function useXiangqiGame(
   const [gameMode, setGameMode] = useState<'pve-red' | 'pve-black' | 'pvp' | 'online'>('pve-red');
   const [difficulty, setDifficulty] = useState<BotDifficulty>('medium');
   const [timeLimit, setTimeLimit] = useState<number>(60);
-  const [topTimer, setTopTimer] = useState<number>(60);
-  const [bottomTimer, setBottomTimer] = useState<number>(60);
+  const [redTimer, setRedTimer] = useState<number>(60);
+  const [blackTimer, setBlackTimer] = useState<number>(60);
   const [autoFlip, setAutoFlip] = useState<boolean>(false);
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
   const [theme, setThemeState] = useState<BoardTheme>('imperial');
+
+  const bottomTimer = isFlipped ? blackTimer : redTimer;
+  const topTimer = isFlipped ? redTimer : blackTimer;
+  const setTopTimer = useCallback(
+    (next: number | ((prev: number) => number)) => {
+      if (isFlipped) setRedTimer(next);
+      else setBlackTimer(next);
+    },
+    [isFlipped]
+  );
+  const setBottomTimer = useCallback(
+    (next: number | ((prev: number) => number)) => {
+      if (isFlipped) setBlackTimer(next);
+      else setRedTimer(next);
+    },
+    [isFlipped]
+  );
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -301,10 +327,12 @@ export function useXiangqiGame(
     return () => cancelAnimationFrame(animId);
   }, [animatingPiece]);
 
+  const isPaused = !!options?.isPaused;
+
   const handleTimeOut = useCallback((color: PieceColor) => {
     setIsGameOver(true);
     const humanColor: PieceColor = gameMode === 'pve-black' ? 'b' : 'r';
-    const isHumanVictory = color !== humanColor;
+    const isHumanVictory = gameMode === 'pvp' ? true : color !== humanColor;
     if (isHumanVictory) {
       audioEngineRef.current?.playVictory();
     } else {
@@ -321,9 +349,10 @@ export function useXiangqiGame(
     }
   }, [audioEngineRef, gameMode, moveHistory.length]);
 
-  // Turn timers countdown loop
+  // Turn timers countdown loop (pure state decrements only; side effects handled in dedicated effect below)
   useEffect(() => {
     if (
+      isPaused ||
       isGameOver ||
       timeLimit === 0 ||
       inspectMoveIndex !== null ||
@@ -334,33 +363,49 @@ export function useXiangqiGame(
     }
 
     const timer = setInterval(() => {
-      const isRedTurn = turn === 'r';
-      const isRedAtBottom = !isFlipped;
-      const isBottomActive = (isRedTurn && isRedAtBottom) || (!isRedTurn && !isRedAtBottom);
-
-      if (isBottomActive) {
-        setBottomTimer(prev => {
-          if (prev <= 1) {
-            handleTimeOut(isRedTurn ? 'r' : 'b');
-            return 0;
-          }
-          if (prev === 6) audioEngineRef.current?.playCountdown();
-          return prev - 1;
-        });
+      if (turn === 'r') {
+        setRedTimer((prev) => (prev > 0 ? prev - 1 : 0));
       } else {
-        setTopTimer(prev => {
-          if (prev <= 1) {
-            handleTimeOut(isRedTurn ? 'r' : 'b');
-            return 0;
-          }
-          if (prev === 6) audioEngineRef.current?.playCountdown();
-          return prev - 1;
-        });
+        setBlackTimer((prev) => (prev > 0 ? prev - 1 : 0));
       }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isGameOver, timeLimit, turn, isFlipped, inspectMoveIndex, gameMode, handleTimeOut, audioEngineRef, moveHistory.length]);
+  }, [isPaused, isGameOver, timeLimit, turn, inspectMoveIndex, gameMode, moveHistory.length]);
+
+  // StrictMode-safe timeout and countdown audio trigger
+  useEffect(() => {
+    if (
+      isPaused ||
+      isGameOver ||
+      timeLimit === 0 ||
+      inspectMoveIndex !== null ||
+      gameMode === 'online' ||
+      moveHistory.length === 0
+    ) {
+      return;
+    }
+
+    const activeTimer = turn === 'r' ? redTimer : blackTimer;
+    if (activeTimer === 5) {
+      audioEngineRef.current?.playCountdown();
+    } else if (activeTimer === 0 && !gameOverFiredRef.current) {
+      gameOverFiredRef.current = true;
+      queueMicrotask(() => handleTimeOut(turn));
+    }
+  }, [
+    redTimer,
+    blackTimer,
+    turn,
+    isPaused,
+    isGameOver,
+    timeLimit,
+    inspectMoveIndex,
+    gameMode,
+    moveHistory.length,
+    handleTimeOut,
+    audioEngineRef
+  ]);
 
   // Execute Move
   const executeMove = useCallback((m: Move, isFromBot: boolean = false, isRemote: boolean = false) => {
@@ -368,6 +413,7 @@ export function useXiangqiGame(
 
     if (gameMode === 'online') {
       if (!isFromBot && !isRemote) {
+        if (animatingPiece || pendingMoveTimeoutRef.current) return;
         setSelectedSquare(null);
         setValidMoves([]);
         onMoveRef.current?.({
@@ -379,6 +425,8 @@ export function useXiangqiGame(
       }
       return;
     }
+
+    if (!isRemote && (animatingPiece || pendingMoveTimeoutRef.current)) return;
 
     const currentPiece = board[m.fromR][m.fromC];
     if (!currentPiece) return;
@@ -400,8 +448,12 @@ export function useXiangqiGame(
       capturedActual = res.capturedActual;
 
       if (revealedPiece) {
+        if (revealTimeoutRef.current) clearTimeout(revealTimeoutRef.current);
         setJustRevealedSquare({ r: m.toR, c: m.toC });
-        setTimeout(() => setJustRevealedSquare(null), 800);
+        revealTimeoutRef.current = setTimeout(() => {
+          setJustRevealedSquare(null);
+          revealTimeoutRef.current = null;
+        }, 800);
       }
     } else {
       newBoard = board.map(row => [...row]);
@@ -411,18 +463,13 @@ export function useXiangqiGame(
       capturedActual = targetPiece;
     }
 
-    const notation = variant === 'jieqi'
-      ? formatJieqiNotation(board, m, revealedPiece)
-      : formatNotation(board, m);
+    const nextInCheck = variant === 'jieqi'
+      ? isJieqiKingInCheck(newBoard, nextTurn)
+      : isKingInCheck(newBoard, nextTurn);
 
-    // Call onMove callback (Online sync) - do not echo if move is from remote
-    if (!isFromBot && !isRemote) {
-      onMoveRef.current?.({
-        ...m,
-        revealedPiece,
-        capturedActual
-      });
-    }
+    const notation = variant === 'jieqi'
+      ? formatJieqiNotation(board, m, revealedPiece, nextInCheck)
+      : formatNotation(board, m, nextInCheck);
 
     // Special animations for Chariot, Cannon, Horse on capture
     const pieceInfo = PIECES[currentPiece];
@@ -474,6 +521,8 @@ export function useXiangqiGame(
         ? Math.max(160, Math.min(300, trajectory.dist * 0.85))
         : Math.max(120, Math.min(220, trajectory.dist * 0.6))) + 50;
 
+    setSelectedSquare(null);
+    setValidMoves([]);
     setAnimatingPiece({
       move: m,
       pieceCode: currentPiece,
@@ -487,7 +536,6 @@ export function useXiangqiGame(
       clearTimeout(pendingMoveTimeoutRef.current);
     }
 
-    // EXACT TIMING: Âm thanh phát ra NGAY KHI quân cờ đến vị trí chỉ định
     pendingMoveTimeoutRef.current = setTimeout(() => {
       pendingMoveTimeoutRef.current = null;
       setBoard(newBoard);
@@ -497,38 +545,45 @@ export function useXiangqiGame(
       setValidMoves([]);
       setAnimatingPiece(null);
 
-      // Sound effect trigger & Landing ripple:
-      // Phát tức thì tiếng Soundsnap Plywood B (di chuyển) hoặc Plywood PS (ăn quân)
       if (isCapture) {
         audioEngineRef.current?.playCapture();
         triggerHaptic('capture', enableHaptics);
+        if (landingTimeoutRef.current) clearTimeout(landingTimeoutRef.current);
         setLandingEffect({ r: m.toR, c: m.toC, isCapture: true });
-        setTimeout(() => setLandingEffect(null), 400);
+        landingTimeoutRef.current = setTimeout(() => {
+          setLandingEffect(null);
+          landingTimeoutRef.current = null;
+        }, 400);
         triggerBoardShake('capture');
       } else {
         audioEngineRef.current?.playMove();
         triggerHaptic('move', enableHaptics);
       }
 
-      // Xử lý quân bị ăn vào khay tù binh
+      const nextCapturedRecords: CapturedPieceRecord[] = isCapture && targetPiece
+        ? [
+            ...capturedRecords,
+            {
+              id: `${Date.now()}_${capturedRecords.length}`,
+              actualCode: capturedActual || targetPiece,
+              capturedBy: turn,
+              wasHidden: isPieceHidden(targetPiece)
+            }
+          ]
+        : capturedRecords;
+
       if (isCapture && targetPiece) {
-        const wasHidden = isPieceHidden(targetPiece);
-        const actualCode = capturedActual || targetPiece;
-        setCapturedRecords(prev => [
-          ...prev,
-          {
-            id: `${Date.now()}_${prev.length}`,
-            actualCode,
-            capturedBy: turn,
-            wasHidden
-          }
-        ]);
+        setCapturedRecords(nextCapturedRecords);
       }
 
-      // Check king in check
-      const nextInCheck = variant === 'jieqi'
-        ? isJieqiKingInCheck(newBoard, nextTurn)
-        : isKingInCheck(newBoard, nextTurn);
+      setUndoSnapshots((prev) => [
+        ...prev,
+        {
+          board: newBoard.map((row) => [...row]),
+          hiddenBoard: newHiddenBoard.map((row) => [...row]),
+          capturedRecords: nextCapturedRecords.map((rec) => ({ ...rec }))
+        }
+      ]);
 
       if (nextInCheck) {
         audioEngineRef.current?.playCheck();
@@ -536,56 +591,26 @@ export function useXiangqiGame(
         triggerBoardShake('check');
       }
 
-      // Update Move History
       const record: MoveRecord = {
         move: m,
         piece: currentPiece,
         captured: targetPiece,
         revealedPiece,
         capturedActual,
-        notation: {
-          ...notation,
-          isCheck: nextInCheck
-        },
+        notation,
         boardAfter: newBoard
       };
       setMoveHistory(prev => [...prev, record]);
 
       const turnsCount = Math.max(1, Math.ceil((moveHistory.length + 1) / 2));
 
-      // Perpetual Check Rule
-      if (nextInCheck) {
-        const consecutiveCheckCount = countConsecutiveChecksSamePieceAndPos(
-          moveHistory,
-          m,
-          currentPiece,
-          true,
-          turn
-        );
-
-        if (consecutiveCheckCount > 3) {
-          setIsGameOver(true);
-          audioEngineRef.current?.playDraw();
-          const sideName = turn === 'r' ? 'Đỏ' : 'Đen';
-          setModalData({
-            title: 'Hòa cờ (Trường chiếu)',
-            desc: `Bên ${sideName} đã chiếu quá 3 lần liên tiếp tại cùng một vị trí bằng một quân cờ (${consecutiveCheckCount} lần). Ván đấu kết thúc với kết quả Hòa.`,
-            icon: '🤝',
-            resultType: 'draw'
-          });
-          onGameEndRef.current?.('draw', turnsCount);
-          return;
-        } else if (consecutiveCheckCount === 3) {
-          onPerpetualCheckWarningRef.current?.(3, turn);
-        }
-      }
-
-      // Check Checkmate / Stalemate
+      // 1. Evaluate Checkmate / Stalemate BEFORE Perpetual Check
       const opponentMoves = variant === 'jieqi'
         ? getAllJieqiLegalMoves(newBoard, nextTurn)
         : getAllLegalMoves(newBoard, nextTurn);
 
       if (opponentMoves.length === 0) {
+        gameOverFiredRef.current = true;
         setIsGameOver(true);
         const winner = turn === 'r' ? 'Đỏ' : 'Đen';
         const loser = nextTurn === 'r' ? 'Đỏ' : 'Đen';
@@ -609,16 +634,83 @@ export function useXiangqiGame(
         return;
       }
 
-      // Switch turn & reset timer
+      // 2. Official Xiangqi Perpetual Check Rule (3-fold = Loss for checker; mutual = Draw)
+      if (nextInCheck) {
+        const perpetual = detectPerpetualCheck(
+          moveHistory,
+          { ...m, captured: targetPiece },
+          currentPiece,
+          newBoard,
+          true,
+          turn
+        );
+
+        if (perpetual.status === 'loss') {
+          gameOverFiredRef.current = true;
+          setIsGameOver(true);
+          const checkerName = turn === 'r' ? 'Đỏ' : 'Đen';
+          const winnerName = nextTurn === 'r' ? 'Đỏ' : 'Đen';
+          const humanColor: PieceColor = gameMode === 'pve-black' ? 'b' : 'r';
+          const isHumanVictory = gameMode === 'pvp' ? true : nextTurn === humanColor;
+          if (isHumanVictory) {
+            audioEngineRef.current?.playVictory();
+          } else {
+            audioEngineRef.current?.playDefeat();
+          }
+          setModalData({
+            title: 'Phạm Luật Trường Chiếu!',
+            desc: `Bên ${checkerName} đã chiếu lặp lại ${perpetual.repeatCount} lần không đổi nước và bị xử Thua. Bên ${winnerName} giành chiến thắng!`,
+            icon: isHumanVictory ? '🏆' : '🍂',
+            resultType: isHumanVictory ? 'victory' : 'defeat'
+          });
+          onGameEndRef.current?.(isHumanVictory ? 'win' : 'loss', turnsCount);
+          return;
+        } else if (perpetual.status === 'mutual_draw') {
+          gameOverFiredRef.current = true;
+          setIsGameOver(true);
+          audioEngineRef.current?.playDraw();
+          setModalData({
+            title: 'Hòa cờ (Lưỡng chiếu)',
+            desc: 'Cả hai bên liên tục chiếu Tướng không thay đổi thế cờ. Ván đấu kết thúc với kết quả Hòa.',
+            icon: '🤝',
+            resultType: 'draw'
+          });
+          onGameEndRef.current?.('draw', turnsCount);
+          return;
+        } else if (perpetual.status === 'warning') {
+          onPerpetualCheckWarningRef.current?.(perpetual.repeatCount, turn);
+        }
+      }
+
+      // Switch turn; reset per-move clock only when using short per-turn mode (<= 60s)
       setTurn(nextTurn);
-      setTopTimer(timeLimit);
-      setBottomTimer(timeLimit);
+      if (timeLimit > 0 && timeLimit <= 60) {
+        setRedTimer(timeLimit);
+        setBlackTimer(timeLimit);
+      }
 
       if (autoFlip && gameMode === 'pvp') {
         setIsFlipped(prev => !prev);
       }
     }, duration);
-  }, [board, hiddenBoard, turn, variant, isGameOver, isFlipped, autoFlip, gameMode, timeLimit, audioEngineRef, triggerBoardShake, enablePieceAnimations, enableHaptics, moveHistory]);
+  }, [
+    board,
+    hiddenBoard,
+    capturedRecords,
+    animatingPiece,
+    turn,
+    variant,
+    isGameOver,
+    isFlipped,
+    autoFlip,
+    gameMode,
+    timeLimit,
+    audioEngineRef,
+    triggerBoardShake,
+    enablePieceAnimations,
+    enableHaptics,
+    moveHistory
+  ]);
 
   const applyAuthoritativeMove = useCallback((
     m: Move,
@@ -807,7 +899,6 @@ export function useXiangqiGame(
   }, []);
 
   // AI bot move trigger (Offloaded to Web Worker via computeAIMoveAsync so UI stays at 60fps)
-  const isPaused = !!options?.isPaused;
   useEffect(() => {
     if (isPaused || isGameOver || gameMode === 'pvp' || gameMode === 'online' || inspectMoveIndex !== null) return;
 
@@ -824,9 +915,9 @@ export function useXiangqiGame(
         const botMove = await computeAIMoveAsync(
           variant,
           board,
-          hiddenBoard,
           turn,
-          difficulty
+          difficulty,
+          moveHistory.length
         );
         if (!isCancelled && botMove) {
           executeMove(botMove, true);
@@ -844,11 +935,11 @@ export function useXiangqiGame(
       isCancelled = true;
       clearTimeout(timer);
     };
-  }, [isPaused, turn, board, hiddenBoard, variant, gameMode, difficulty, isGameOver, inspectMoveIndex, executeMove]);
+  }, [isPaused, turn, board, variant, gameMode, difficulty, isGameOver, inspectMoveIndex, moveHistory.length, executeMove]);
 
   // Square Click Interaction
   const handleSquareClick = useCallback((r: number, c: number) => {
-    if (isGameOver || isAiThinking || inspectMoveIndex !== null) return;
+    if (isGameOver || isAiThinking || inspectMoveIndex !== null || animatingPiece || pendingMoveTimeoutRef.current) return;
 
     // Check if clicking on an allowed target square
     if (selectedSquare) {
@@ -880,13 +971,9 @@ export function useXiangqiGame(
     // Deselect if clicking empty space or invalid piece
     setSelectedSquare(null);
     setValidMoves([]);
-  }, [board, turn, variant, selectedSquare, validMoves, isGameOver, isAiThinking, inspectMoveIndex, executeMove, audioEngineRef, enableHaptics]);
+  }, [board, turn, variant, selectedSquare, validMoves, isGameOver, isAiThinking, inspectMoveIndex, animatingPiece, executeMove, audioEngineRef, enableHaptics]);
 
-  // Reset & Start New Game (hỗ trợ chuyển đổi giữa Cờ Sáng và Cờ Úp)
-  const startNewGame = useCallback((
-    newMode?: 'pve-red' | 'pve-black' | 'pvp' | 'online',
-    newVariant?: GameVariant
-  ) => {
+  const clearPendingAnimations = useCallback(() => {
     if (pendingMoveTimeoutRef.current) {
       clearTimeout(pendingMoveTimeoutRef.current);
       pendingMoveTimeoutRef.current = null;
@@ -901,20 +988,52 @@ export function useXiangqiGame(
     }
     isOnlineAnimatingRef.current = false;
     latestAuthoritativeBoardRef.current = null;
+    setAnimatingPiece(null);
+    setCannonJumpAnim(null);
+    setChariotChargeAnim(null);
+    setHorseKickAnim(null);
+    setLandingEffect(null);
+    setJustRevealedSquare(null);
+  }, []);
+
+  // Reset & Start New Game (hỗ trợ chuyển đổi giữa Cờ Sáng và Cờ Úp + timeLimit không stale)
+  const startNewGame = useCallback((
+    newMode?: 'pve-red' | 'pve-black' | 'pvp' | 'online',
+    newVariant?: GameVariant,
+    newTimeLimit?: number
+  ) => {
+    clearPendingAnimations();
+    gameOverFiredRef.current = false;
+
     const targetMode = newMode || gameMode;
     const targetVariant = newVariant || variant;
+    const effectiveLimit = newTimeLimit !== undefined ? newTimeLimit : timeLimit;
 
     if (newMode) setGameMode(newMode);
     if (newVariant) setVariant(newVariant);
+    if (newTimeLimit !== undefined) setTimeLimit(newTimeLimit);
+
+    let initBoard: (string | null)[][];
+    let initHidden: (string | null)[][];
 
     if (targetVariant === 'jieqi') {
       const { board: jBoard, hiddenBoard: jHidden } = createInitialJieqiGame();
-      setBoard(jBoard);
-      setHiddenBoard(jHidden);
+      initBoard = jBoard;
+      initHidden = jHidden;
     } else {
-      setBoard(INITIAL_BOARD.map(r => [...r]));
-      setHiddenBoard(Array.from({ length: 10 }, () => Array(9).fill(null)));
+      initBoard = INITIAL_BOARD.map((r) => [...r]);
+      initHidden = Array.from({ length: 10 }, () => Array<string | null>(9).fill(null));
     }
+
+    setBoard(initBoard);
+    setHiddenBoard(initHidden);
+    setUndoSnapshots([
+      {
+        board: initBoard.map((r) => [...r]),
+        hiddenBoard: initHidden.map((r) => [...r]),
+        capturedRecords: []
+      }
+    ]);
 
     setTurn('r');
     setSelectedSquare(null);
@@ -926,49 +1045,110 @@ export function useXiangqiGame(
     setIsGameOver(false);
     setIsAiThinking(false);
     setModalData(null);
-    setAnimatingPiece(null);
-    setCannonJumpAnim(null);
-    setChariotChargeAnim(null);
-    setHorseKickAnim(null);
-    setLandingEffect(null);
-    setJustRevealedSquare(null);
-    setTopTimer(timeLimit);
-    setBottomTimer(timeLimit);
+    setRedTimer(effectiveLimit);
+    setBlackTimer(effectiveLimit);
 
     if (targetMode === 'pve-black') {
       setIsFlipped(true);
     } else {
       setIsFlipped(false);
     }
-  }, [gameMode, variant, timeLimit]);
+  }, [clearPendingAnimations, gameMode, variant, timeLimit]);
+
+  const restoreSavedGameState = useCallback((params: {
+    board: (string | null)[][];
+    hiddenBoard: (string | null)[][];
+    variant: GameVariant;
+    turn: PieceColor;
+    moveHistory: MoveRecord[];
+    capturedRecords: CapturedPieceRecord[];
+    undoSnapshots: LocalUndoSnapshot[];
+    gameMode: 'pve-red' | 'pve-black' | 'pvp' | 'online';
+    difficulty?: BotDifficulty;
+    timeLimit?: number;
+  }) => {
+    clearPendingAnimations();
+    gameOverFiredRef.current = false;
+
+    const effectiveLimit = params.timeLimit !== undefined ? params.timeLimit : timeLimit;
+    setVariant(params.variant);
+    setGameMode(params.gameMode);
+    if (params.difficulty) setDifficulty(params.difficulty);
+    if (params.timeLimit !== undefined) setTimeLimit(params.timeLimit);
+
+    const clonedBoard = params.board.map((r) => [...r]);
+    const clonedHidden = params.hiddenBoard.map((r) => [...r]);
+    setBoard(clonedBoard);
+    setHiddenBoard(clonedHidden);
+    setMoveHistory(params.moveHistory);
+    setCapturedRecords(params.capturedRecords);
+    setUndoSnapshots(
+      params.undoSnapshots.length > 0
+        ? params.undoSnapshots
+        : [
+            {
+              board: clonedBoard.map((r) => [...r]),
+              hiddenBoard: clonedHidden.map((r) => [...r]),
+              capturedRecords: params.capturedRecords.map((rec) => ({ ...rec }))
+            }
+          ]
+    );
+    setTurn(params.turn);
+    setLastMove(
+      params.moveHistory.length > 0
+        ? params.moveHistory[params.moveHistory.length - 1].move
+        : null
+    );
+    setSelectedSquare(null);
+    setValidMoves([]);
+    setInspectMoveIndex(null);
+    setIsGameOver(false);
+    setIsAiThinking(false);
+    setModalData(null);
+    setRedTimer(effectiveLimit);
+    setBlackTimer(effectiveLimit);
+    setIsFlipped(params.gameMode === 'pve-black');
+  }, [clearPendingAnimations, timeLimit]);
 
   // Toggle variant helper
   const handleToggleVariant = useCallback((targetVariant: GameVariant) => {
     startNewGame(gameMode, targetVariant);
   }, [gameMode, startNewGame]);
 
-  // Undo Move
+  // Undo Move (restores exact board, Jieqi hiddenBoard, and capturedRecords from undoSnapshots)
   const handleUndo = useCallback(() => {
-    if (moveHistory.length === 0 || isAiThinking || isGameOver) return;
+    if (
+      moveHistory.length === 0 ||
+      isAiThinking ||
+      isGameOver ||
+      animatingPiece ||
+      pendingMoveTimeoutRef.current ||
+      gameMode === 'online'
+    ) {
+      return;
+    }
 
     let steps = 1;
     if ((gameMode === 'pve-red' || gameMode === 'pve-black') && moveHistory.length >= 2) {
       steps = 2;
     }
 
-    const newHistory = moveHistory.slice(0, moveHistory.length - steps);
+    const targetLen = Math.max(0, moveHistory.length - steps);
+    const newHistory = moveHistory.slice(0, targetLen);
     const lastRecord = newHistory.length > 0 ? newHistory[newHistory.length - 1] : null;
+    const snapshot = undoSnapshots[targetLen];
 
-    const targetBoard = lastRecord ? (lastRecord.boardAfter || lastRecord.boardSnapshot) : null;
-    if (targetBoard) {
-      setBoard(targetBoard.map(r => [...r]));
+    if (snapshot) {
+      setBoard(snapshot.board.map((r) => [...r]));
+      setHiddenBoard(snapshot.hiddenBoard.map((r) => [...r]));
+      setCapturedRecords(snapshot.capturedRecords.map((rec) => ({ ...rec })));
+      setUndoSnapshots(undoSnapshots.slice(0, targetLen + 1));
     } else {
-      if (variant === 'jieqi') {
-        const { board: jBoard, hiddenBoard: jHidden } = createInitialJieqiGame();
-        setBoard(jBoard);
-        setHiddenBoard(jHidden);
+      const targetBoard = lastRecord ? (lastRecord.boardAfter || lastRecord.boardSnapshot) : null;
+      if (targetBoard) {
+        setBoard(targetBoard.map((r) => [...r]));
       } else {
-        setBoard(INITIAL_BOARD.map(r => [...r]));
+        setBoard(INITIAL_BOARD.map((r) => [...r]));
       }
     }
 
@@ -978,8 +1158,12 @@ export function useXiangqiGame(
     setValidMoves([]);
     setMoveHistory(newHistory);
     setInspectMoveIndex(null);
+    if (timeLimit > 0 && timeLimit <= 60) {
+      setRedTimer(timeLimit);
+      setBlackTimer(timeLimit);
+    }
     audioEngineRef.current?.playMove();
-  }, [moveHistory, gameMode, isAiThinking, isGameOver, variant, audioEngineRef]);
+  }, [moveHistory, undoSnapshots, gameMode, isAiThinking, isGameOver, animatingPiece, timeLimit, audioEngineRef]);
 
   // Danh sách quân bị ăn theo từng góc nhìn (Perspective FOW):
   // "các quân chưa được lật thì khi vào khay tù binh sẽ được lật cho bên ăn còn bên bị ăn thì sẽ không thấy"
@@ -988,11 +1172,8 @@ export function useXiangqiGame(
     const redPieces = capturedRecords
       .filter(rec => rec.actualCode.startsWith('r'))
       .map(rec => {
-        // Nếu bị ăn khi chưa lật:
         if (rec.wasHidden) {
-          // Nếu người xem là bên ăn (Đen): thấy quân thật
           if (viewerColor === 'b') return rec.actualCode;
-          // Nếu người xem là bên bị ăn (Đỏ): chỉ thấy quân úp 'r_u'
           return 'r_u';
         }
         return rec.actualCode;
@@ -1003,9 +1184,7 @@ export function useXiangqiGame(
       .filter(rec => rec.actualCode.startsWith('b'))
       .map(rec => {
         if (rec.wasHidden) {
-          // Nếu người xem là bên ăn (Đỏ): thấy quân thật
           if (viewerColor === 'r') return rec.actualCode;
-          // Nếu người xem là bên bị ăn (Đen): chỉ thấy quân úp 'b_u'
           return 'b_u';
         }
         return rec.actualCode;
@@ -1089,6 +1268,7 @@ export function useXiangqiGame(
     syncOnlineBoard,
     handleSquareClick,
     startNewGame,
+    restoreSavedGameState,
     handleUndo
   };
 }

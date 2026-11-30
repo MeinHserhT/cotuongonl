@@ -147,8 +147,9 @@ service cloud.firestore {
     function isValidSavedGame(data, userId) {
       return data.keys().hasAll(['userId', 'name', 'boardJson', 'turn']) &&
         data.keys().hasOnly([
-          'userId', 'name', 'gameMode', 'turn', 'boardJson', 'movesJson',
-          'capturedRed', 'capturedBlack', 'difficulty', 'timeLimit', 'updatedAt'
+          'userId', 'name', 'gameMode', 'variant', 'turn', 'boardJson',
+          'hiddenBoardJson', 'movesJson', 'capturedRed', 'capturedBlack',
+          'difficulty', 'timeLimit', 'updatedAt'
         ]) &&
         data.userId is string &&
         data.userId == userId &&
@@ -159,6 +160,8 @@ service cloud.firestore {
         data.turn in ['r', 'b'] &&
         data.boardJson is string &&
         data.boardJson.size() <= 12000 &&
+        (!('variant' in data) || (data.variant in ['standard', 'jieqi'])) &&
+        (!('hiddenBoardJson' in data) || data.hiddenBoardJson == null || (data.hiddenBoardJson is string && data.hiddenBoardJson.size() <= 12000)) &&
         (!('movesJson' in data) || (data.movesJson is string && data.movesJson.size() <= 20000)) &&
         (!('gameMode' in data) || (data.gameMode is string && data.gameMode.size() <= 30)) &&
         (!('difficulty' in data) || (data.difficulty is string && data.difficulty.size() <= 30)) &&

@@ -1,11 +1,6 @@
 import { PieceColor, PieceType, PIECES, Move, BotDifficulty } from './xiangqi-types';
 import {
   isValidPos,
-  isInsidePalace,
-  findGeneral,
-  areGeneralsFacing,
-  isKingInCheck,
-  getLegalMoves,
   getAllLegalMoves,
   simulateMove
 } from './xiangqi-rules';
@@ -582,19 +577,33 @@ export function orderMoves(
   return scored.map(s => s.move);
 }
 
-// ============================================================================
-// 6. QUIESCENCE SEARCH (TÌM KIẾM TĨNH TRÁNH HIỆU ỨNG CHÂN TRỜI)
-// ============================================================================
+interface SearchContext {
+  startTime: number;
+  timeLimitMs: number;
+  isAborted: boolean;
+  nodesEvaluated: number;
+  useQuiescence: boolean;
+  maxQuiescenceDepth: number;
+}
 
 function quiescence(
   board: (string | null)[][],
   alpha: number,
   beta: number,
   isMaximizing: boolean,
-  depthLeft: number = 4
+  depthLeft: number,
+  ctx: SearchContext
 ): number {
-  const standPat = evaluateBoard(board);
+  ctx.nodesEvaluated++;
+  if (ctx.isAborted) {
+    return isMaximizing ? alpha : beta;
+  }
+  if ((ctx.nodesEvaluated & 1023) === 0 && Date.now() - ctx.startTime >= ctx.timeLimitMs) {
+    ctx.isAborted = true;
+    return isMaximizing ? alpha : beta;
+  }
 
+  const standPat = evaluateBoard(board);
   if (depthLeft <= 0) return standPat;
 
   if (isMaximizing) {
@@ -608,7 +617,8 @@ function quiescence(
     const ordered = orderMoves(board, moves, null, 0);
     for (const m of ordered) {
       const nextB = simulateMove(board, m);
-      const score = quiescence(nextB, alpha, beta, false, depthLeft - 1);
+      const score = quiescence(nextB, alpha, beta, false, depthLeft - 1, ctx);
+      if (ctx.isAborted) return alpha;
       if (score >= beta) return beta;
       alpha = Math.max(alpha, score);
     }
@@ -624,25 +634,13 @@ function quiescence(
     const ordered = orderMoves(board, moves, null, 0);
     for (const m of ordered) {
       const nextB = simulateMove(board, m);
-      const score = quiescence(nextB, alpha, beta, true, depthLeft - 1);
+      const score = quiescence(nextB, alpha, beta, true, depthLeft - 1, ctx);
+      if (ctx.isAborted) return beta;
       if (score <= alpha) return alpha;
       beta = Math.min(beta, score);
     }
     return beta;
   }
-}
-
-// ============================================================================
-// 7. MINIMAX VỚI ALPHA-BETA PRUNING & TRANSPOSITION TABLE
-// ============================================================================
-
-interface SearchContext {
-  startTime: number;
-  timeLimitMs: number;
-  isAborted: boolean;
-  nodesEvaluated: number;
-  useQuiescence: boolean;
-  maxQuiescenceDepth: number;
 }
 
 function minimax(
@@ -654,6 +652,10 @@ function minimax(
   ply: number,
   ctx: SearchContext
 ): number {
+  if (ctx.isAborted) {
+    return isMaximizing ? alpha : beta;
+  }
+
   ctx.nodesEvaluated++;
 
   if ((ctx.nodesEvaluated & 1023) === 0) {
@@ -665,6 +667,7 @@ function minimax(
 
   const color: PieceColor = isMaximizing ? 'r' : 'b';
   const originalAlpha = alpha;
+  const originalBeta = beta;
   const hash = computeZobristHash(board, color);
 
   const ttEntry = probeTT(hash);
@@ -683,7 +686,7 @@ function minimax(
 
   if (depth <= 0) {
     if (ctx.useQuiescence) {
-      return quiescence(board, alpha, beta, isMaximizing, ctx.maxQuiescenceDepth);
+      return quiescence(board, alpha, beta, isMaximizing, ctx.maxQuiescenceDepth, ctx);
     }
     return evaluateBoard(board);
   }
@@ -725,8 +728,10 @@ function minimax(
 
     let flag = TTFlag.EXACT;
     if (maxEval <= originalAlpha) flag = TTFlag.UPPERBOUND;
-    else if (maxEval >= beta) flag = TTFlag.LOWERBOUND;
-    recordTT(hash, depth, maxEval, flag, bestMove);
+    else if (maxEval >= originalBeta) flag = TTFlag.LOWERBOUND;
+    if (!ctx.isAborted) {
+      recordTT(hash, depth, maxEval, flag, bestMove);
+    }
 
     return maxEval;
   } else {
@@ -755,17 +760,15 @@ function minimax(
     }
 
     let flag = TTFlag.EXACT;
-    if (minEval <= originalAlpha) flag = TTFlag.LOWERBOUND;
-    else if (minEval >= beta) flag = TTFlag.UPPERBOUND;
-    recordTT(hash, depth, minEval, flag, bestMove);
+    if (minEval <= originalAlpha) flag = TTFlag.UPPERBOUND;
+    else if (minEval >= originalBeta) flag = TTFlag.LOWERBOUND;
+    if (!ctx.isAborted) {
+      recordTT(hash, depth, minEval, flag, bestMove);
+    }
 
     return minEval;
   }
 }
-
-// ============================================================================
-// 8. HỆ THỐNG ĐIỀU CHỈNH 4 CẤP ĐỘ KHÓ & ITERATIVE DEEPENING
-// ============================================================================
 
 export interface BotSearchResult {
   move: Move;
@@ -781,7 +784,8 @@ export function findBestMoveEngine(
   board: (string | null)[][],
   color: PieceColor,
   difficulty: BotDifficulty = 'medium',
-  moveCount: number = 0
+  moveCount: number = 0,
+  timeLimitOverrideMs?: number
 ): BotSearchResult | null {
   const startTime = Date.now();
   const legalMoves = getAllLegalMoves(board, color);
@@ -834,7 +838,7 @@ export function findBestMoveEngine(
     const depth = 3;
     const ctx: SearchContext = {
       startTime,
-      timeLimitMs: 1200,
+      timeLimitMs: timeLimitOverrideMs ?? 1200,
       isAborted: false,
       nodesEvaluated: 0,
       useQuiescence: false,
@@ -847,7 +851,19 @@ export function findBestMoveEngine(
     for (const m of ordered) {
       const nextB = simulateMove(board, m);
       const score = minimax(nextB, depth - 1, -Infinity, Infinity, !isRed, 1, ctx);
+      if (ctx.isAborted) break;
       scoredMoves.push({ move: m, score });
+    }
+
+    if (scoredMoves.length === 0) {
+      const fallbackMove = ordered[0];
+      return {
+        move: fallbackMove,
+        depthReached: 1,
+        score: evaluateBoard(simulateMove(board, fallbackMove)),
+        nodesEvaluated: ctx.nodesEvaluated,
+        timeSpentMs: Date.now() - startTime
+      };
     }
 
     scoredMoves.sort((a, b) => isRed ? b.score - a.score : a.score - b.score);
@@ -866,7 +882,7 @@ export function findBestMoveEngine(
     const depth = 5;
     const ctx: SearchContext = {
       startTime,
-      timeLimitMs: 2200,
+      timeLimitMs: timeLimitOverrideMs ?? 2200,
       isAborted: false,
       nodesEvaluated: 0,
       useQuiescence: true,
@@ -880,10 +896,12 @@ export function findBestMoveEngine(
 
     let bestMove = ordered[0];
     let bestScore = isRed ? -Infinity : Infinity;
+    let alpha = -Infinity;
+    let beta = Infinity;
 
     for (const m of ordered) {
       const nextB = simulateMove(board, m);
-      const score = minimax(nextB, depth - 1, -Infinity, Infinity, !isRed, 1, ctx);
+      const score = minimax(nextB, depth - 1, alpha, beta, !isRed, 1, ctx);
       if (ctx.isAborted) break;
 
       if (isRed) {
@@ -891,19 +909,27 @@ export function findBestMoveEngine(
           bestScore = score;
           bestMove = m;
         }
+        alpha = Math.max(alpha, score);
       } else {
         if (score < bestScore) {
           bestScore = score;
           bestMove = m;
         }
+        beta = Math.min(beta, score);
       }
+      if (beta <= alpha) break;
     }
 
-    recordTT(hash, depth, bestScore, TTFlag.EXACT, bestMove);
+    if (!Number.isFinite(bestScore)) {
+      bestScore = evaluateBoard(simulateMove(board, bestMove));
+    }
+    if (!ctx.isAborted) {
+      recordTT(hash, depth, bestScore, TTFlag.EXACT, bestMove);
+    }
 
     return {
       move: bestMove,
-      depthReached: depth,
+      depthReached: ctx.isAborted ? 1 : depth,
       score: bestScore,
       nodesEvaluated: ctx.nodesEvaluated,
       timeSpentMs: Date.now() - startTime
@@ -911,7 +937,7 @@ export function findBestMoveEngine(
   }
 
   const maxDepth = 8;
-  const timeLimitMs = 2500;
+  const timeLimitMs = timeLimitOverrideMs ?? 2500;
   const ctx: SearchContext = {
     startTime,
     timeLimitMs,
@@ -983,6 +1009,10 @@ export function findBestMoveEngine(
     if (Date.now() - startTime >= timeLimitMs * 0.6) {
       break;
     }
+  }
+
+  if (!Number.isFinite(globalBestScore)) {
+    globalBestScore = evaluateBoard(simulateMove(board, globalBestMove));
   }
 
   return {

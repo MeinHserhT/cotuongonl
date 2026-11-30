@@ -182,6 +182,11 @@ export function useXiangqiSocket(
 
   const [isConnected, setIsConnected] = useState(false);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
+  const [clockState, setClockState] = useState<{
+    redTimer: number;
+    blackTimer: number;
+    turnTimer: number;
+  }>({ redTimer: 0, blackTimer: 0, turnTimer: 60 });
   const [myColor, setMyColor] = useState<PieceColor | null>(null);
   const [myToken, setMyToken] = useState<string | null>(null);
   const [isSpectator, setIsSpectator] = useState(false);
@@ -491,6 +496,7 @@ export function useXiangqiSocket(
     roomStateRef.current = null;
     clearSession();
     setRoomState(null);
+    setClockState({ redTimer: 0, blackTimer: 0, turnTimer: 60 });
     setMyColor(null);
     setMyToken(null);
     setIsSpectator(false);
@@ -657,6 +663,11 @@ export function useXiangqiSocket(
           );
 
           setRoomState(hydratedRoomState);
+          setClockState({
+            redTimer: hydratedRoomState.redTimer,
+            blackTimer: hydratedRoomState.blackTimer,
+            turnTimer: hydratedRoomState.turnTimer ?? hydratedRoomState.moveTimeLimit ?? 60
+          });
           setMyColor(msg.playerColor);
           setMyToken(msg.playerToken);
           setIsSpectator(msg.isSpectator);
@@ -693,6 +704,11 @@ export function useXiangqiSocket(
           };
           roomStateRef.current = hydratedRoomState;
           setRoomState(hydratedRoomState);
+          setClockState({
+            redTimer: hydratedRoomState.redTimer,
+            blackTimer: hydratedRoomState.blackTimer,
+            turnTimer: hydratedRoomState.turnTimer ?? hydratedRoomState.moveTimeLimit ?? 60
+          });
           if (hydratedRoomState.chatMessages) {
             setChatMessages(hydratedRoomState.chatMessages);
           }
@@ -701,6 +717,11 @@ export function useXiangqiSocket(
 
         case 'MOVE_BROADCAST':
           if (!activeSessionRef.current) break;
+          setClockState({
+            redTimer: msg.redTimer,
+            blackTimer: msg.blackTimer,
+            turnTimer: msg.turnTimer !== undefined ? msg.turnTimer : 60
+          });
           setRoomState((prev) => {
             if (!prev) return null;
             return {
@@ -733,15 +754,11 @@ export function useXiangqiSocket(
 
         case 'CLOCK_TICK':
           if (!activeSessionRef.current) break;
-          setRoomState((prev) => {
-            if (!prev) return null;
-            return {
-              ...prev,
-              redTimer: msg.redTimer,
-              blackTimer: msg.blackTimer,
-              turnTimer: msg.turnTimer !== undefined ? msg.turnTimer : prev.turnTimer
-            };
-          });
+          setClockState((prev) => ({
+            redTimer: msg.redTimer,
+            blackTimer: msg.blackTimer,
+            turnTimer: msg.turnTimer !== undefined ? msg.turnTimer : prev.turnTimer
+          }));
           break;
 
         case 'CHAT_BROADCAST':
@@ -2000,6 +2017,9 @@ export function useXiangqiSocket(
     reconnect,
     isInRoom: roomState !== null,
     roomState,
+    redTimer: clockState.redTimer,
+    blackTimer: clockState.blackTimer,
+    turnTimer: clockState.turnTimer,
     myColor,
     myToken,
     isSpectator,

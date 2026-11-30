@@ -1,4 +1,5 @@
 import { PieceColor, Move, BotDifficulty, boardToFen } from './xiangqi-types';
+import { getLegalMoves } from './xiangqi-rules';
 export { boardToFen };
 
 export interface OpeningInfo {
@@ -249,7 +250,7 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
       notes: 'Phát triển Mã chính quy, chắc chắn'
     },
     {
-      fromR: 7, fromC: 7, toR: 7, toC: 5, weight: 2,
+      fromR: 7, fromC: 7, toR: 7, toC: 3, weight: 2,
       openingId: 'qua-cung-phao', openingName: 'Quá Cung Pháo', moveVn: 'Pháo 2 bình 6',
       notes: 'Dồn hỏa lực sang một cánh'
     }
@@ -368,9 +369,9 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
       notes: 'Lên Mã giữ chốt đầu vững chắc'
     },
     {
-      fromR: 9, fromC: 8, toR: 9, toC: 7, weight: 20,
-      openingId: 'thuan-phao', openingName: 'Thuận Pháo Trực Xa', moveVn: 'Xe 1 bình 2',
-      notes: 'Xuất Xe trước tranh tiên'
+      fromR: 9, fromC: 8, toR: 8, toC: 8, weight: 20,
+      openingId: 'thuan-phao', openingName: 'Thuận Pháo Hoành Xa', moveVn: 'Xe 1 tiến 1',
+      notes: 'Xuất Hoành Xa trước tranh tiên'
     },
     {
       fromR: 6, fromC: 2, toR: 5, toC: 2, weight: 10,
@@ -395,7 +396,7 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
       notes: 'Củng cố cánh trái'
     }
   ],
-  'rheakae1r/9/1c2c1h1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1H2/9/RHEAKAE1R r': [
+  'rheakae1r/9/1c2c1h2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1H2/9/RHEAKAE1R r': [
     {
       fromR: 9, fromC: 8, toR: 9, toC: 7, weight: 75,
       openingId: 'thuan-phao', openingName: 'Thuận Pháo Trực Xa Xuất Kích', moveVn: 'Xe 1 bình 2',
@@ -414,9 +415,9 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
       notes: 'Phát triển Mã giữ vững cứ điểm'
     },
     {
-      fromR: 9, fromC: 8, toR: 9, toC: 7, weight: 25,
-      openingId: 'nghich-phao', openingName: 'Nghịch Pháo Trực Xa', moveVn: 'Xe 1 bình 2',
-      notes: 'Xuất Xe công phá cánh yếu của Nghịch Pháo'
+      fromR: 9, fromC: 8, toR: 8, toC: 8, weight: 25,
+      openingId: 'nghich-phao', openingName: 'Nghịch Pháo Hoành Xa', moveVn: 'Xe 1 tiến 1',
+      notes: 'Xuất Hoành Xa công phá cánh yếu của Nghịch Pháo'
     },
     {
       fromR: 6, fromC: 6, toR: 5, toC: 6, weight: 10,
@@ -437,7 +438,7 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
     },
     {
       fromR: 0, fromC: 6, toR: 2, toC: 4, weight: 15,
-      openingId: 'tien-nhan-chi-lo', openingName: 'Phi Tượng đối Tiên Nhân', moveVn: 'Tượng 3 tiến 5',
+      openingId: 'tien-nhan-chi-lo', openingName: 'Phi Tượng đối Tiên Nhân', moveVn: 'Tượng 7 tiến 5',
       notes: 'Thế cờ hòa nhã, củng cố hàng thủ'
     },
     {
@@ -468,7 +469,7 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
       notes: 'Dồn quân sang cánh phải'
     }
   ],
-  'rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C4H1C1/9/RHEAKAE1R b': [
+  'rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C4HC1/9/RHEAKAE1R b': [
     {
       fromR: 3, fromC: 6, toR: 4, toC: 6, weight: 40,
       openingId: 'khoi-ma-cuoc', openingName: 'Binh 7 tiến 1 Đối Khởi Mã', moveVn: 'Binh 7 tiến 1',
@@ -485,7 +486,7 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
       notes: 'Hai bên cùng lên Mã so tài nội lực'
     }
   ],
-  'rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C3C3/9/RHEAKAEHR b': [
+  'rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C1C5/9/RHEAKAEHR b': [
     {
       fromR: 2, fromC: 7, toR: 2, toC: 4, weight: 50,
       openingId: 'qua-cung-phao', openingName: 'Trung Pháo Phá Quá Cung Pháo', moveVn: 'Pháo 8 bình 5',
@@ -646,8 +647,16 @@ export function getOpeningBookMove(
   }
 
   const fen = boardToFen(board, turn);
-  const candidates = OPENING_BOOK[fen];
-  if (!candidates || candidates.length === 0) return null;
+  const rawCandidates = OPENING_BOOK[fen];
+  if (!rawCandidates || rawCandidates.length === 0) return null;
+
+  const candidates = rawCandidates.filter((c) => {
+    const piece = board[c.fromR]?.[c.fromC];
+    if (!piece || !piece.startsWith(`${turn}_`)) return false;
+    const legal = getLegalMoves(board, c.fromR, c.fromC);
+    return legal.some((m) => m.toR === c.toR && m.toC === c.toC);
+  });
+  if (candidates.length === 0) return null;
 
   let selected = candidates[0];
   if (candidates.length > 1) {
