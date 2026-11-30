@@ -664,8 +664,8 @@ export function UnifiedGameConsole({
                       Chưa có tin nhắn trong phòng. Hãy gửi lời chào đến đối thủ.
                     </div>
                   ) : (
-                    chatMessages.map((msg, i) => (
-                      <div key={msg.id || i} className="flex flex-col text-xs">
+                    chatMessages.map((msg) => (
+                      <div key={msg.id} className="flex flex-col text-xs">
                         <span className="font-semibold text-[11px] text-[var(--text-accent)]">
                           {msg.senderName}
                         </span>

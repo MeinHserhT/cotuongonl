@@ -126,7 +126,8 @@ export function getJieqiPseudoLegalMoves(
   r: number,
   c: number
 ): Move[] {
-  const pieceCode = board[r][c];
+  if (!isValidPos(r, c)) return [];
+  const pieceCode = board[r]?.[c];
   if (!pieceCode) return [];
 
   const moves: Move[] = [];
@@ -414,7 +415,8 @@ export function getJieqiLegalMoves(
   r: number,
   c: number
 ): Move[] {
-  const pieceCode = board[r][c];
+  if (!isValidPos(r, c)) return [];
+  const pieceCode = board[r]?.[c];
   if (!pieceCode) return [];
   const color: PieceColor = pieceCode.startsWith('r') ? 'r' : 'b';
 
