@@ -38,7 +38,7 @@ export const BoardSideTray = React.memo(function BoardSideTray({
   return (
     <div
       style={style}
-      className={`w-full max-w-full h-9 sm:h-10 rounded-xl border px-2.5 sm:px-3 flex items-center justify-between select-none z-20 shrink-0 transition-colors duration-150 ${traySurfaceClass} ${className || ''}`}
+      className={`w-full h-9 sm:h-10 rounded-xl border px-2.5 sm:px-3 flex items-center justify-between select-none z-20 shrink-0 transition-colors duration-150 ${traySurfaceClass} ${className || ''}`}
     >
       <div className="flex-1 min-w-0 flex items-center justify-start gap-1.5 sm:gap-2 overflow-x-auto overflow-y-hidden scrollbar-none flex-nowrap py-0.5 px-1">
         {pieces.length > 0
@@ -134,7 +134,7 @@ export const BoardSideTray = React.memo(function BoardSideTray({
             ? 'border-[#36291E] text-[#F59E0B]'
             : 'border-[#D5DFDB] text-[#0F766E]'
         }`}>
-          {pieces.length}
+          +{pieces.length}
         </div>
       )}
     </div>

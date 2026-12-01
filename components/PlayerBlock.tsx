@@ -100,7 +100,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
     return (
       <div
         style={style}
-        className={`relative self-center xq-side-player-block w-[104px] sm:w-[118px] rounded-xl border flex flex-col justify-between transition-colors duration-150 overflow-hidden shrink-0 ${containerThemeClass} ${className || ''}`}
+        className={`xq-side-player-block rounded-xl border flex flex-col justify-between transition-colors duration-150 overflow-hidden ${containerThemeClass} ${className || ''}`}
       >
         <div className="flex flex-col w-full min-w-0 shrink-0">
           {isInspecting && typeof inspectMoveIndex === 'number' && (
