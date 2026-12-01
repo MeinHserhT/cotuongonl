@@ -66,7 +66,7 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       {
-        source: '/(fonts|sounds|assets)/:path*',
+        source: '/(fonts|sounds|assets|switch)/:path*',
         headers: [
           {
             key: 'Cache-Control',

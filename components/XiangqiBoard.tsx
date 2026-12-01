@@ -323,11 +323,12 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
         ))}
       </div>
 
-      {/* Board Surface with SVG Lines and River */}
-      <div className="relative flex-1 min-h-0 w-full rounded-lg overflow-hidden shadow-[inset_0_0_12px_rgba(0,0,0,0.32)] border border-amber-950/40">
+      {/* Board Surface with SVG Lines and River (strictly 9:10 matching viewBox 450x500) */}
+      <div className="relative w-full aspect-[9/10] rounded-lg overflow-hidden shadow-[inset_0_0_12px_rgba(0,0,0,0.32)] ring-1 ring-inset ring-amber-950/40">
         <svg
           aria-hidden="true"
           viewBox="0 0 450 500"
+          preserveAspectRatio="none"
           className="absolute inset-0 w-full h-full pointer-events-none"
           xmlns="http://www.w3.org/2000/svg"
         >
@@ -470,7 +471,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
           className="absolute inset-0 grid grid-rows-10 touch-manipulation z-20"
         >
           {Array.from({ length: 10 }).map((_, dr) => (
-            <div key={`row-${dr}`} role="row" className="grid grid-cols-9 w-full h-full">
+            <div key={`row-${dr}`} role="row" className="grid grid-cols-9 w-full h-full min-w-0 min-h-0">
               {Array.from({ length: 9 }).map((__, dc) => {
                 const r = isFlipped ? 9 - dr : dr;
                 const c = isFlipped ? 8 - dc : dc;
@@ -521,7 +522,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                       }
                       onSquareClick(r, c);
                     }}
-                    className="relative w-full h-full flex items-center justify-center bg-transparent border-0 p-0 group touch-manipulation focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] focus-visible:-outline-offset-2 rounded-sm"
+                    className="relative w-full h-full min-w-0 min-h-0 flex items-center justify-center bg-transparent border-0 p-0 group touch-manipulation focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] focus-visible:-outline-offset-2 rounded-sm"
                   >
                     {/* Selected square indicator */}
                     {isSelected && (
@@ -549,7 +550,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                     {emptyValidMove && !pieceCode && (
                       <span
                         aria-hidden="true"
-                        className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#34D399] border-2 border-[#120E0A] shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform [@media(hover:hover)]:group-hover:scale-125 group-active:scale-110 pointer-events-none z-30"
+                        className="block w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#34D399] border-2 border-[#120E0A] shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform [@media(hover:hover)]:group-hover:scale-125 group-active:scale-110 pointer-events-none z-30"
                       />
                     )}
 
