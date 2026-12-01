@@ -169,10 +169,10 @@ export function UnifiedGameConsole({
 
   return (
     <div
-      className={`relative mx-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col transition-all duration-150 ease-out select-none overflow-hidden shrink-0 w-full ${
+      className={`relative mx-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col transition-all duration-200 ease-out select-none overflow-hidden shrink-0 w-full ${
         isCollapsed
-          ? 'xl:w-12 xl:max-w-[48px] xl:min-h-[480px]'
-          : 'h-full xl:h-auto'
+          ? 'xq-console-panel-collapsed'
+          : 'xq-console-panel-expanded'
       } ${
         isHiddenBeforeDock
           ? 'opacity-0 invisible pointer-events-none scale-95'
@@ -180,7 +180,7 @@ export function UnifiedGameConsole({
       } ${!isDark ? 'shadow-xs' : ''}`}
     >
       {isCollapsed ? (
-        <div className="w-full h-full xl:min-h-[480px] flex flex-row xl:flex-col items-center justify-between xl:justify-start gap-2 xl:gap-3 py-1.5 xl:py-3 px-2.5 xl:px-1">
+        <div className="w-full h-full flex items-center xq-console-rail">
           <button
             type="button"
             onClick={onToggleCollapse}
@@ -189,10 +189,10 @@ export function UnifiedGameConsole({
             title="Mở rộng bảng điều khiển"
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-            <span className="text-xs font-semibold xl:hidden">Mở bảng điều khiển</span>
+            <span className="text-xs font-semibold xq-only-portrait">Mở bảng điều khiển</span>
           </button>
 
-          <div className="flex flex-row xl:flex-col items-center gap-1.5">
+          <div className="flex items-center gap-1.5 xq-console-rail-icons">
             <button
               type="button"
               onClick={() => {
@@ -248,7 +248,7 @@ export function UnifiedGameConsole({
           </div>
         </div>
       ) : (
-        <div className="w-full h-full flex flex-col">
+        <div className="w-full h-full min-h-0 flex flex-col">
           <div className="px-3 py-2 border-b border-[var(--border-default)] flex items-center justify-between shrink-0 gap-2">
             <div
               role="tablist"
@@ -433,7 +433,7 @@ export function UnifiedGameConsole({
             )}
           </div>
 
-          <div className="flex-1 flex flex-col p-3.5 overflow-y-auto">
+          <div className="flex-1 min-h-0 flex flex-col p-3.5 overflow-y-auto overscroll-contain">
             {activeTab === 'moves' && (
               <div className="flex flex-col space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
