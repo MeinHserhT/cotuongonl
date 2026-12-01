@@ -62,8 +62,8 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
         </span>
       </div>
 
-      <nav className="ml-auto flex items-center gap-1 sm:gap-2 text-xs sm:text-sm font-medium shrink-0">
-        <div className="flex items-center justify-center shrink-0 scale-[0.76] -mx-2 sm:scale-100 sm:mx-0">
+      <nav className="ml-auto flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-medium shrink-0">
+        <div className="flex items-center justify-center shrink-0 scale-[0.76] -mx-1.5 sm:scale-100 sm:mx-0">
           <DayNightSwitch
             isDark={isDark}
             onToggle={onToggleColorMode || (() => {})}
@@ -74,7 +74,7 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
         <button
           type="button"
           onClick={onOpenOnlineLobby}
-          className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 min-h-[44px] rounded-lg border font-semibold text-[11px] sm:text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
+          className={`flex items-center gap-1.5 px-2 sm:px-3 py-2 min-h-[44px] rounded-lg border font-semibold text-[11px] sm:text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
             isDark
               ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
               : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
@@ -90,7 +90,7 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
             type="button"
             onClick={onShareRoom}
             aria-label={copiedShareLink ? 'Đã sao chép link mời phòng' : 'Sao chép link mời phòng'}
-            className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border transition-colors shrink-0 touch-manipulation ${
+            className={`min-h-[44px] min-w-[44px] px-2 flex items-center justify-center rounded-lg border transition-colors shrink-0 touch-manipulation ${
               isDark
                 ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
                 : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
@@ -104,14 +104,12 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
             )}
           </button>
         )}
-      </nav>
 
-      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         {user ? (
           <button
             type="button"
             onClick={onOpenProfileDrawer}
-            className={`flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-3 py-2 min-h-[44px] rounded-lg border transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 min-h-[44px] rounded-lg border transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
               isDark
                 ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
                 : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
@@ -132,7 +130,7 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
           <button
             type="button"
             onClick={onOpenAuthModal}
-            className="flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 min-h-[44px] rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[11px] sm:text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation"
+            className="flex items-center gap-1.5 px-2 sm:px-3 py-2 min-h-[44px] rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[11px] sm:text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation"
             title="Đăng nhập để lưu điểm Elo và bảng xếp hạng"
           >
             <UserCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -143,7 +141,7 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
         <button
           type="button"
           onClick={onOpenMenu}
-          className={`min-h-[44px] min-w-[44px] rounded-lg border transition-colors flex items-center justify-center shrink-0 touch-manipulation ${
+          className={`min-h-[44px] min-w-[44px] px-2 rounded-lg border transition-colors flex items-center justify-center shrink-0 touch-manipulation ${
             isDark
               ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
               : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
@@ -153,7 +151,7 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
         >
           <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
         </button>
-      </div>
+      </nav>
     </header>
   );
 });
