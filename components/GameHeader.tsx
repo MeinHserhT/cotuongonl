@@ -16,7 +16,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 
 interface GameHeaderProps {
   colorMode?: 'dark' | 'light';
-  onToggleColorMode?: () => void;
+  onToggleColorMode?: (event?: React.MouseEvent<HTMLButtonElement>) => void;
   onShareRoom: () => void;
   copiedShareLink: boolean;
   onOpenAuthModal: () => void;
@@ -63,6 +63,14 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
       </div>
 
       <nav className="ml-auto flex items-center gap-1 sm:gap-2 text-xs sm:text-sm font-medium shrink-0">
+        <div className="flex items-center justify-center shrink-0 scale-[0.76] -mx-2 sm:scale-100 sm:mx-0">
+          <DayNightSwitch
+            isDark={isDark}
+            onToggle={onToggleColorMode || (() => {})}
+            size="sm"
+          />
+        </div>
+
         <button
           type="button"
           onClick={onOpenOnlineLobby}
@@ -76,14 +84,6 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
           <Swords className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
           <span>Phòng Đấu</span>
         </button>
-
-        <div className="flex items-center justify-center shrink-0 scale-[0.76] -mx-2 sm:scale-100 sm:mx-0">
-          <DayNightSwitch
-            isDark={isDark}
-            onToggle={onToggleColorMode || (() => {})}
-            size="sm"
-          />
-        </div>
 
         {isOnlineGame && (
           <button

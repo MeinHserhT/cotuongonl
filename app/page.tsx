@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { flushSync } from 'react-dom';
 import {
   PieceColor,
   Move,
@@ -334,15 +335,103 @@ export default function XiangqiPage() {
     }
   }, [colorMode]);
 
-  const handleToggleColorMode = useCallback(() => {
-    setColorMode((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
+  const handleToggleColorMode = useCallback((event?: React.MouseEvent<HTMLElement>) => {
+    const nextMode = colorMode === 'dark' ? 'light' : 'dark';
+    const applyTheme = () => {
+      setColorMode(nextMode);
       try {
-        localStorage.setItem('xiangqi_color_mode', next);
+        localStorage.setItem('xiangqi_color_mode', nextMode);
       } catch {}
-      return next;
-    });
-  }, []);
+    };
+
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      applyTheme();
+      return;
+    }
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const target = event?.currentTarget;
+
+    if (reducedMotion || !target) {
+      applyTheme();
+      return;
+    }
+
+    const rect = target.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    const docWithVT = document as Document & {
+      startViewTransition?: (callback: () => void) => {
+        ready: Promise<void>;
+        finished: Promise<void>;
+      };
+    };
+
+    if (typeof docWithVT.startViewTransition === 'function') {
+      document.documentElement.classList.add('theme-switching');
+      const transition = docWithVT.startViewTransition(() => {
+        flushSync(() => {
+          applyTheme();
+        });
+        document.documentElement.setAttribute('data-theme', nextMode);
+        document.documentElement.classList.remove('dark', 'light');
+        document.documentElement.classList.add(nextMode);
+      });
+
+      transition.ready
+        .then(() => {
+          document.documentElement.classList.remove('theme-switching');
+          document.documentElement.animate(
+            {
+              clipPath: [
+                `circle(0px at ${x}px ${y}px)`,
+                `circle(${endRadius}px at ${x}px ${y}px)`,
+              ],
+            },
+            {
+              duration: 520,
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+              pseudoElement: '::view-transition-new(root)',
+            }
+          );
+        })
+        .catch(() => {
+          document.documentElement.classList.remove('theme-switching');
+        });
+      return;
+    }
+
+    // Fallback for browsers without View Transitions API
+    const overlay = document.createElement('div');
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.style.position = 'fixed';
+    overlay.style.inset = '0';
+    overlay.style.zIndex = '9999';
+    overlay.style.pointerEvents = 'none';
+    overlay.style.backgroundColor = nextMode === 'light' ? '#EEF2F0' : '#120E0A';
+    document.body.appendChild(overlay);
+
+    applyTheme();
+
+    const anim = overlay.animate(
+      [
+        { clipPath: `circle(0px at ${x}px ${y}px)`, opacity: 0.92 },
+        { clipPath: `circle(${endRadius}px at ${x}px ${y}px)`, opacity: 0.85, offset: 0.75 },
+        { clipPath: `circle(${endRadius}px at ${x}px ${y}px)`, opacity: 0 },
+      ],
+      {
+        duration: 520,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      }
+    );
+    anim.onfinish = () => overlay.remove();
+    anim.oncancel = () => overlay.remove();
+  }, [colorMode]);
 
   // Remote Move Handler for Multiplayer Socket (Server-Authoritative for all players & spectators)
   const { applyAuthoritativeMove, getCapturedPiecesForViewer } = game;

@@ -4,7 +4,7 @@ import React from 'react';
 
 export interface DayNightSwitchProps {
   isDark: boolean;
-  onToggle: () => void;
+  onToggle: (event?: React.MouseEvent<HTMLButtonElement>) => void;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
