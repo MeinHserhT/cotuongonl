@@ -226,10 +226,9 @@ textarea {
       display: flex !important;
     }
     .xq-board-frame {
-      width: min(100%, calc(66dvh * 9 / 10));
+      width: min(100%, calc((66dvh - 40px) * 9 / 10 + 20px));
       max-width: 100%;
       height: auto;
-      aspect-ratio: 9 / 10;
     }
     .xq-page-shell {
       padding-left: max(0.5rem, env(safe-area-inset-left));
@@ -252,10 +251,9 @@ textarea {
       display: flex !important;
     }
     .xq-board-frame {
-      width: min(calc((100dvh - 92px) * 9 / 10), calc(100% - 244px));
-      max-height: calc(100dvh - 92px);
+      width: min(calc((100dvh - 144px) * 9 / 10 + 24px), calc(100% - 244px));
+      max-width: 100%;
       height: auto;
-      aspect-ratio: 9 / 10;
     }
     .xq-side-player-block {
       max-height: calc(100dvh - 92px);
@@ -570,3 +568,335 @@ textarea {
     transition: none !important;
   }
 }
+
+/* From Uiverse.io by Cobp - Hand Switch */
+.switch {
+  font-size: 17px;
+  position: relative;
+  display: inline-block;
+  width: 4em;
+  height: 2em;
+  border-radius: 30px;
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.switch:hover {
+  transform: scale(1.05);
+}
+
+.switch:has(input:focus-visible) {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  transition: 0.4s;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 100%;
+  width: 0;
+  background-color: #d0b0ff;
+  transition: 0.4s 0.4s;
+}
+
+.slider:after {
+  position: absolute;
+  content: "";
+  height: 1.4em;
+  width: 1.4em;
+  border-radius: 20px;
+  left: 0.3em;
+  bottom: 0.3em;
+  background-color: #242824;
+  transition: 0.4s 0.4s;
+  z-index: 10;
+}
+
+.switch input:checked + .slider::before {
+  width: 100%;
+}
+
+.switch input:checked + .slider:after {
+  transform: translateX(2em);
+  background-color: #9147ff;
+}
+
+.switch .hand {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 62px;
+  height: 62px;
+  transition: 0.4s ease;
+  pointer-events: none;
+}
+
+.switch .hand.left {
+  left: -62px;
+}
+
+.switch .hand.right {
+  right: -62px;
+}
+
+.switch .hand.left,
+.switch .hand.right {
+  animation: none;
+}
+
+.switch:focus-within input:checked ~ .hand.right,
+.switch.has-toggled input:checked ~ .hand.right {
+  animation: hand-right 0.7s linear;
+}
+
+.switch:focus-within input:not(:checked) ~ .hand.left,
+.switch.has-toggled input:not(:checked) ~ .hand.left {
+  animation: hand-left 0.7s linear;
+}
+
+@keyframes hand-left {
+  0% {
+    left: -62px;
+  }
+  50% {
+    left: 0px;
+  }
+  100% {
+    left: -62px;
+  }
+}
+
+@keyframes hand-right {
+  0% {
+    right: -62px;
+  }
+  50% {
+    right: 0px;
+  }
+  100% {
+    right: -62px;
+  }
+}
+
+/* CodePen: ReGGae/pen/MWOjoRL - Day/Night Switch Animation */
+.daynight-switch-wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  vertical-align: middle;
+}
+
+.daynight-switch-wrapper .daynight-shadow {
+  box-shadow: 0 2px 8px -1px rgba(0, 0, 0, 0.28);
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  vertical-align: middle;
+}
+
+.daynight-switch {
+  --font-size: 3.5px;
+  --height: 10em;
+  --width: 24em;
+  --margin: 0.5em;
+  --color-night: #0f405b;
+  --color-day: #5ba9d1;
+  --color-sun: #f6d35a;
+  --ease: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration: 0.85s;
+  font-size: var(--font-size);
+  position: relative;
+  width: var(--width);
+  height: var(--height);
+  border-radius: 999px;
+  background-color: var(--color-day);
+  overflow: hidden;
+  clip-path: inset(0 round 999px);
+  -webkit-clip-path: inset(0 round 999px);
+  z-index: 2;
+  cursor: pointer;
+  outline: 0;
+  border: 0;
+  padding: 0;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease;
+}
+
+.daynight-switch:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.daynight-switch:active {
+  transform: scale(0.96);
+}
+
+.daynight-switch::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--color-night);
+  transition: opacity var(--duration) var(--ease);
+  opacity: 0;
+  z-index: 1;
+}
+
+.daynight-switch.is-active::after {
+  opacity: 1;
+}
+
+.daynight-switch .switch__inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  clip-path: inset(0 round 999px);
+  -webkit-clip-path: inset(0 round 999px);
+  transform-origin: right;
+  transform: translate3d(calc(var(--width) - var(--height)), 0, 0);
+  transition: transform var(--duration) var(--ease);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+}
+
+.daynight-switch.is-active .switch__inner {
+  transform: translate3d(0, 0, 0);
+}
+
+.daynight-switch .switch-globe {
+  --size: calc(var(--height) - (var(--margin) * 2));
+  position: relative;
+  height: var(--size);
+  width: var(--size);
+  margin-left: var(--margin);
+  border-radius: 999px;
+  background-color: var(--color-sun);
+  transform: rotate(90deg);
+  transition: transform var(--duration) var(--ease);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  clip-path: circle(50% at 50% 50%);
+  -webkit-clip-path: circle(50% at 50% 50%);
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
+  mask-image: radial-gradient(white, black);
+}
+
+.daynight-switch.is-active .switch-globe {
+  transform: rotate(0);
+}
+
+.daynight-switch .switch-globe__circle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100%;
+  border-radius: 999px;
+  background-color: var(--color-day);
+  transform: translate3d(50%, 0, 0);
+  transition: transform var(--duration) var(--ease), background-color var(--duration) var(--ease);
+  pointer-events: none;
+}
+
+.daynight-switch.is-active .switch-globe__circle {
+  background-color: var(--color-night);
+  transform: translate3d(-10%, 0, 0);
+}
+
+.daynight-switch .switch-globe__moon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+  transform: scaleX(-1);
+  opacity: 0;
+  transition: opacity var(--duration) var(--ease);
+  pointer-events: none;
+}
+
+.daynight-switch.is-active .switch-globe__moon {
+  opacity: 1;
+}
+
+.daynight-switch .switch__stars {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  object-position: right;
+  transform-origin: right;
+  transform: scale(0.25);
+  transition: transform var(--duration) var(--ease);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.daynight-switch.is-active .switch__stars {
+  transform: scale(0.9);
+}
+
+.daynight-switch .switch__cloud {
+  position: absolute;
+  transition: transform var(--duration) var(--ease);
+  width: auto;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.daynight-switch .switch__cloud.--1 {
+  left: 0;
+  height: 65%;
+}
+
+.daynight-switch.is-active .switch__cloud.--1 {
+  transform: translate3d(-3em, 1em, 0);
+}
+
+.daynight-switch .switch__cloud.--2 {
+  left: 3em;
+  height: 50%;
+}
+
+.daynight-switch.is-active .switch__cloud.--2 {
+  transform: translate3d(-1em, 3em, 0);
+}
+
