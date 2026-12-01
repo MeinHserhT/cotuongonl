@@ -62,7 +62,7 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
         </span>
       </div>
 
-      <nav className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm font-medium shrink-0">
+      <nav className="ml-auto flex items-center gap-1 sm:gap-2 text-xs sm:text-sm font-medium shrink-0">
         <button
           type="button"
           onClick={onOpenOnlineLobby}
