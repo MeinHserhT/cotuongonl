@@ -227,6 +227,41 @@ export default function XiangqiPage() {
   const [isConsoleCollapsed, setIsConsoleCollapsed] = useState<boolean>(true);
   const [consoleDockHighlight, setConsoleDockHighlight] = useState<boolean>(false);
   const dockHighlightTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastIsLandscapeRef = useRef<boolean | null>(null);
+
+  const isLandscapeViewport = useCallback(
+    () => typeof window !== 'undefined' && window.innerHeight < window.innerWidth,
+    []
+  );
+
+  const collapseConsoleIfPortrait = useCallback(() => {
+    if (!isLandscapeViewport()) {
+      setIsConsoleCollapsed(true);
+    }
+  }, [isLandscapeViewport]);
+
+  // Keep right console open whenever vh < vw (landscape) and collapsed in portrait (vh >= vw)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncConsoleToOrientation = () => {
+      const landscape = window.innerHeight < window.innerWidth;
+      if (lastIsLandscapeRef.current === landscape) return;
+      lastIsLandscapeRef.current = landscape;
+      if (landscape) {
+        setIsConsoleDocked(true);
+        setIsConsoleCollapsed(false);
+      } else {
+        setIsConsoleCollapsed(true);
+      }
+    };
+    syncConsoleToOrientation();
+    window.addEventListener('resize', syncConsoleToOrientation);
+    window.addEventListener('orientationchange', syncConsoleToOrientation);
+    return () => {
+      window.removeEventListener('resize', syncConsoleToOrientation);
+      window.removeEventListener('orientationchange', syncConsoleToOrientation);
+    };
+  }, []);
 
   const handleFlyToConsole = useCallback(() => {
     if (dockHighlightTimeoutRef.current) clearTimeout(dockHighlightTimeoutRef.current);
@@ -234,13 +269,13 @@ export default function XiangqiPage() {
       setIsConsoleDocked(true);
       setConsoleDockHighlight(true);
       setTimeout(() => {
-        setIsConsoleCollapsed(true);
+        setIsConsoleCollapsed(!isLandscapeViewport());
       }, 60);
       dockHighlightTimeoutRef.current = setTimeout(() => {
         setConsoleDockHighlight(false);
       }, 900);
     }, 340);
-  }, []);
+  }, [isLandscapeViewport]);
 
   const recordMatchOutcomeRef = useRef<((result: 'win' | 'loss' | 'draw', turnsCount: number) => void) | null>(null);
   const handleLocalGameEnd = useCallback((result: 'win' | 'loss' | 'draw', turnsCount: number) => {
@@ -435,7 +470,7 @@ export default function XiangqiPage() {
       setIsOnlineModalOpen(false);
     });
     if (rs.moveHistory.length === 0 && !rs.isGameOver) {
-      queueMicrotask(() => setIsConsoleCollapsed(true));
+      queueMicrotask(() => collapseConsoleIfPortrait());
       setTimeout(() => {
         if (boardStageRef.current) {
           boardStageRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -594,7 +629,7 @@ export default function XiangqiPage() {
       playedAudioMatchKeyRef.current = null;
       g.setModalData(null);
     }
-  }, [socket.roomState, socket.myColor, socket.isSpectator, user, profile?.elo, profile?.eloStandard, profile?.eloJieqi, localEloStandard, localEloJieqi, refreshProfile]);
+  }, [socket.roomState, socket.myColor, socket.isSpectator, user, profile?.elo, profile?.eloStandard, profile?.eloJieqi, localEloStandard, localEloJieqi, refreshProfile, collapseConsoleIfPortrait]);
 
   // FEN String & Copy State
   const [copiedFen, setCopiedFen] = useState<boolean>(false);
@@ -685,14 +720,14 @@ export default function XiangqiPage() {
     recordMatchOutcomeRef.current = recordMatchOutcome;
   }, [recordMatchOutcome]);
 
-  // Tự động thu nhỏ bảng điều khiển bên phải khi bắt đầu/đang trong trận đấu và mở rộng lại khi kết thúc trận đấu
+  // Expand console on game over; in portrait (vh >= vw) auto-collapse when match starts, while keeping it open when vh < vw
   useEffect(() => {
     if (game.isGameOver) {
       queueMicrotask(() => setIsConsoleCollapsed(false));
-    } else if (!startMenuOpen && (hasSelectedMode || game.moveHistory.length > 0)) {
-      queueMicrotask(() => setIsConsoleCollapsed(true));
+    } else if (!startMenuOpen && hasSelectedMode) {
+      queueMicrotask(() => collapseConsoleIfPortrait());
     }
-  }, [game.isGameOver, startMenuOpen, hasSelectedMode, game.moveHistory.length]);
+  }, [game.isGameOver, startMenuOpen, hasSelectedMode, collapseConsoleIfPortrait]);
 
   // GameOverModal Action Handlers (Bảo đảm không bị đơ hoặc kẹt lặp lại)
   const handleCloseGameOverModal = useCallback(() => {
@@ -710,7 +745,7 @@ export default function XiangqiPage() {
       socket.leaveRoom();
     }
     game.setModalData(null);
-    setIsConsoleCollapsed(true);
+    collapseConsoleIfPortrait();
 
     if (game.gameMode === 'online') {
       game.setGameMode('pve-red');
@@ -727,7 +762,7 @@ export default function XiangqiPage() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }, 60);
-  }, [socket, game, showToast]);
+  }, [socket, game, showToast, collapseConsoleIfPortrait]);
 
   const handleGameOverRematch = useCallback(() => {
     if (socket.isSpectator) return;
@@ -831,7 +866,7 @@ export default function XiangqiPage() {
         timeLimit: typeof savedGame.timeLimit === 'number' ? savedGame.timeLimit : undefined
       });
       matchStartedAtRef.current = Date.now();
-      setIsConsoleCollapsed(true);
+      collapseConsoleIfPortrait();
       setUserDrawerOpen(false);
       showToast(`Đã mở lại ván cờ "${savedGame.name}"!`);
       setTimeout(() => {
@@ -923,13 +958,13 @@ export default function XiangqiPage() {
       gameMode: preset.mode
     });
     matchStartedAtRef.current = Date.now();
-    setIsConsoleCollapsed(true);
+    collapseConsoleIfPortrait();
 
     const openingName = OPENING_CATALOG[openingId]?.nameVn || 'khai cuộc đã chọn';
     const sideLabel = preset.mode === 'pve-black' ? 'Đen' : 'Đỏ';
     showToast(`Đã bày thế ${openingName} (bạn cầm ${sideLabel}).`);
     scrollToBoard();
-  }, [socket, game, showToast, scrollToBoard]);
+  }, [socket, game, showToast, scrollToBoard, collapseConsoleIfPortrait]);
 
   // Explicit Side-Owner Player Names & Badges (prevents pve-black inversion)
   const isRedAtBottom = !game.isFlipped;
@@ -1054,7 +1089,7 @@ export default function XiangqiPage() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (anyOverlayOpen) return;
 
-      if (e.key === 'Escape' && !isConsoleCollapsed && window.innerWidth < 1280) {
+      if (e.key === 'Escape' && !isConsoleCollapsed && !isLandscapeViewport()) {
         e.preventDefault();
         setIsConsoleCollapsed(true);
         return;
@@ -1095,7 +1130,7 @@ export default function XiangqiPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [anyOverlayOpen, isConsoleCollapsed, game]);
+  }, [anyOverlayOpen, isConsoleCollapsed, isLandscapeViewport, game]);
 
   return (
     <div
@@ -1138,7 +1173,7 @@ export default function XiangqiPage() {
         </p>
       </section>
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto flex flex-col xl:flex-row items-center xl:items-start justify-center gap-3 sm:gap-4 xl:gap-5 xq-main-stage sm:px-4">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto flex justify-center gap-3 sm:gap-4 xl:gap-5 xq-main-stage sm:px-4">
         <div
           ref={boardStageRef}
           className="w-full max-w-none xq-board-column flex flex-col items-center gap-2 sm:gap-2.5"
@@ -1329,22 +1364,22 @@ export default function XiangqiPage() {
           </div>
         </div>
 
-        {/* Slide-over backdrop when console drawer is expanded on viewports < 1280px */}
+        {/* Slide-over backdrop when console drawer is expanded in portrait (vh >= vw) */}
         {!isConsoleCollapsed && (isConsoleDocked || !startMenuOpen) && (
           <div
             aria-hidden="true"
             onClick={() => setIsConsoleCollapsed(true)}
-            className="fixed inset-0 z-30 bg-black/55 xl:hidden xq-modal-backdrop"
+            className="fixed inset-0 z-30 bg-black/55 xq-console-backdrop xq-modal-backdrop"
           />
         )}
 
-        {/* Right Column: Slide-over Drawer below xl (<1280px), Docked Sidebar at xl (>=1280px) */}
+        {/* Right Column: Docked open sidebar when vh < vw (landscape), slide-over drawer when vh >= vw (portrait) */}
         <div
           id="game-console-dock"
-          className={`flex justify-center shrink-0 self-center xl:self-start mx-auto xl:mx-0 rounded-xl ${
+          className={`flex justify-center shrink-0 rounded-xl transition-all duration-200 ease-out ${
             isConsoleCollapsed
-              ? 'w-full max-w-[min(100%,calc(66dvh*0.9))] min-h-[44px] xl:w-12 xl:max-w-[48px] xl:min-h-[48px]'
-              : 'fixed inset-y-0 right-0 z-40 w-[min(92vw,380px)] p-2 xl:static xl:z-auto xl:p-0 xl:w-[340px] 2xl:w-[380px] xl:max-w-[380px]'
+              ? 'xq-console-dock-collapsed'
+              : 'xq-console-dock-expanded'
           } ${
             consoleDockHighlight
               ? colorMode === 'dark'
@@ -1359,7 +1394,7 @@ export default function XiangqiPage() {
               onChangeVariant={(newV) => {
                 if (game.gameMode === 'online') socket.leaveRoom();
                 game.handleToggleVariant(newV);
-                setIsConsoleCollapsed(true);
+                collapseConsoleIfPortrait();
                 showToast(`Đã chuyển sang chế độ ${newV === 'jieqi' ? 'Cờ Úp (Jieqi)' : 'Cờ Ngửa'}!`);
                 scrollToBoard();
               }}
@@ -1382,7 +1417,7 @@ export default function XiangqiPage() {
                   if (game.gameMode === 'online') socket.leaveRoom();
                   game.setGameMode(m);
                   game.startNewGame(m);
-                  setIsConsoleCollapsed(true);
+                  collapseConsoleIfPortrait();
                   scrollToBoard();
                 }
               }}
@@ -1395,7 +1430,7 @@ export default function XiangqiPage() {
               timeLimit={game.timeLimit}
               onChangeTimeLimit={(t) => {
                 game.startNewGame(undefined, undefined, t);
-                setIsConsoleCollapsed(true);
+                collapseConsoleIfPortrait();
                 scrollToBoard();
               }}
               autoFlip={game.autoFlip}
@@ -1417,7 +1452,7 @@ export default function XiangqiPage() {
                 socket.leaveRoom();
                 game.setGameMode('pve-red');
                 game.startNewGame('pve-red');
-                setIsConsoleCollapsed(true);
+                collapseConsoleIfPortrait();
               }}
               onRequestRematch={handleGameOverRematch}
               rematchRequestedByOpponent={rematchRequestedByOpponent}
@@ -1449,7 +1484,7 @@ export default function XiangqiPage() {
         onClose={() => {
           setIsConsoleDocked(true);
           setStartMenuOpen(false);
-          setIsConsoleCollapsed(true);
+          collapseConsoleIfPortrait();
         }}
         variant={game.variant}
         onChangeVariant={(newV) => {
@@ -1461,14 +1496,14 @@ export default function XiangqiPage() {
           setHasSelectedMode(true);
           if (m === 'online') {
             setStartMenuOpen(false);
-            setIsConsoleCollapsed(true);
+            collapseConsoleIfPortrait();
             setLobbyInitialTab('ranked');
             setIsOnlineModalOpen(true);
           } else {
             if (game.gameMode === 'online') socket.leaveRoom();
             game.setGameMode(m);
             game.startNewGame(m);
-            setIsConsoleCollapsed(true);
+            collapseConsoleIfPortrait();
           }
         }}
         difficulty={game.difficulty}
@@ -1496,7 +1531,7 @@ export default function XiangqiPage() {
             setIsOnlineModalOpen(true);
           } else {
             game.startNewGame(game.gameMode, game.variant);
-            setIsConsoleCollapsed(true);
+            collapseConsoleIfPortrait();
             showToast(
               `Bắt đầu ván mới: ${game.variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'} · ${
                 game.gameMode === 'pvp' ? 'Đấu 2 người (local)' : `Đấu với máy (${game.difficulty.toUpperCase()})`
@@ -1588,7 +1623,7 @@ export default function XiangqiPage() {
             socket.leaveRoom();
             game.setGameMode('pve-red');
             game.startNewGame('pve-red');
-            setIsConsoleCollapsed(true);
+            collapseConsoleIfPortrait();
           }}
           roomState={socket.roomState}
           myColor={socket.myColor}
@@ -1704,12 +1739,14 @@ export default function XiangqiPage() {
 
       {/* Toast Notification */}
       {toastMsg && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] px-4 py-2 rounded-full text-xs font-bold shadow-2xl z-50"
-        >
-          {toastMsg}
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
+          <div
+            role="status"
+            aria-live="polite"
+            className="xq-toast-in bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-primary)] px-4 py-2 rounded-full text-xs font-bold shadow-2xl whitespace-nowrap"
+          >
+            {toastMsg}
+          </div>
         </div>
       )}
     </div>

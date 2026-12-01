@@ -115,16 +115,17 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
       size="md"
       titleId="start-game-title"
       panelRef={cardRef}
-      backdropClassName={`select-none transition-opacity duration-500 ${
+      backdropClassName={`select-none transition-opacity duration-300 ease-out ${
         isFlyingOut ? '!bg-black/0 pointer-events-none' : ''
       }`}
       panelStyle={
         isFlyingOut && flyCoords
           ? {
+              animation: 'none',
               transform: `translate3d(${flyCoords.dx}px, ${flyCoords.dy}px, 0) scale(${flyCoords.scale})`,
               opacity: 0,
               transition:
-                'transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out 340ms',
+                'transform 420ms ease-out, opacity 180ms ease-out 240ms',
               pointerEvents: 'none'
             }
           : undefined
