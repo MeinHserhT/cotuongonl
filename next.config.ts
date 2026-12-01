@@ -14,6 +14,7 @@ const contentSecurityPolicy = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  ...(isProd ? ["require-trusted-types-for 'script'", "trusted-types default nextjs#bundler goog#html"] : []),
 ].join('; ') + ';';
 
 const nextConfig: NextConfig = {
@@ -22,6 +23,7 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   experimental: {
+    inlineCss: true,
     optimizePackageImports: ['lucide-react'],
   },
   async headers() {
@@ -34,7 +36,7 @@ const nextConfig: NextConfig = {
         ? [
             {
               key: 'Strict-Transport-Security',
-              value: 'max-age=31536000; includeSubDomains',
+              value: 'max-age=63072000; includeSubDomains; preload',
             },
           ]
         : []),

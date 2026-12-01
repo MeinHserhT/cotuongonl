@@ -31,7 +31,7 @@ import {
 import type { LocalUndoSnapshot } from '@/lib/game-serialization';
 import { computeAIMoveAsync } from '@/lib/ai-worker-client';
 import { triggerHaptic } from '@/lib/mobile-ergonomics';
-import { AudioEngine } from '@/lib/audio';
+import type { AudioEngine } from '@/lib/audio';
 import { computeCurveTrajectory, computeStraightTrajectory } from '@/lib/trajectory';
 import type { CannonJumpData } from '@/components/CannonJumpAnimation';
 import type { ChariotChargeData } from '@/components/ChariotChargeAnimation';

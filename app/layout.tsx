@@ -4,22 +4,24 @@ import './globals.css';
 
 const beVietnamPro = Be_Vietnam_Pro({
   subsets: ['vietnamese', 'latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['400', '600', '700'],
   display: 'swap',
   variable: '--font-be-vietnam',
 });
 
 const newsreader = Newsreader({
   subsets: ['vietnamese', 'latin'],
-  weight: ['500', '600', '700'],
+  weight: ['600', '700'],
   display: 'swap',
+  preload: false,
   variable: '--font-newsreader',
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['vietnamese', 'latin'],
-  weight: ['400', '600', '700'],
+  weight: ['600', '700'],
   display: 'swap',
+  preload: false,
   variable: '--font-jetbrains',
 });
 
@@ -211,6 +213,22 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
             __html: `
               (function() {
                 try {
+                  if (window.trustedTypes && window.trustedTypes.createPolicy && !window.trustedTypes.defaultPolicy) {
+                    var allowedScriptHost = /^(www\\.googletagmanager\\.com|www\\.google-analytics\\.com|apis\\.google\\.com|[a-z0-9-]+\\.firebaseapp\\.com|[a-z0-9-]+\\.googleapis\\.com)$/i;
+                    window.trustedTypes.createPolicy('default', {
+                      createHTML: function(input) { return input; },
+                      createScript: function(input) { return input; },
+                      createScriptURL: function(input) {
+                        var parsed = new URL(input, window.location.origin);
+                        if (parsed.origin === window.location.origin || parsed.protocol === 'blob:' || allowedScriptHost.test(parsed.hostname)) {
+                          return input;
+                        }
+                        throw new TypeError('Blocked untrusted script URL: ' + input);
+                      }
+                    });
+                  }
+                } catch (e) {}
+                try {
                   var savedTheme = localStorage.getItem('xiangqi_color_mode');
                   var theme = (savedTheme === 'light' || savedTheme === 'dark') ? savedTheme : 'dark';
                   document.documentElement.setAttribute('data-theme', theme);
@@ -239,11 +257,14 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                 window.addEventListener('unhandledrejection', function(event) {
                   checkAndRecover(event.reason);
                 });
-                // Defer Google Tag Manager until first user interaction so it never blocks FCP/LCP/TBT
+                // Defer Google Tag Manager until real user interaction so it never blocks FCP/LCP/TBT
                 var gtmLoaded = false;
-                function loadGTM() {
-                  if (gtmLoaded) return;
+                function loadGTM(evt) {
+                  if (gtmLoaded || (evt && evt.isTrusted === false)) return;
                   gtmLoaded = true;
+                  ['pointerdown', 'keydown', 'touchstart'].forEach(function(name) {
+                    window.removeEventListener(name, loadGTM);
+                  });
                   window.dataLayer = window.dataLayer || [];
                   window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
                   var j = document.createElement('script');
@@ -251,8 +272,8 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                   j.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-5Z7H2M7D';
                   document.head.appendChild(j);
                 }
-                ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(function(evt) {
-                  window.addEventListener(evt, loadGTM, { once: true, passive: true });
+                ['pointerdown', 'keydown', 'touchstart'].forEach(function(name) {
+                  window.addEventListener(name, loadGTM, { passive: true });
                 });
               })();
             `,

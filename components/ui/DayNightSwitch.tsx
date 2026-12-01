@@ -41,8 +41,8 @@ export const DayNightSwitch: React.FC<DayNightSwitchProps> = ({
           <img
             className="switch__cloud --2"
             src="/switch/cloud-1.svg"
-            width={24}
-            height={16}
+            width={87}
+            height={48}
             decoding="async"
             alt=""
             aria-hidden="true"
@@ -51,8 +51,8 @@ export const DayNightSwitch: React.FC<DayNightSwitchProps> = ({
           <img
             className="switch__cloud --1"
             src="/switch/cloud-2.svg"
-            width={28}
-            height={18}
+            width={77}
+            height={65}
             decoding="async"
             alt=""
             aria-hidden="true"
@@ -81,8 +81,8 @@ export const DayNightSwitch: React.FC<DayNightSwitchProps> = ({
             <img
               className="switch__stars"
               src="/switch/stars.svg"
-              width={48}
-              height={24}
+              width={146}
+              height={84}
               decoding="async"
               alt=""
               aria-hidden="true"

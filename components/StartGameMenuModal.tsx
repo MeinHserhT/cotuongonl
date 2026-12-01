@@ -115,6 +115,7 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
       size="md"
       titleId="start-game-title"
       panelRef={cardRef}
+      immediateVisible
       backdropClassName={`select-none transition-opacity duration-300 ease-out ${
         isFlyingOut ? '!bg-black/0 pointer-events-none' : ''
       }`}
@@ -151,7 +152,7 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
           type="button"
           onClick={() => triggerFlyToConsole(onClose)}
           aria-label="Đóng chọn chế độ chơi"
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color,border-color]"
           title="Đóng"
         >
           <X className="w-4 h-4" aria-hidden="true" />
