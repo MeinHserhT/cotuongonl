@@ -13,13 +13,8 @@ import {
   boardToFen
 } from '@/lib/xiangqi-types';
 import { formatNotation, isKingInCheck } from '@/lib/xiangqi-rules';
-import { OPENING_CATALOG } from '@/lib/xiangqi-openings';
-import {
-  serializeMovesCompact,
-  replaySavedGame,
-  type LocalUndoSnapshot
-} from '@/lib/game-serialization';
-import { AudioEngine } from '@/lib/audio';
+import type { LocalUndoSnapshot } from '@/lib/game-serialization';
+import type { AudioEngine } from '@/lib/audio';
 import { copyToClipboard } from '@/lib/clipboard';
 import { useAuth } from '@/hooks/useAuth';
 import { useXiangqiSocket } from '@/hooks/useXiangqiSocket';
@@ -83,114 +78,57 @@ const SettingsMenuModal = dynamic(
   { ssr: false }
 );
 
-interface OpeningPracticePreset {
-  mode: 'pve-red' | 'pve-black';
-  moves: Move[];
-}
-
-const OPENING_PRACTICE_PRESETS: Record<string, OpeningPracticePreset> = {
-  'trung-phao': {
-    mode: 'pve-red',
-    moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 4 }]
-  },
-  'tien-nhan-chi-lo': {
-    mode: 'pve-red',
-    moves: [{ fromR: 6, fromC: 2, toR: 5, toC: 2 }]
-  },
-  'phi-tuong-cuoc': {
-    mode: 'pve-red',
-    moves: [{ fromR: 9, fromC: 6, toR: 7, toC: 4 }]
-  },
-  'khoi-ma-cuoc': {
-    mode: 'pve-red',
-    moves: [{ fromR: 9, fromC: 7, toR: 7, toC: 6 }]
-  },
-  'qua-cung-phao': {
-    mode: 'pve-red',
-    moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 3 }]
-  },
-  'si-giac-phao': {
-    mode: 'pve-red',
-    moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 5 }]
-  },
-  'thiet-hoat-xa': {
-    mode: 'pve-red',
-    moves: [
-      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
-      { fromR: 0, fromC: 7, toR: 2, toC: 6 },
-      { fromR: 9, fromC: 8, toR: 8, toC: 8 }
-    ]
-  },
-  'binh-phong-ma': {
-    mode: 'pve-black',
-    moves: [
-      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
-      { fromR: 0, fromC: 7, toR: 2, toC: 6 }
-    ]
-  },
-  'thuan-phao': {
-    mode: 'pve-black',
-    moves: [
-      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
-      { fromR: 2, fromC: 7, toR: 2, toC: 4 }
-    ]
-  },
-  'nghich-phao': {
-    mode: 'pve-black',
-    moves: [
-      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
-      { fromR: 2, fromC: 1, toR: 2, toC: 4 }
-    ]
-  },
-  'phan-cung-ma': {
-    mode: 'pve-black',
-    moves: [
-      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
-      { fromR: 0, fromC: 1, toR: 2, toC: 2 },
-      { fromR: 9, fromC: 7, toR: 7, toC: 6 },
-      { fromR: 2, fromC: 7, toR: 2, toC: 5 }
-    ]
-  },
-  'don-de-ma': {
-    mode: 'pve-black',
-    moves: [
-      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
-      { fromR: 0, fromC: 1, toR: 2, toC: 2 },
-      { fromR: 9, fromC: 7, toR: 7, toC: 6 },
-      { fromR: 0, fromC: 7, toR: 2, toC: 8 }
-    ]
-  }
-};
-
 export default function XiangqiPage() {
   const audio = useRef<AudioEngine | null>(null);
+  const audioLoadingRef = useRef<Promise<AudioEngine> | null>(null);
+  const soundMutedRef = useRef<boolean>(false);
 
-  // Initialize Web Audio Engine once on first client interaction
-  useEffect(() => {
-    if (!audio.current && typeof window !== 'undefined') {
-      audio.current = new AudioEngine();
+  const ensureAudioEngine = useCallback(async (): Promise<AudioEngine> => {
+    if (audio.current) {
+      audio.current.init();
+      return audio.current;
     }
+    if (!audioLoadingRef.current) {
+      audioLoadingRef.current = import('@/lib/audio').then(({ AudioEngine: EngineCtor }) => {
+        const instance = new EngineCtor();
+        instance.muted = soundMutedRef.current;
+        instance.init();
+        audio.current = instance;
+        return instance;
+      });
+    }
+    return audioLoadingRef.current;
+  }, []);
+
+  // Lazy-load Web Audio Engine on first real client interaction
+  useEffect(() => {
     const handleGesture = () => {
-      audio.current?.init();
+      void ensureAudioEngine();
     };
-    window.addEventListener('click', handleGesture, { once: true, passive: true });
+    window.addEventListener('pointerdown', handleGesture, { once: true, passive: true });
     window.addEventListener('touchstart', handleGesture, { once: true, passive: true });
     window.addEventListener('keydown', handleGesture, { once: true, passive: true });
     return () => {
-      window.removeEventListener('click', handleGesture);
+      window.removeEventListener('pointerdown', handleGesture);
       window.removeEventListener('touchstart', handleGesture);
       window.removeEventListener('keydown', handleGesture);
     };
-  }, []);
+  }, [ensureAudioEngine]);
 
   const [soundMuted, setSoundMuted] = useState<boolean>(false);
   const handleToggleMute = useCallback(() => {
+    const nextMuted = !soundMutedRef.current;
+    soundMutedRef.current = nextMuted;
+    setSoundMuted(nextMuted);
     if (audio.current) {
       audio.current.init();
-      audio.current.muted = !audio.current.muted;
-      setSoundMuted(audio.current.muted);
+      audio.current.muted = nextMuted;
+    } else {
+      void ensureAudioEngine().then((engine) => {
+        engine.muted = soundMutedRef.current;
+      });
     }
-  }, []);
+  }, [ensureAudioEngine]);
 
   // Toast Notification
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -224,7 +162,8 @@ export default function XiangqiPage() {
   const [startMenuOpen, setStartMenuOpen] = useState<boolean>(true);
   const [hasSelectedMode, setHasSelectedMode] = useState<boolean>(true);
   const [isConsoleDocked, setIsConsoleDocked] = useState<boolean>(false);
-  const [isConsoleCollapsed, setIsConsoleCollapsed] = useState<boolean>(true);
+  const [consoleOverride, setConsoleOverride] = useState<'auto' | 'expanded' | 'collapsed'>('auto');
+  const [isLandscape, setIsLandscape] = useState<boolean>(false);
   const [consoleDockHighlight, setConsoleDockHighlight] = useState<boolean>(false);
   const dockHighlightTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastIsLandscapeRef = useRef<boolean | null>(null);
@@ -234,24 +173,38 @@ export default function XiangqiPage() {
     []
   );
 
+  const isConsoleCollapsed =
+    consoleOverride === 'auto' ? !isLandscape : consoleOverride === 'collapsed';
+
+  const setIsConsoleCollapsed = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      setConsoleOverride((prevOverride) => {
+        const currentCollapsed =
+          prevOverride === 'auto' ? !isLandscapeViewport() : prevOverride === 'collapsed';
+        const resolved = typeof next === 'function' ? next(currentCollapsed) : next;
+        return resolved ? 'collapsed' : 'expanded';
+      });
+    },
+    [isLandscapeViewport]
+  );
+
   const collapseConsoleIfPortrait = useCallback(() => {
     if (!isLandscapeViewport()) {
-      setIsConsoleCollapsed(true);
+      setConsoleOverride('auto');
     }
   }, [isLandscapeViewport]);
 
-  // Keep right console open whenever vh < vw (landscape) and collapsed in portrait (vh >= vw)
+  // Keep right console open whenever vh < vw (landscape) and collapsed in portrait (vh >= vw) with zero SSR CLS
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const syncConsoleToOrientation = () => {
       const landscape = window.innerHeight < window.innerWidth;
       if (lastIsLandscapeRef.current === landscape) return;
       lastIsLandscapeRef.current = landscape;
+      setIsLandscape(landscape);
+      setConsoleOverride('auto');
       if (landscape) {
         setIsConsoleDocked(true);
-        setIsConsoleCollapsed(false);
-      } else {
-        setIsConsoleCollapsed(true);
       }
     };
     syncConsoleToOrientation();
@@ -269,13 +222,13 @@ export default function XiangqiPage() {
       setIsConsoleDocked(true);
       setConsoleDockHighlight(true);
       setTimeout(() => {
-        setIsConsoleCollapsed(!isLandscapeViewport());
+        setConsoleOverride('auto');
       }, 60);
       dockHighlightTimeoutRef.current = setTimeout(() => {
         setConsoleDockHighlight(false);
       }, 900);
     }, 340);
-  }, [isLandscapeViewport]);
+  }, []);
 
   const recordMatchOutcomeRef = useRef<((result: 'win' | 'loss' | 'draw', turnsCount: number) => void) | null>(null);
   const handleLocalGameEnd = useCallback((result: 'win' | 'loss' | 'draw', turnsCount: number) => {
@@ -799,7 +752,10 @@ export default function XiangqiPage() {
       setAuthModalOpen(true);
       throw new Error('Vui lòng đăng nhập để lưu ván cờ.');
     }
-    const { saveGameState } = await import('@/lib/firebase');
+    const [{ saveGameState }, { serializeMovesCompact }] = await Promise.all([
+      import('@/lib/firebase'),
+      import('@/lib/game-serialization')
+    ]);
     await saveGameState(user.uid, {
       name,
       gameMode: game.gameMode,
@@ -817,8 +773,9 @@ export default function XiangqiPage() {
     showToast(`Đã lưu ván cờ "${name}" lên đám mây!`);
   };
 
-  const handleResumeSavedGame = (savedGame: SavedGameData) => {
+  const handleResumeSavedGame = async (savedGame: SavedGameData) => {
     try {
+      const { replaySavedGame } = await import('@/lib/game-serialization');
       const savedVariant: GameVariant = savedGame.variant === 'jieqi' ? 'jieqi' : 'standard';
       const parsedBoard = savedGame.boardJson
         ? (JSON.parse(savedGame.boardJson) as (string | null)[][])
@@ -895,7 +852,8 @@ export default function XiangqiPage() {
     }, 60);
   }, []);
 
-  const handleSelectOpeningForNewGame = useCallback((openingId: string) => {
+  const handleSelectOpeningForNewGame = useCallback(async (openingId: string) => {
+    const { OPENING_CATALOG, OPENING_PRACTICE_PRESETS } = await import('@/lib/xiangqi-openings');
     const preset = OPENING_PRACTICE_PRESETS[openingId] ?? {
       mode: 'pve-red' as const,
       moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 4 }]
@@ -1359,7 +1317,7 @@ export default function XiangqiPage() {
         </div>
 
         {/* Slide-over backdrop when console drawer is expanded in portrait (vh >= vw) */}
-        {!isConsoleCollapsed && (isConsoleDocked || !startMenuOpen) && (
+        {consoleOverride === 'expanded' && (isConsoleDocked || !startMenuOpen) && (
           <div
             aria-hidden="true"
             onClick={() => setIsConsoleCollapsed(true)}
@@ -1370,8 +1328,10 @@ export default function XiangqiPage() {
         {/* Right Column: Docked open sidebar when vh < vw (landscape), slide-over drawer when vh >= vw (portrait) */}
         <div
           id="game-console-dock"
-          className={`flex justify-center shrink-0 rounded-xl transition-all duration-200 ease-out ${
-            isConsoleCollapsed
+          className={`flex justify-center shrink-0 rounded-xl transition-[opacity,transform,box-shadow] duration-200 ease-out ${
+            consoleOverride === 'auto'
+              ? 'xq-console-dock-auto'
+              : consoleOverride === 'collapsed'
               ? 'xq-console-dock-collapsed'
               : 'xq-console-dock-expanded'
           } ${

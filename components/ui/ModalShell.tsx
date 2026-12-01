@@ -15,6 +15,7 @@ export interface ModalShellProps {
   panelClassName?: string;
   panelRef?: React.Ref<HTMLDivElement>;
   panelStyle?: React.CSSProperties;
+  immediateVisible?: boolean;
   children: React.ReactNode;
 }
 
@@ -63,6 +64,7 @@ export function ModalShell({
   panelClassName = '',
   panelRef,
   panelStyle,
+  immediateVisible = false,
   children,
 }: ModalShellProps) {
   const internalPanelRef = useRef<HTMLDivElement | null>(null);
@@ -91,12 +93,7 @@ export function ModalShell({
       const panel = internalPanelRef.current;
       if (!panel) return;
       if (panel.contains(document.activeElement)) return;
-      const focusables = getFocusableElements(panel);
-      if (focusables.length > 0) {
-        focusables[0].focus();
-      } else {
-        panel.focus();
-      }
+      panel.focus({ preventScroll: true });
     });
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -116,7 +113,7 @@ export function ModalShell({
         const focusables = getFocusableElements(panel);
         if (focusables.length === 0) {
           e.preventDefault();
-          panel.focus();
+          panel.focus({ preventScroll: true });
           return;
         }
         const first = focusables[0];
@@ -145,7 +142,7 @@ export function ModalShell({
       document.body.style.overflow = prevOverflow;
       const opener = openerRef.current;
       if (opener && document.contains(opener)) {
-        opener.focus();
+        opener.focus({ preventScroll: true });
       }
       openerRef.current = null;
     };
@@ -160,13 +157,19 @@ export function ModalShell({
     ? 'justify-center items-start pt-14 px-4 pb-4'
     : 'justify-center items-center p-4';
 
+  const panelAnimClass = isDrawer
+    ? 'xq-drawer-panel'
+    : immediateVisible
+    ? 'xq-modal-panel-ssr'
+    : 'xq-modal-panel';
+
   const defaultPanelShape = isDrawer
-    ? `xq-drawer-panel relative h-full w-full ${SIZE_CLASSES[size]} z-10 overflow-hidden`
-    : `xq-modal-panel relative w-full ${SIZE_CLASSES[size]} z-10 overflow-hidden`;
+    ? `${panelAnimClass} relative h-full w-full ${SIZE_CLASSES[size]} z-10 overflow-hidden`
+    : `${panelAnimClass} relative w-full ${SIZE_CLASSES[size]} z-10 overflow-hidden`;
 
   return (
     <div
-      className={`xq-modal-backdrop fixed inset-0 z-50 flex ${containerLayout} bg-black/65 ${backdropClassName}`}
+      className={`${immediateVisible ? '' : 'xq-modal-backdrop '}fixed inset-0 z-50 flex ${containerLayout} bg-black/65 ${backdropClassName}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !disableClose) {
           onClose();
@@ -184,7 +187,7 @@ export function ModalShell({
         aria-label={titleId ? undefined : ariaLabel}
         tabIndex={-1}
         style={panelStyle}
-        className={`${defaultPanelShape} ${panelClassName}`}
+        className={`${defaultPanelShape} outline-none ${panelClassName}`}
       >
         {children}
       </div>

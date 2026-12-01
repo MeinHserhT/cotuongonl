@@ -169,7 +169,7 @@ export function UnifiedGameConsole({
 
   return (
     <div
-      className={`relative mx-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col transition-all duration-200 ease-out select-none overflow-hidden shrink-0 w-full ${
+      className={`relative mx-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col transition-[opacity,transform] duration-200 ease-out select-none overflow-hidden shrink-0 w-full ${
         isCollapsed
           ? 'xq-console-panel-collapsed'
           : 'xq-console-panel-expanded'

@@ -584,3 +584,82 @@ export function getOpeningBookMove(
     notes: selected.notes
   };
 }
+
+export interface OpeningPracticePreset {
+  mode: 'pve-red' | 'pve-black';
+  moves: Move[];
+}
+
+export const OPENING_PRACTICE_PRESETS: Record<string, OpeningPracticePreset> = {
+  'trung-phao': {
+    mode: 'pve-red',
+    moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 4 }]
+  },
+  'tien-nhan-chi-lo': {
+    mode: 'pve-red',
+    moves: [{ fromR: 6, fromC: 2, toR: 5, toC: 2 }]
+  },
+  'phi-tuong-cuoc': {
+    mode: 'pve-red',
+    moves: [{ fromR: 9, fromC: 6, toR: 7, toC: 4 }]
+  },
+  'khoi-ma-cuoc': {
+    mode: 'pve-red',
+    moves: [{ fromR: 9, fromC: 7, toR: 7, toC: 6 }]
+  },
+  'qua-cung-phao': {
+    mode: 'pve-red',
+    moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 3 }]
+  },
+  'si-giac-phao': {
+    mode: 'pve-red',
+    moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 5 }]
+  },
+  'thiet-hoat-xa': {
+    mode: 'pve-red',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 0, fromC: 7, toR: 2, toC: 6 },
+      { fromR: 9, fromC: 8, toR: 8, toC: 8 }
+    ]
+  },
+  'binh-phong-ma': {
+    mode: 'pve-black',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 0, fromC: 7, toR: 2, toC: 6 }
+    ]
+  },
+  'thuan-phao': {
+    mode: 'pve-black',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 2, fromC: 7, toR: 2, toC: 4 }
+    ]
+  },
+  'nghich-phao': {
+    mode: 'pve-black',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 2, fromC: 1, toR: 2, toC: 4 }
+    ]
+  },
+  'phan-cung-ma': {
+    mode: 'pve-black',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 0, fromC: 1, toR: 2, toC: 2 },
+      { fromR: 9, fromC: 7, toR: 7, toC: 6 },
+      { fromR: 2, fromC: 7, toR: 2, toC: 5 }
+    ]
+  },
+  'don-de-ma': {
+    mode: 'pve-black',
+    moves: [
+      { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+      { fromR: 0, fromC: 1, toR: 2, toC: 2 },
+      { fromR: 9, fromC: 7, toR: 7, toC: 6 },
+      { fromR: 0, fromC: 7, toR: 2, toC: 8 }
+    ]
+  }
+};

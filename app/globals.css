@@ -253,6 +253,7 @@ textarea {
     .xq-console-backdrop {
       display: block;
     }
+    .xq-console-dock-auto,
     .xq-console-dock-collapsed {
       width: var(--xq-portrait-board-w);
       max-width: 100%;
@@ -349,6 +350,7 @@ textarea {
       margin-inline: 0;
       padding: 0;
     }
+    .xq-console-dock-auto,
     .xq-console-dock-expanded {
       position: static;
       z-index: auto;
@@ -388,6 +390,7 @@ textarea {
   }
 
   @media (orientation: landscape) and (min-width: 1536px) {
+    .xq-console-dock-auto,
     .xq-console-dock-expanded {
       width: 380px;
     }
@@ -664,6 +667,15 @@ textarea {
   }
 }
 
+@keyframes xq-modal-settle {
+  from {
+    transform: translate3d(0, 10px, 0) scale(0.98);
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .xq-modal-backdrop {
   animation: xq-backdrop-in 240ms ease-out both;
 }
@@ -671,6 +683,11 @@ textarea {
 .xq-modal-panel {
   animation: xq-modal-in 280ms ease-out both;
   will-change: transform, opacity;
+}
+
+.xq-modal-panel-ssr {
+  animation: xq-modal-settle 240ms ease-out both;
+  will-change: transform;
 }
 
 .xq-drawer-panel {
@@ -686,6 +703,7 @@ textarea {
 @media (prefers-reduced-motion: reduce) {
   .xq-modal-backdrop,
   .xq-modal-panel,
+  .xq-modal-panel-ssr,
   .xq-drawer-panel,
   .xq-toast-in,
   .xq-console-dock-expanded,
