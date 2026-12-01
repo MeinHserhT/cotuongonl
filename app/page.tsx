@@ -1178,46 +1178,8 @@ export default function XiangqiPage() {
           ref={boardStageRef}
           className="w-full max-w-none xq-board-column flex flex-col items-center gap-2 sm:gap-2.5"
         >
-          {/* Portrait Top Player Block & Captured Tray */}
-          <div className="xq-only-portrait w-full flex-col items-center gap-2">
-            <div className="w-full flex justify-center">
-              <PlayerBlock
-                isActive={game.turn === (isRedAtBottom ? 'b' : 'r') && !game.isGameOver}
-                isRed={!isRedAtBottom}
-                avatarChar={!isRedAtBottom ? '帥' : '將'}
-                title={topPlayerName}
-                badgeLabel={topBadgeLabel}
-                capturedPieces={isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack}
-                timer={topTimerValue}
-                timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
-                formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
-                elo={topPlayerElo}
-                theme={game.theme}
-                isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
-                turnTimer={game.gameMode === 'online' ? socket.turnTimer : undefined}
-                moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
-                isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'b' : 'r')}
-                isAiThinking={game.isAiThinking && isTopAi}
-                gameMode={game.gameMode}
-                otherPlayerName={bottomPlayerName}
-                colorMode={colorMode}
-                orientation="horizontal"
-                className="w-full max-w-[min(100%,calc(66dvh*0.9))]"
-              />
-            </div>
-
-            <div className="w-full flex justify-center">
-              <BoardSideTray
-                pieces={isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack}
-                theme={game.theme}
-                className="w-full max-w-[min(100%,calc(66dvh*0.9))]"
-                colorMode={colorMode}
-              />
-            </div>
-          </div>
-
-          {/* Chessboard & Landscape Side Player Panels */}
-          <div className="w-full flex items-center justify-center gap-1.5 sm:gap-2.5">
+          {/* Portrait Top Player Block & Captured Tray (matches board width when vh > vw) */}
+          <div className="xq-only-portrait xq-portrait-match-board flex-col items-center gap-2">
             <PlayerBlock
               isActive={game.turn === (isRedAtBottom ? 'b' : 'r') && !game.isGameOver}
               isRed={!isRedAtBottom}
@@ -1238,9 +1200,44 @@ export default function XiangqiPage() {
               gameMode={game.gameMode}
               otherPlayerName={bottomPlayerName}
               colorMode={colorMode}
-              orientation="vertical"
-              className="xq-only-landscape"
+              orientation="horizontal"
+              className="w-full"
             />
+
+            <BoardSideTray
+              pieces={isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack}
+              theme={game.theme}
+              className="w-full"
+              colorMode={colorMode}
+            />
+          </div>
+
+          {/* Chessboard & Landscape Side Player Panels (left/right, height = board height when vh < vw) */}
+          <div className="w-full flex items-stretch justify-center xq-board-row">
+            <div className="xq-only-landscape xq-side-player-slot">
+              <PlayerBlock
+                isActive={game.turn === (isRedAtBottom ? 'b' : 'r') && !game.isGameOver}
+                isRed={!isRedAtBottom}
+                avatarChar={!isRedAtBottom ? '帥' : '將'}
+                title={topPlayerName}
+                badgeLabel={topBadgeLabel}
+                capturedPieces={isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack}
+                timer={topTimerValue}
+                timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
+                formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
+                elo={topPlayerElo}
+                theme={game.theme}
+                isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
+                turnTimer={game.gameMode === 'online' ? socket.turnTimer : undefined}
+                moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
+                isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'b' : 'r')}
+                isAiThinking={game.isAiThinking && isTopAi}
+                gameMode={game.gameMode}
+                otherPlayerName={bottomPlayerName}
+                colorMode={colorMode}
+                orientation="vertical"
+              />
+            </div>
 
             <XiangqiBoard
               boardRef={boardContainerRef}
@@ -1290,48 +1287,7 @@ export default function XiangqiPage() {
               justRevealedSquare={game.justRevealedSquare}
             />
 
-            <PlayerBlock
-              isActive={game.turn === (isRedAtBottom ? 'r' : 'b') && !game.isGameOver}
-              isRed={isRedAtBottom}
-              avatarChar={isRedAtBottom ? '帥' : '將'}
-              title={bottomPlayerName}
-              badgeLabel={bottomBadgeLabel}
-              capturedPieces={isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed}
-              timer={bottomTimerValue}
-              timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
-              formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
-              elo={bottomPlayerElo}
-              theme={game.theme}
-              isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
-              turnTimer={game.gameMode === 'online' ? socket.turnTimer : undefined}
-              moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
-              isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'r' : 'b')}
-              isAiThinking={game.isAiThinking && isBottomAi}
-              gameMode={game.gameMode}
-              otherPlayerName={topPlayerName}
-              isInspecting={game.inspectMoveIndex !== null}
-              inspectMoveIndex={game.inspectMoveIndex}
-              onExitInspect={() => game.setInspectMoveIndex(null)}
-              opponentDisconnected={socket.opponentDisconnected}
-              opponentGraceSeconds={socket.opponentGraceSeconds}
-              colorMode={colorMode}
-              orientation="vertical"
-              className="xq-only-landscape"
-            />
-          </div>
-
-          {/* Portrait Bottom Captured Tray & Player Block */}
-          <div className="xq-only-portrait w-full flex-col items-center gap-2">
-            <div className="w-full flex justify-center">
-              <BoardSideTray
-                pieces={isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed}
-                theme={game.theme}
-                className="w-full max-w-[min(100%,calc(66dvh*0.9))]"
-                colorMode={colorMode}
-              />
-            </div>
-
-            <div className="w-full flex justify-center">
+            <div className="xq-only-landscape xq-side-player-slot">
               <PlayerBlock
                 isActive={game.turn === (isRedAtBottom ? 'r' : 'b') && !game.isGameOver}
                 isRed={isRedAtBottom}
@@ -1357,10 +1313,48 @@ export default function XiangqiPage() {
                 opponentDisconnected={socket.opponentDisconnected}
                 opponentGraceSeconds={socket.opponentGraceSeconds}
                 colorMode={colorMode}
-                orientation="horizontal"
-                className="w-full max-w-[min(100%,calc(66dvh*0.9))]"
+                orientation="vertical"
               />
             </div>
+          </div>
+
+          {/* Portrait Bottom Captured Tray & Player Block (matches board width when vh > vw) */}
+          <div className="xq-only-portrait xq-portrait-match-board flex-col items-center gap-2">
+            <BoardSideTray
+              pieces={isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed}
+              theme={game.theme}
+              className="w-full"
+              colorMode={colorMode}
+            />
+
+            <PlayerBlock
+              isActive={game.turn === (isRedAtBottom ? 'r' : 'b') && !game.isGameOver}
+              isRed={isRedAtBottom}
+              avatarChar={isRedAtBottom ? '帥' : '將'}
+              title={bottomPlayerName}
+              badgeLabel={bottomBadgeLabel}
+              capturedPieces={isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed}
+              timer={bottomTimerValue}
+              timeLimit={game.gameMode === 'online' ? (socket.roomState?.timeLimit || 900) : game.timeLimit}
+              formatSec={(s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`}
+              elo={bottomPlayerElo}
+              theme={game.theme}
+              isTimerRunning={!game.isGameOver && (game.gameMode === 'online' ? ((socket.roomState?.moveHistory?.length ?? 0) > 0) : (game.timeLimit > 0 && game.moveHistory.length > 0))}
+              turnTimer={game.gameMode === 'online' ? socket.turnTimer : undefined}
+              moveTimeLimit={game.gameMode === 'online' ? (socket.roomState?.moveTimeLimit || 60) : 60}
+              isCheck={game.isCheck && game.turn === (isRedAtBottom ? 'r' : 'b')}
+              isAiThinking={game.isAiThinking && isBottomAi}
+              gameMode={game.gameMode}
+              otherPlayerName={topPlayerName}
+              isInspecting={game.inspectMoveIndex !== null}
+              inspectMoveIndex={game.inspectMoveIndex}
+              onExitInspect={() => game.setInspectMoveIndex(null)}
+              opponentDisconnected={socket.opponentDisconnected}
+              opponentGraceSeconds={socket.opponentGraceSeconds}
+              colorMode={colorMode}
+              orientation="horizontal"
+              className="w-full"
+            />
           </div>
         </div>
 
