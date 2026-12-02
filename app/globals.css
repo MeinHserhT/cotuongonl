@@ -1072,11 +1072,12 @@ textarea {
 
 /* Circular theme reveal transition.
    While the theme flips, every transition is disabled so colors swap in one frame
-   instead of each element fading at its own speed. */
+   instead of each element fading at its own speed. The day/night switch is exempt:
+   its sun → moon morph is the feedback for the click. */
 html.theme-switching,
-html.theme-switching *,
-html.theme-switching *::before,
-html.theme-switching *::after {
+html.theme-switching *:not(.daynight-switch, .daynight-switch *),
+html.theme-switching *:not(.daynight-switch, .daynight-switch *)::before,
+html.theme-switching *:not(.daynight-switch, .daynight-switch *)::after {
   transition: none !important;
 }
 
