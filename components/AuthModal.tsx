@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { ModalShell } from './ui/ModalShell';
+import { AnimatedHeight } from './ui/AnimatedHeight';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -47,7 +48,13 @@ export function AuthModal({
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorNonce, setErrorNonce] = useState(0);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const showError = (msg: string) => {
+    setErrorMsg(msg);
+    setErrorNonce((n) => n + 1);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,7 +63,7 @@ export function AuthModal({
 
     if (tab === 'forgot') {
       if (!email.trim()) {
-        setErrorMsg('Vui lòng nhập địa chỉ email của bạn.');
+        showError('Vui lòng nhập địa chỉ email của bạn.');
         return;
       }
       setLoading(true);
@@ -64,7 +71,7 @@ export function AuthModal({
         await resetPassword(email.trim());
         setSuccessMsg('Đã gửi email khôi phục mật khẩu. Vui lòng kiểm tra hộp thư đến của bạn!');
       } catch (err: unknown) {
-        setErrorMsg(err instanceof Error ? err.message : 'Không thể gửi email đặt lại mật khẩu.');
+        showError(err instanceof Error ? err.message : 'Không thể gửi email đặt lại mật khẩu.');
       } finally {
         setLoading(false);
       }
@@ -72,21 +79,21 @@ export function AuthModal({
     }
 
     if (!email.trim() || !password) {
-      setErrorMsg('Vui lòng điền đầy đủ email và mật khẩu.');
+      showError('Vui lòng điền đầy đủ email và mật khẩu.');
       return;
     }
 
     if (tab === 'register') {
       if (!displayName.trim()) {
-        setErrorMsg('Vui lòng nhập tên kỳ thủ / biệt danh hiển thị.');
+        showError('Vui lòng nhập tên kỳ thủ / biệt danh hiển thị.');
         return;
       }
       if (password.length < 6) {
-        setErrorMsg('Mật khẩu phải có ít nhất 6 ký tự.');
+        showError('Mật khẩu phải có ít nhất 6 ký tự.');
         return;
       }
       if (password !== confirmPassword) {
-        setErrorMsg('Mật khẩu xác nhận không khớp.');
+        showError('Mật khẩu xác nhận không khớp.');
         return;
       }
     }
@@ -101,7 +108,7 @@ export function AuthModal({
       onSuccess?.();
       onClose();
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Đã có lỗi xảy ra.');
+      showError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra.');
     } finally {
       setLoading(false);
     }
@@ -115,7 +122,7 @@ export function AuthModal({
       onSuccess?.();
       onClose();
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
+      showError(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
     } finally {
       setLoading(false);
     }
@@ -129,7 +136,7 @@ export function AuthModal({
       onSuccess?.();
       onClose();
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Chế độ khách thất bại.');
+      showError(err instanceof Error ? err.message : 'Chế độ khách thất bại.');
     } finally {
       setLoading(false);
     }
@@ -216,11 +223,13 @@ export function AuthModal({
         )}
       </div>
 
+      <AnimatedHeight>
       <div className="p-6">
         {errorMsg && (
           <div
+            key={errorNonce}
             role="alert"
-            className="mb-4 p-3.5 rounded-xl bg-red-950/90 border border-red-500/70 text-red-100 text-xs flex flex-col gap-2.5 shadow-md"
+            className="xq-shake mb-4 p-3.5 rounded-xl bg-red-950/90 border border-red-500/70 text-red-100 text-xs flex flex-col gap-2.5 shadow-md"
           >
             <div className="flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 text-red-300 mt-0.5" aria-hidden="true" />
@@ -455,6 +464,7 @@ export function AuthModal({
           </>
         )}
       </div>
+      </AnimatedHeight>
     </ModalShell>
   );
 }

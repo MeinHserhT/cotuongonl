@@ -349,11 +349,26 @@ export default function XiangqiPage() {
       return;
     }
 
+    const root = document.documentElement;
+    const commitTheme = () => {
+      flushSync(applyTheme);
+      root.setAttribute('data-theme', nextMode);
+      root.classList.remove('dark', 'light');
+      root.classList.add(nextMode);
+    };
+    // Swap every color in one frame: transitions are off while the new theme's styles resolve.
+    const commitThemeInstantly = () => {
+      root.classList.add('theme-switching');
+      commitTheme();
+      void root.offsetHeight;
+      requestAnimationFrame(() => root.classList.remove('theme-switching'));
+    };
+
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const target = event?.currentTarget;
 
     if (reducedMotion || !target) {
-      applyTheme();
+      commitThemeInstantly();
       return;
     }
 
@@ -373,20 +388,13 @@ export default function XiangqiPage() {
     };
 
     if (typeof docWithVT.startViewTransition === 'function') {
-      document.documentElement.classList.add('theme-switching');
-      const transition = docWithVT.startViewTransition(() => {
-        flushSync(() => {
-          applyTheme();
-        });
-        document.documentElement.setAttribute('data-theme', nextMode);
-        document.documentElement.classList.remove('dark', 'light');
-        document.documentElement.classList.add(nextMode);
-      });
+      root.classList.add('theme-switching');
+      const transition = docWithVT.startViewTransition(commitTheme);
 
       transition.ready
         .then(() => {
-          document.documentElement.classList.remove('theme-switching');
-          document.documentElement.animate(
+          root.classList.remove('theme-switching');
+          root.animate(
             {
               clipPath: [
                 `circle(0px at ${x}px ${y}px)`,
@@ -401,7 +409,7 @@ export default function XiangqiPage() {
           );
         })
         .catch(() => {
-          document.documentElement.classList.remove('theme-switching');
+          root.classList.remove('theme-switching');
         });
       return;
     }
@@ -416,7 +424,7 @@ export default function XiangqiPage() {
     overlay.style.backgroundColor = nextMode === 'light' ? '#EEF2F0' : '#120E0A';
     document.body.appendChild(overlay);
 
-    applyTheme();
+    commitThemeInstantly();
 
     const anim = overlay.animate(
       [

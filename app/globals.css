@@ -637,7 +637,7 @@ textarea {
 @keyframes xq-modal-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.96);
+    transform: translate3d(0, 6px, 0) scale(0.97);
   }
   to {
     opacity: 1;
@@ -669,7 +669,7 @@ textarea {
 
 @keyframes xq-modal-settle {
   from {
-    transform: translate3d(0, 10px, 0) scale(0.98);
+    transform: translate3d(0, 6px, 0) scale(0.97);
   }
   to {
     transform: translate3d(0, 0, 0) scale(1);
@@ -769,9 +769,11 @@ textarea {
   position: absolute;
   content: "";
   height: 100%;
-  width: 0;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
   background-color: #d0b0ff;
-  transition: 0.4s 0.4s;
+  transition: transform 0.4s 0.4s;
 }
 
 .slider:after {
@@ -788,7 +790,7 @@ textarea {
 }
 
 .switch input:checked + .slider::before {
-  width: 100%;
+  transform: scaleX(1);
 }
 
 .switch input:checked + .slider:after {
@@ -830,26 +832,22 @@ textarea {
 }
 
 @keyframes hand-left {
-  0% {
-    left: -62px;
+  0%,
+  100% {
+    transform: translate3d(0, -50%, 0);
   }
   50% {
-    left: 0px;
-  }
-  100% {
-    left: -62px;
+    transform: translate3d(62px, -50%, 0);
   }
 }
 
 @keyframes hand-right {
-  0% {
-    right: -62px;
+  0%,
+  100% {
+    transform: translate3d(0, -50%, 0);
   }
   50% {
-    right: 0px;
-  }
-  100% {
-    right: -62px;
+    transform: translate3d(-62px, -50%, 0);
   }
 }
 
@@ -1058,9 +1056,13 @@ textarea {
   transform: translate3d(-1em, 3em, 0);
 }
 
-/* Circular theme reveal transition */
+/* Circular theme reveal transition.
+   While the theme flips, every transition is disabled so colors swap in one frame
+   instead of each element fading at its own speed. */
 html.theme-switching,
-html.theme-switching * {
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
   transition: none !important;
 }
 
@@ -1076,4 +1078,111 @@ html.theme-switching * {
 
 ::view-transition-new(root) {
   z-index: 9999;
+}
+
+/* Press feedback: buttons dip to 0.97 while held.
+   Board cells and the day/night switch keep their own press behaviour. */
+button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not([data-no-press])) {
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, translate, scale, rotate;
+  transition-duration: var(--tw-duration, 150ms);
+  transition-timing-function: var(--tw-ease, cubic-bezier(0.2, 0, 0, 1));
+}
+
+button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not([data-no-press])):active {
+  scale: 0.97;
+}
+
+/* Shake on error */
+@keyframes xq-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-6px, 0, 0);
+  }
+  40% {
+    transform: translate3d(5px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-3px, 0, 0);
+  }
+  80% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+.xq-shake {
+  animation: xq-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Directional slides for tab panels */
+@keyframes xq-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes xq-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.xq-slide-in-right {
+  animation: xq-slide-in-right 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xq-slide-in-left {
+  animation: xq-slide-in-left 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Smooth height: auto (height is measured and set by AnimatedHeight) */
+.xq-animated-height {
+  overflow: hidden;
+  transition: height 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Tooltip entry; skipped when another tooltip was just open */
+@keyframes xq-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -2px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.xq-tooltip {
+  animation: xq-tooltip-in 140ms ease-out both;
+  transform-origin: top center;
+}
+
+.xq-tooltip[data-instant="true"] {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xq-shake,
+  .xq-slide-in-right,
+  .xq-slide-in-left,
+  .xq-tooltip {
+    animation: none !important;
+  }
+
+  .xq-animated-height {
+    transition: none !important;
+  }
 }
