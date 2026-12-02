@@ -118,6 +118,7 @@ export function useXiangqiGame(
   const landingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestAuthoritativeBoardRef = useRef<(string | null)[][] | null>(null);
   const isOnlineAnimatingRef = useRef<boolean>(false);
+  const lastOnlineSoundKeyRef = useRef<string | null>(null);
   const gameOverFiredRef = useRef<boolean>(false);
 
   // Piece animations & Mobile Ergonomics toggles
@@ -413,6 +414,10 @@ export function useXiangqiGame(
   // Execute Move
   const executeMove = useCallback((m: Move, isFromBot: boolean = false, isRemote: boolean = false) => {
     if (isGameOver) return;
+
+    if (!isFromBot && !isRemote) {
+      audioEngineRef.current?.unlock();
+    }
 
     if (gameMode === 'online') {
       if (!isFromBot && !isRemote) {
@@ -734,9 +739,10 @@ export function useXiangqiGame(
 
     latestAuthoritativeBoardRef.current = clonedFinal;
 
+    const onlineMoveSoundKey = `${m.fromR},${m.fromC}->${m.toR},${m.toC}:${capturedPiece ?? ''}:${revealedPiece ?? ''}:${byColor ?? ''}`;
     const movingPiece = sourceBoard[m.fromR]?.[m.fromC];
     if (!movingPiece) {
-      // Already committed or jumped position (e.g. reconnect or duplicate broadcast)
+      // Already committed or jumped position (e.g. ROOM_STATE arrived just before MOVE_BROADCAST)
       isOnlineAnimatingRef.current = false;
       boardRef.current = clonedFinal;
       setBoard(clonedFinal);
@@ -744,6 +750,14 @@ export function useXiangqiGame(
       setSelectedSquare(null);
       setValidMoves([]);
       setAnimatingPiece(null);
+      if (lastOnlineSoundKeyRef.current !== onlineMoveSoundKey) {
+        lastOnlineSoundKeyRef.current = onlineMoveSoundKey;
+        if (capturedPiece) {
+          audioEngineRef.current?.playCapture();
+        } else {
+          audioEngineRef.current?.playMove();
+        }
+      }
       return;
     }
 
@@ -830,6 +844,7 @@ export function useXiangqiGame(
       }
 
       const hapticsOn = enableHapticsRef.current;
+      lastOnlineSoundKeyRef.current = onlineMoveSoundKey;
       if (isCapture) {
         audioEngineRef.current?.playCapture();
         triggerHaptic('capture', hapticsOn);
@@ -879,6 +894,7 @@ export function useXiangqiGame(
         landingTimeoutRef.current = null;
       }
       isOnlineAnimatingRef.current = false;
+      lastOnlineSoundKeyRef.current = null;
       setAnimatingPiece(null);
       setCannonJumpAnim(null);
       setChariotChargeAnim(null);
@@ -986,6 +1002,7 @@ export function useXiangqiGame(
     }
     isOnlineAnimatingRef.current = false;
     latestAuthoritativeBoardRef.current = null;
+    lastOnlineSoundKeyRef.current = null;
     setAnimatingPiece(null);
     setCannonJumpAnim(null);
     setChariotChargeAnim(null);
