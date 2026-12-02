@@ -90,3 +90,17 @@ All pairs verified with `contrast-check.py` (`>= 4.5:1` normal text across all s
   - All chrome buttons, close icons, tabs, and switches enforce `min-h-[44px] min-w-[44px]` with `>= 8px` (`gap-2`) separation.
   - Board cells use a contiguous non-overlapping 9x10 CSS Grid (`11.111% x 10%` native `<button role="gridcell">`).
   - Console docks on `>= 1280px` (`xl:`) and slides over as an accessible drawer on `< 1280px` landscape tablets/laptops to eliminate horizontal overflow across `360px`–`1440px`.
+
+---
+
+## Component & Copy Rules
+- **One solid accent per surface (header, each panel or modal):** solid `--accent` fill is reserved for that surface's primary action (e.g. `Bắt đầu ván`, `Tìm trận`, `Đăng nhập`). Picked options, tabs and segmented controls use the selected style: `--bg-surface-active` + `--border-strong` / `--text-accent`.
+- **Nested radius:** inner radius = outer radius − padding. A `rounded-lg` (8px) container with `p-1` (4px) holds `rounded-sm` (4px) items; a `rounded-xl` (12px) container with `p-1` holds `rounded-lg` items.
+- **Numbers:** `font-mono` only for clocks, move notation, FEN and room codes. Elo, counts and percentages use the sans face with `tabular-nums`.
+- **Icons:** `lucide-react` only, `w-4 h-4` on rows and buttons, `w-3.5 h-3.5` inline with `text-xs` labels. Leading icons are `--text-secondary`; accent colour marks state, not decoration. No icons on section labels.
+- **Copy:** Vietnamese sentence case (`Chọn chế độ chơi`, not `Chọn Chế Độ Chơi`); proper nouns such as `Cờ Ngửa`, `Cờ Úp`, `Đỏ`, `Đen` keep their capitals. No `UPPERCASE` tracking labels, no trailing colons on form labels, no exclamation marks in toasts, no parentheticals that repeat what the control already shows.
+- **Badges:** only for state the user can't otherwise see (e.g. `Xếp hạng` on a room). Never for "selected" — the selected style already says it.
+- **Grouping:** separate groups with space (`gap-5`), not rules; keep items inside a group at `gap-2`.
+- **Headlines:** `h1`–`h4` use `text-wrap: balance`, paragraphs `text-wrap: pretty`.
+- **Loading:** lists show static `.xq-skeleton` rows shaped like the content; buttons keep their label and add a spinner (`Đang đăng nhập…`).
+- **Feedback motion:** confirmations (copied, saved) use `.xq-pop`; errors use `.xq-shake`. Both are disabled under `prefers-reduced-motion: reduce`.

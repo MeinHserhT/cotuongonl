@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Check, Copy, Flame, Loader2 } from 'lucide-react';
+import { Check, Copy, Loader2 } from 'lucide-react';
 import { GameVariant } from '@/lib/xiangqi-types';
 import { VariantEloTabs } from '../VariantEloTabs';
 
@@ -39,10 +39,9 @@ export const RankedMatchTab: React.FC<RankedMatchTabProps> = ({
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-accent)]">
-          <Flame className="w-4 h-4" aria-hidden="true" />
-          <span>Chọn Thể Loại Đấu Xếp Hạng &amp; Điểm Elo Riêng</span>
-        </div>
+        <span className="block text-xs font-semibold text-[var(--text-secondary)]">
+          Thể loại cờ
+        </span>
 
         <VariantEloTabs
           selectedVariant={rankedVariant}
@@ -59,7 +58,7 @@ export const RankedMatchTab: React.FC<RankedMatchTabProps> = ({
           htmlFor="lobby-ranked-player-name"
           className="block text-xs font-semibold text-[var(--text-secondary)]"
         >
-          Tên hiển thị thi đấu
+          Tên hiển thị
         </label>
         <input
           id="lobby-ranked-player-name"
@@ -81,24 +80,14 @@ export const RankedMatchTab: React.FC<RankedMatchTabProps> = ({
           <>
             <span className="flex items-center justify-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              <span>
-                {`Đang Tìm Đối Thủ ${rankedVariant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}... (${searchTimerLabel})`}
-              </span>
+              <span>Đang tìm đối thủ…</span>
+              <span className="tabular-nums">{searchTimerLabel}</span>
             </span>
-            <span className="text-xs font-medium opacity-90">
-              {waitingRoomCode
-                ? `Bàn chờ #${waitingRoomCode} · Đang ghép đối thủ trên máy chủ (Nhấn để Hủy)`
-                : 'Đang phát tín hiệu lên máy chủ ghép trận... (Nhấn để Hủy)'}
-            </span>
+            <span className="text-xs font-medium opacity-90">Nhấn để hủy</span>
           </>
         ) : (
           <span className="flex items-center justify-center gap-2">
-            <Flame className="w-4 h-4" aria-hidden="true" />
-            <span>
-              {rankedVariant === 'jieqi'
-                ? `Tìm Trận Đấu Xếp Hạng Cờ Úp (${eloJieqi} Elo)`
-                : `Tìm Trận Đấu Xếp Hạng Cờ Ngửa (${eloStandard} Elo)`}
-            </span>
+            <span>Tìm trận {rankedVariant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}</span>
           </span>
         )}
       </button>
@@ -112,9 +101,7 @@ export const RankedMatchTab: React.FC<RankedMatchTabProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-bold text-[var(--text-success)]">
               <span>
-                {waitingRoomCode
-                  ? `Hàng chờ máy chủ hoạt động · Mã bàn: #${waitingRoomCode}`
-                  : 'Đang đồng bộ hàng chờ máy chủ...'}
+                {waitingRoomCode ? `Đang chờ ở bàn #${waitingRoomCode}` : 'Đang vào hàng chờ…'}
               </span>
             </div>
             {waitingRoomCode && (
@@ -124,11 +111,11 @@ export const RankedMatchTab: React.FC<RankedMatchTabProps> = ({
                 className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-bold flex items-center gap-1 shrink-0"
               >
                 {copiedCode ? (
-                  <Check className="w-3.5 h-3.5 text-[var(--text-success)]" aria-hidden="true" />
+                  <Check className="xq-pop w-3.5 h-3.5 text-[var(--text-success)]" aria-hidden="true" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                <span>{copiedCode ? 'Đã chép mã' : `Chép mã #${waitingRoomCode}`}</span>
+                <span>{copiedCode ? 'Đã chép' : 'Chép mã'}</span>
               </button>
             )}
           </div>

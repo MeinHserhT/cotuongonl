@@ -262,7 +262,7 @@ export function UnifiedGameConsole({
                 role="tab"
                 aria-selected={activeTab === 'controls'}
                 onClick={() => setActiveTab('controls')}
-                className={`min-h-[38px] px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                className={`min-h-[38px] px-2.5 py-1.5 rounded-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   activeTab === 'controls'
                     ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -277,7 +277,7 @@ export function UnifiedGameConsole({
                 role="tab"
                 aria-selected={activeTab === 'moves'}
                 onClick={() => setActiveTab('moves')}
-                className={`min-h-[38px] px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                className={`min-h-[38px] px-2.5 py-1.5 rounded-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   activeTab === 'moves'
                     ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -293,7 +293,7 @@ export function UnifiedGameConsole({
                   role="tab"
                   aria-selected={activeTab === 'chat'}
                   onClick={() => setActiveTab('chat')}
-                  className={`min-h-[38px] px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  className={`min-h-[38px] px-2.5 py-1.5 rounded-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     activeTab === 'chat'
                       ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -403,7 +403,7 @@ export function UnifiedGameConsole({
                   type="button"
                   onClick={onUndo}
                   disabled={!canUndo}
-                  className="w-full min-h-[44px] py-2 px-2.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="w-full min-h-[44px] py-2 px-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center gap-1 whitespace-nowrap shrink-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
                   <span className="truncate">Hoãn nước</span>
@@ -413,7 +413,7 @@ export function UnifiedGameConsole({
                   type="button"
                   onClick={onResign}
                   disabled={!canResign}
-                  className={`w-full min-h-[44px] py-2 px-2.5 rounded-lg border text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  className={`w-full min-h-[44px] py-2 px-2 rounded-lg border text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
                     isDark
                       ? 'border-red-500/50 bg-red-950/40 text-red-200 hover:bg-red-950/70'
                       : 'border-red-300 bg-red-50 text-[#991B1B] hover:bg-red-100'
@@ -426,7 +426,7 @@ export function UnifiedGameConsole({
                 <button
                   type="button"
                   onClick={onNewGame}
-                  className="w-full min-h-[44px] py-2 px-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="w-full min-h-[44px] py-2 px-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors flex items-center justify-center gap-1 whitespace-nowrap shrink-0"
                 >
                   <Swords className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">Ván mới</span>
@@ -447,7 +447,7 @@ export function UnifiedGameConsole({
                       <button
                         type="button"
                         onClick={onExitInspect}
-                        className="min-h-[36px] text-xs px-2.5 py-1 rounded-lg font-mono font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] transition-colors"
+                        className="min-h-[36px] text-xs px-2.5 py-1 rounded-lg font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] transition-colors"
                       >
                         Về hiện tại
                       </button>
@@ -511,7 +511,7 @@ export function UnifiedGameConsole({
                       title="Sao chép FEN"
                     >
                       {copiedFen ? (
-                        <Check className="w-3.5 h-3.5 text-[var(--text-success)]" aria-hidden="true" />
+                        <Check className="xq-pop w-3.5 h-3.5 text-[var(--text-success)]" aria-hidden="true" />
                       ) : (
                         <Copy className="w-3.5 h-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
                       )}
@@ -523,7 +523,7 @@ export function UnifiedGameConsole({
                   {pairedMoves.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center p-4 text-center gap-2">
                       <div className="text-xs font-sans font-semibold text-[var(--text-primary)]">
-                        {variant === 'jieqi' ? 'Ván Đấu Cờ Úp' : 'Ván Đấu Cờ Ngửa'}
+                        {variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}
                         <span aria-hidden="true"> · </span>
                         <span className="font-mono tabular-nums">
                           {variant === 'jieqi' ? eloJq : eloStd} Elo

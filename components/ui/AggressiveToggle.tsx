@@ -54,7 +54,7 @@ export const AggressiveToggle: React.FC<AggressiveToggleProps> = ({
           <svg viewBox="0 0 24 24" fill="none">
             <path
               d="M0 9H13V15C13 15.2761 12.7761 15.5 12.5 15.5H0V9Z"
-              fill="#3B82F6"
+              fill="currentColor"
             />
             <path
               d="M13.5 9H21C21.5523 9 22 9.44772 22 10V15C22 15.5523 21.5523 16 21 16H17.5C15.2909 16 13.5 14.2091 13.5 12V9Z"
@@ -75,7 +75,7 @@ export const AggressiveToggle: React.FC<AggressiveToggleProps> = ({
           <svg viewBox="0 0 24 24" fill="none">
             <path
               d="M24 9H11V15C11 15.2761 11.2239 15.5 11.5 15.5H24V9Z"
-              fill="#3B82F6"
+              fill="currentColor"
             />
             <path
               d="M10.5 9H3C2.44772 9 2 9.44772 2 10V15C2 15.5523 2.44772 16 3 16H6.5C8.70914 16 10.5 14.2091 10.5 12V9Z"

@@ -1,14 +1,7 @@
 'use client';
 
 import React from 'react';
-import {
-  Globe,
-  Users,
-  Bot,
-  Trophy,
-  User,
-  Shuffle,
-} from 'lucide-react';
+import { Globe, Users, Trophy, User } from 'lucide-react';
 import { BotDifficulty } from '@/lib/xiangqi-types';
 import { VariantEloTabs, VariantEloSummary } from './VariantEloTabs';
 
@@ -56,65 +49,54 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
   const eloJq = eloJieqi || 1200;
   const isPvE = Boolean(gameMode?.startsWith('pve'));
 
+  // One solid accent per screen belongs to the primary CTA; picked options use the quieter selected style.
+  const optionClass = (selected: boolean) =>
+    `min-h-[44px] py-2 px-2 rounded-lg border text-sm font-semibold transition-colors flex items-center justify-center gap-2 whitespace-nowrap ${
+      selected
+        ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
+        : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+    }`;
+  const groupLabelClass = 'text-xs font-semibold text-[var(--text-secondary)]';
+
   return (
-    <div className="flex flex-col gap-3 select-none">
+    <div className="@container flex flex-col gap-5 select-none">
       {!hideModeButtons && (
-        <div className="space-y-2 shrink-0">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-tight text-[var(--text-secondary)]">
-              Chế độ thi đấu
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              aria-pressed={gameMode === 'online'}
-              onClick={onSelectOnline}
-              className={`min-h-[44px] py-2.5 px-3 rounded-lg border text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
-                gameMode === 'online'
-                  ? 'bg-[var(--accent)] text-[var(--text-inverse)] border-[var(--border-strong)] font-bold'
-                  : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
-              }`}
-            >
-              <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">Đấu Trực Tuyến</span>
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={gameMode === 'pvp'}
-              onClick={onSelectPvP}
-              className={`min-h-[44px] py-2.5 px-3 rounded-lg border text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
-                gameMode === 'pvp'
-                  ? 'bg-[var(--accent)] text-[var(--text-inverse)] border-[var(--border-strong)] font-bold'
-                  : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
-              }`}
-            >
-              <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">Đấu 2 Người</span>
-            </button>
-          </div>
-
-          <div className="space-y-1.5 pt-0.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
-                <Bot className="w-3.5 h-3.5 text-[var(--text-accent)] shrink-0" aria-hidden="true" />
-                <span>Đấu Với Máy (Chọn bên cầm quân)</span>
-              </span>
+        <>
+          <div className="flex flex-col gap-2">
+            <span className={groupLabelClass}>Chế độ</span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={gameMode === 'online'}
+                onClick={onSelectOnline}
+                className={optionClass(gameMode === 'online')}
+              >
+                <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">Trực tuyến</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={gameMode === 'pvp'}
+                onClick={onSelectPvP}
+                className={optionClass(gameMode === 'pvp')}
+              >
+                <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">2 người</span>
+              </button>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className={groupLabelClass}>Đấu với máy</span>
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 aria-pressed={gameMode === 'pve-red'}
                 onClick={() => onSelectPvE('pve-red')}
-                className={`min-h-[44px] py-2 px-2 rounded-lg border text-xs font-semibold transition-colors text-center ${
-                  gameMode === 'pve-red'
-                    ? 'bg-[var(--accent)] text-[var(--text-inverse)] border-[var(--border-strong)] font-bold'
-                    : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
-                }`}
+                className={optionClass(gameMode === 'pve-red')}
+                title="Cầm quân Đỏ, đi trước"
               >
-                Cầm Đỏ (Tiên)
+                Cầm Đỏ
               </button>
               <button
                 type="button"
@@ -122,75 +104,62 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
                   const randomSide = Math.random() < 0.5 ? 'pve-red' : 'pve-black';
                   onSelectPvE(randomSide);
                 }}
-                className="min-h-[44px] py-2 px-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold transition-colors flex items-center justify-center gap-1"
+                className={optionClass(false)}
                 title="Chọn ngẫu nhiên bên Đỏ hoặc Đen"
               >
-                <Shuffle className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-                <span>Ngẫu nhiên</span>
+                Ngẫu nhiên
               </button>
               <button
                 type="button"
                 aria-pressed={gameMode === 'pve-black'}
                 onClick={() => onSelectPvE('pve-black')}
-                className={`min-h-[44px] py-2 px-2 rounded-lg border text-xs font-semibold transition-colors text-center ${
-                  gameMode === 'pve-black'
-                    ? 'bg-[var(--accent)] text-[var(--text-inverse)] border-[var(--border-strong)] font-bold'
-                    : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
-                }`}
+                className={optionClass(gameMode === 'pve-black')}
+                title="Cầm quân Đen, đi sau"
               >
-                Cầm Đen (Hậu)
+                Cầm Đen
               </button>
             </div>
-          </div>
 
-          {isPvE && (
-            <div className="pt-1 space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[var(--text-secondary)]">
-                  Cấp độ AI
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
+            {isPvE && (
+              <div className="grid grid-cols-2 @sm:grid-cols-4 gap-1 p-1 mt-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
                 {[
-                  { id: 'easy' as const, label: 'Nhập môn', desc: 'Dành cho người mới tập chơi (Dễ)' },
-                  { id: 'medium' as const, label: 'Cơ bản', desc: 'Phong trào cơ bản (Vừa)' },
-                  { id: 'hard' as const, label: 'Cao thủ', desc: 'Trình độ cao thủ (Khó)' },
-                  { id: 'master' as const, label: 'Kiện Tướng', desc: 'Cực hạn Kiện Tướng (Cao)' },
+                  { id: 'easy' as const, label: 'Nhập môn', desc: 'Dành cho người mới tập chơi' },
+                  { id: 'medium' as const, label: 'Cơ bản', desc: 'Trình độ phong trào' },
+                  { id: 'hard' as const, label: 'Cao thủ', desc: 'Trình độ cao thủ' },
+                  { id: 'master' as const, label: 'Kiện tướng', desc: 'Mạnh nhất' },
                 ].map((d) => (
                   <button
                     key={d.id}
                     type="button"
                     aria-pressed={difficulty === d.id}
+                    aria-label={`Độ khó: ${d.label}`}
                     onClick={() => onChangeDifficulty(d.id)}
-                    className={`min-h-[44px] py-2 px-2 rounded-lg text-center transition-colors whitespace-nowrap shrink-0 text-xs font-medium ${
+                    className={`min-h-[44px] py-2 px-1 rounded-sm text-center transition-colors whitespace-nowrap text-xs ${
                       difficulty === d.id
-                        ? 'bg-[var(--accent)] text-[var(--text-inverse)] font-bold shadow-2xs'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+                        ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold shadow-2xs'
+                        : 'font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
                     }`}
                     title={d.desc}
                   >
-                    <span className="truncate block">{d.label}</span>
+                    {d.label}
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </>
       )}
 
-      <div className="pt-2.5 border-t border-[var(--border-default)] flex flex-col gap-2 shrink-0">
+      <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold tracking-tight text-[var(--text-secondary)]">
-            Thể loại cờ &amp; Hệ số Elo
-          </span>
+          <span className={groupLabelClass}>Thể loại cờ</span>
 
           <div className="flex items-center gap-1.5 shrink-0">
             {onOpenProfile && (
               <button
                 type="button"
                 onClick={onOpenProfile}
-                className="min-h-[44px] px-2.5 py-1.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-medium transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
+                className="min-h-[44px] px-2.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap"
               >
                 <User className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Hồ sơ</span>
@@ -200,10 +169,10 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
               <button
                 type="button"
                 onClick={onOpenLeaderboard}
-                className="min-h-[44px] px-2.5 py-1.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-accent)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
+                className="min-h-[44px] px-2.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Trophy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Bảng xếp hạng</span>
+                <span>Xếp hạng</span>
               </button>
             )}
           </div>

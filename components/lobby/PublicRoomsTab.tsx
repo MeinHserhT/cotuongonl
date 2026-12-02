@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Clock, Eye, Loader2, RefreshCw, Users } from 'lucide-react';
+import { Eye, RefreshCw, Users } from 'lucide-react';
 import { PublicRoomSummary } from '@/lib/multiplayer-types';
 
 interface PublicRoomsTabProps {
@@ -24,7 +24,7 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] gap-2">
-        <span>Các bàn cờ đang mở tìm đối thủ hoặc đang thi đấu:</span>
+        <span>Phòng đang mở</span>
         <button
           type="button"
           onClick={onRefreshRooms}
@@ -37,13 +37,21 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
       </div>
 
       {isLoadingRooms ? (
-        <div
-          className="py-12 flex flex-col items-center justify-center text-center space-y-2 text-[var(--text-muted)] text-xs"
-          role="status"
-          aria-live="polite"
-        >
-          <Loader2 className="w-6 h-6 animate-spin text-[var(--text-accent)]" aria-hidden="true" />
-          <span>Đang tải danh sách phòng chờ...</span>
+        <div className="space-y-2.5" role="status" aria-live="polite">
+          <span className="sr-only">Đang tải danh sách phòng…</span>
+          {Array.from({ length: 3 }, (_, i) => (
+            <div
+              key={i}
+              aria-hidden="true"
+              className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] flex items-center justify-between gap-3"
+            >
+              <div className="space-y-2">
+                <span className="xq-skeleton block h-3.5 w-32" />
+                <span className="xq-skeleton block h-3 w-44" />
+              </div>
+              <span className="xq-skeleton block h-11 w-20 rounded-lg" />
+            </div>
+          ))}
         </div>
       ) : publicRooms.length > 0 ? (
         <div className="space-y-2.5">
@@ -59,22 +67,18 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
                     <span className="font-bold text-sm truncate text-[var(--text-primary)]">
                       {room.hostName}
                     </span>
-                    <span className="text-[11px] px-1.5 py-0.5 rounded font-semibold border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)]">
-                      {room.variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}
-                    </span>
-                    <span className="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-accent)] font-bold">
+                    <span className="text-xs tabular-nums text-[var(--text-secondary)]">
                       {room.hostElo} Elo
                     </span>
                     {room.isRanked && (
-                      <span className="text-[11px] px-1.5 py-0.5 rounded border border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold">
-                        Xếp Hạng
+                      <span className="text-[11px] px-1.5 py-0.5 rounded border border-[var(--border-strong)] text-[var(--text-accent)] font-semibold">
+                        Xếp hạng
                       </span>
                     )}
                   </div>
                   <div className="flex items-center flex-wrap gap-2 text-xs text-[var(--text-muted)]">
-                    <span className="flex items-center gap-1 font-mono tabular-nums text-[var(--text-secondary)] font-semibold">
-                      <Clock className="w-3 h-3 text-[var(--text-accent)]" aria-hidden="true" />
-                      15 phút · 60s/nước
+                    <span className="tabular-nums">
+                      {room.variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'} · 15 phút · 60s/nước
                     </span>
                     <span>·</span>
                     {isFull ? (
@@ -83,7 +87,7 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
                       </span>
                     ) : (
                       <span className="text-[var(--text-secondary)] font-medium">
-                        Bốc thăm màu quân (50/50)
+                        Còn 1 chỗ
                       </span>
                     )}
                   </div>
@@ -108,7 +112,7 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
                     className="min-h-[44px] min-w-[44px] py-2 px-2.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
                     title="Vào xem trận đấu với tư cách khán giả"
                   >
-                    <Eye className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
+                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                     <span className="hidden sm:inline">Xem</span>
                   </button>
                 </div>
@@ -122,9 +126,9 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
             <Users className="w-6 h-6" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <p className="text-sm font-bold text-[var(--text-primary)]">Chưa có phòng công khai nào</p>
+            <p className="text-sm font-bold text-[var(--text-primary)]">Chưa có phòng nào đang mở</p>
             <p className="text-xs max-w-xs text-[var(--text-secondary)]">
-              Tạo bàn cờ mới hoặc vào hàng chờ Xếp Hạng để ghép trận ngay.
+              Tạo phòng mới hoặc vào hàng chờ xếp hạng.
             </p>
           </div>
           <button
@@ -132,7 +136,7 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
             onClick={onSwitchToCreate}
             className="min-h-[44px] py-2 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)] text-xs font-bold transition-colors hover:bg-[var(--bg-surface-subtle)]"
           >
-            Tạo bàn cờ ngay
+            Tạo phòng
           </button>
         </div>
       )}

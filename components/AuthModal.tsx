@@ -162,21 +162,18 @@ export function AuthModal({
           <X className="w-5 h-5" aria-hidden="true" />
         </button>
 
-        <div className="flex items-center gap-3 pr-10">
-          <div className="w-10 h-10 rounded-xl bg-[var(--accent)] flex items-center justify-center font-piece text-2xl text-[var(--text-inverse)] shadow-md">
-            帥
-          </div>
-          <div>
-            <h2
-              id="auth-modal-title"
-              className="text-lg font-heading font-bold text-[var(--text-primary)] tracking-wide"
-            >
-              {tab === 'login' ? 'Đăng Nhập Kỳ Thủ' : tab === 'register' ? 'Đăng Ký Tài Khoản' : 'Khôi Phục Mật Khẩu'}
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Lưu lại tiến trình trận đấu, điểm Elo và bảng xếp hạng
-            </p>
-          </div>
+        <div className="pr-10 space-y-1">
+          <h2
+            id="auth-modal-title"
+            className="text-xl font-heading font-bold text-[var(--text-primary)]"
+          >
+            {tab === 'login' ? 'Đăng nhập' : tab === 'register' ? 'Tạo tài khoản' : 'Khôi phục mật khẩu'}
+          </h2>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {tab === 'forgot'
+              ? 'Nhập email, chúng tôi sẽ gửi link đặt lại mật khẩu.'
+              : 'Lưu Elo, lịch sử ván đấu và tên trên bảng xếp hạng.'}
+          </p>
         </div>
 
         {tab !== 'forgot' && (
@@ -193,14 +190,14 @@ export function AuthModal({
                 setTab('login');
                 setErrorMsg(null);
               }}
-              className={`flex-1 min-h-[44px] py-2 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+              className={`flex-1 min-h-[44px] py-2 text-xs font-semibold rounded-sm transition-colors flex items-center justify-center gap-1.5 ${
                 tab === 'login'
-                  ? 'bg-[var(--accent)] text-[var(--text-inverse)] shadow-sm'
+                  ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] shadow-2xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Đăng Nhập</span>
+              <span>Đăng nhập</span>
             </button>
             <button
               type="button"
@@ -210,14 +207,14 @@ export function AuthModal({
                 setTab('register');
                 setErrorMsg(null);
               }}
-              className={`flex-1 min-h-[44px] py-2 text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+              className={`flex-1 min-h-[44px] py-2 text-xs font-semibold rounded-sm transition-colors flex items-center justify-center gap-1.5 ${
                 tab === 'register'
-                  ? 'bg-[var(--accent)] text-[var(--text-inverse)] shadow-sm'
+                  ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] shadow-2xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Đăng Ký</span>
+              <span>Đăng ký</span>
             </button>
           </div>
         )}
@@ -240,7 +237,7 @@ export function AuthModal({
               errorMsg.includes('Google') ||
               errorMsg.includes('Firebase')) && (
               <div className="pt-2 border-t border-red-800/60 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] text-amber-200 font-medium">Giải pháp nhanh không cần tài khoản Google:</span>
+                <span className="text-[11px] text-amber-200 font-medium">Không cần tài khoản Google:</span>
                 <button
                   type="button"
                   onClick={handleGuestAuth}
@@ -248,7 +245,7 @@ export function AuthModal({
                   className="px-3 py-1.5 rounded-lg bg-[#D97706] hover:bg-[#F59E0B] text-[#120E0A] text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
                 >
                   <UserIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Vào chơi ngay với Khách</span>
+                  <span>Chơi với tư cách khách</span>
                 </button>
               </div>
             )}
@@ -273,7 +270,7 @@ export function AuthModal({
                 htmlFor="auth-display-name"
                 className="block text-xs font-semibold text-[var(--text-secondary)] mb-1"
               >
-                Tên kỳ thủ / Biệt danh hiển thị:
+                Tên hiển thị
               </label>
               <div className="relative">
                 <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -283,7 +280,7 @@ export function AuthModal({
                   required
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Ví dụ: Quang Trung, Kỳ Vương..."
+                  placeholder="Ví dụ: Quang Trung"
                   className="w-full pl-9 pr-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border border-[var(--border-interactive)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] transition-colors"
                 />
               </div>
@@ -295,7 +292,7 @@ export function AuthModal({
               htmlFor="auth-email"
               className="block text-xs font-semibold text-[var(--text-secondary)] mb-1"
             >
-              Địa chỉ Email:
+              Email
             </label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -318,7 +315,7 @@ export function AuthModal({
                   htmlFor="auth-password"
                   className="text-xs font-semibold text-[var(--text-secondary)]"
                 >
-                  Mật khẩu:
+                  Mật khẩu
                 </label>
                 {tab === 'login' && (
                   <button
@@ -364,7 +361,7 @@ export function AuthModal({
                 htmlFor="auth-confirm-password"
                 className="block text-xs font-semibold text-[var(--text-secondary)] mb-1"
               >
-                Xác nhận mật khẩu:
+                Nhập lại mật khẩu
               </label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
@@ -386,15 +383,16 @@ export function AuthModal({
             disabled={loading}
             className="w-full mt-2 py-2.5 rounded-lg font-bold text-sm bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-60"
           >
-            {loading ? (
-              <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-            ) : tab === 'login' ? (
-              <span>Đăng Nhập</span>
-            ) : tab === 'register' ? (
-              <span>Hoàn Tất Đăng Ký</span>
-            ) : (
-              <span>Gửi Email Khôi Phục</span>
+            {loading && (
+              <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />
             )}
+            <span>
+              {tab === 'login'
+                ? loading ? 'Đang đăng nhập…' : 'Đăng nhập'
+                : tab === 'register'
+                ? loading ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'
+                : loading ? 'Đang gửi…' : 'Gửi link đặt lại'}
+            </span>
           </button>
         </form>
 
@@ -408,7 +406,7 @@ export function AuthModal({
             }}
             className="w-full mt-3 py-1.5 text-xs text-center text-[var(--text-secondary)] hover:text-[var(--text-accent)] transition-colors"
           >
-            Quay lại Đăng Nhập
+            Quay lại đăng nhập
           </button>
         )}
 
@@ -418,8 +416,8 @@ export function AuthModal({
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-[var(--border-default)]" />
               </div>
-              <span className="relative px-3 bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] font-medium uppercase tracking-wider">
-                Hoặc đăng nhập nhanh
+              <span className="relative px-3 bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] font-medium">
+                hoặc
               </span>
             </div>
 
@@ -458,7 +456,7 @@ export function AuthModal({
                 className="w-full py-2.5 px-3 rounded-lg border border-dashed border-[var(--border-interactive)] hover:bg-[var(--bg-surface-active)] bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-medium flex items-center justify-center gap-1.5 transition-all disabled:opacity-60"
               >
                 <UserIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Chơi nhanh với tài khoản Khách (Ẩn danh)</span>
+                <span>Chơi với tư cách khách</span>
               </button>
             </div>
           </>

@@ -8,16 +8,13 @@ import {
   Zap,
   Sun,
   Moon,
-  Palette,
   HelpCircle,
-  Sliders,
   Check,
   Smartphone,
   BookOpen,
   Swords,
   Layers,
   ChevronRight,
-  Clock,
   RotateCw
 } from 'lucide-react';
 import { BoardTheme } from '@/lib/xiangqi-types';
@@ -119,9 +116,8 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
     >
       <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
         <div className="flex items-center gap-2">
-          <Sliders className="w-4 h-4 text-[var(--text-accent)]" aria-hidden="true" />
-          <h2 id="settings-menu-title" className="font-heading font-semibold text-sm tracking-tight">
-            Cài Đặt Trận Đấu
+          <h2 id="settings-menu-title" className="font-heading font-semibold text-base tracking-tight">
+            Cài đặt
           </h2>
         </div>
         <button
@@ -136,14 +132,9 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
 
       <div className="px-4 py-2 divide-y divide-[var(--border-default)] max-h-[80dvh] overflow-y-auto overscroll-contain">
         <div className="py-2.5 space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-[var(--text-secondary)]">
-              Thể loại cờ
-            </span>
-            <span className="font-semibold text-[var(--text-primary)]">
-              {variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}
-            </span>
-          </div>
+          <span className="block text-xs font-medium text-[var(--text-secondary)]">
+            Thể loại cờ
+          </span>
 
           <div className="grid grid-cols-2 gap-1 p-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
             <button
@@ -152,7 +143,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
               onClick={() => {
                 if (variant !== 'standard') onToggleVariant?.();
               }}
-              className={`min-h-[44px] py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] py-2 px-2.5 rounded-sm flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors whitespace-nowrap ${
                 variant === 'standard'
                   ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] shadow-2xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -168,7 +159,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
               onClick={() => {
                 if (variant !== 'jieqi') onToggleVariant?.();
               }}
-              className={`min-h-[44px] py-2 px-2.5 rounded-lg flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] py-2 px-2.5 rounded-sm flex items-center justify-center gap-1.5 font-semibold text-xs transition-colors whitespace-nowrap ${
                 variant === 'jieqi'
                   ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] shadow-2xs'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -182,12 +173,9 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
 
         {gameMode !== 'online' && onChangeTimeLimit && (
           <div className="py-2.5 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs">
-              <Clock className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
-              <span className="font-medium text-[var(--text-secondary)]">
-                Thời gian ván đấu (Đấu Máy / 2 Người)
-              </span>
-            </div>
+            <span className="block text-xs font-medium text-[var(--text-secondary)]">
+              Thời gian ván
+            </span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {LOCAL_TIME_OPTIONS.map((opt) => {
                 const isSelected = timeLimit === opt.seconds;
@@ -197,9 +185,9 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => onChangeTimeLimit(opt.seconds)}
-                    className={`min-h-[44px] py-1.5 px-2 rounded-lg border text-xs font-semibold transition-colors ${
+                    className={`min-h-[44px] py-1.5 px-2 rounded-lg border text-xs font-semibold tabular-nums transition-colors ${
                       isSelected
-                        ? 'bg-[var(--accent)] border-[var(--border-strong)] text-[var(--text-inverse)]'
+                        ? 'bg-[var(--bg-surface-active)] border-[var(--border-strong)] text-[var(--text-accent)]'
                         : 'bg-[var(--bg-surface-subtle)] border-[var(--border-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
                     }`}
                   >
@@ -215,8 +203,8 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
           {gameMode === 'pvp' && onToggleAutoFlip && (
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <RotateCw className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-                <span className="text-xs font-medium">Tự xoay bàn (2 người)</span>
+                <RotateCw className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+                <span className="text-xs font-medium">Tự xoay bàn khi đổi lượt</span>
               </div>
               <AggressiveToggle
                 checked={autoFlip}
@@ -233,7 +221,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
               {isMuted ? (
                 <VolumeX className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
               ) : (
-                <Volume2 className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                <Volume2 className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
               )}
               <span className="text-xs font-medium">Âm thanh</span>
             </div>
@@ -248,7 +236,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <Zap className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+              <Zap className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
               <span className="text-xs font-medium">Hiệu ứng ăn cờ</span>
             </div>
             <AggressiveToggle
@@ -263,7 +251,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
           {onToggleHaptics && (
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Smartphone className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                <Smartphone className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
                 <span className="text-xs font-medium">Rung phản hồi</span>
               </div>
               <AggressiveToggle
@@ -279,7 +267,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
           {onToggleWakeLock && (
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Sun className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                <Sun className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
                 <span className="text-xs font-medium">Giữ sáng màn hình</span>
               </div>
               <AggressiveToggle
@@ -295,11 +283,11 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               {isDark ? (
-                <Moon className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                <Moon className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
               ) : (
-                <Sun className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                <Sun className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
               )}
-              <span className="text-xs font-medium">Giao diện Sáng / Tối</span>
+              <span className="text-xs font-medium">Giao diện tối</span>
             </div>
             <DayNightSwitch
               isDark={isDark}
@@ -310,12 +298,9 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
         </div>
 
         <div className="py-2.5 space-y-2">
-          <div className="flex items-center gap-1.5 text-xs">
-            <Palette className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
-            <span className="font-medium text-[var(--text-secondary)]">
-              Mặt bàn cờ
-            </span>
-          </div>
+          <span className="block text-xs font-medium text-[var(--text-secondary)]">
+            Mặt bàn cờ
+          </span>
 
           <div className="grid grid-cols-2 gap-1.5">
             {themeOptions.map((opt) => {
@@ -354,11 +339,11 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                   onClose();
                   onOpenOpeningBook();
                 }}
-                className="w-full px-2.5 py-2.5 rounded-lg flex items-center justify-between text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+                className="w-[calc(100%+1.25rem)] -mx-2.5 min-h-[44px] px-2.5 py-2.5 rounded-lg flex items-center justify-between text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
               >
                 <span className="flex items-center gap-2">
-                  <BookOpen className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
-                  <span>Cẩm Nang Khai Cuộc</span>
+                  <BookOpen className="w-4 h-4 text-[var(--text-secondary)]" aria-hidden="true" />
+                  <span>Cẩm nang khai cuộc</span>
                 </span>
                 <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
               </button>
@@ -371,11 +356,11 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                   onClose();
                   onOpenRules();
                 }}
-                className="w-full px-2.5 py-2.5 rounded-lg flex items-center justify-between text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+                className="w-[calc(100%+1.25rem)] -mx-2.5 min-h-[44px] px-2.5 py-2.5 rounded-lg flex items-center justify-between text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
               >
                 <span className="flex items-center gap-2">
-                  <HelpCircle className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
-                  <span>Hướng Dẫn Luật Cờ</span>
+                  <HelpCircle className="w-4 h-4 text-[var(--text-secondary)]" aria-hidden="true" />
+                  <span>Luật chơi</span>
                 </span>
                 <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
               </button>

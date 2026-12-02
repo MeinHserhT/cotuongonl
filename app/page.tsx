@@ -31,6 +31,13 @@ import { BoardSideTray } from '@/components/BoardSideTray';
 import { PlayerBlock } from '@/components/PlayerBlock';
 import { StartGameMenuModal } from '@/components/StartGameMenuModal';
 
+const DIFFICULTY_LABELS: Record<BotDifficulty, string> = {
+  easy: 'Nhập môn',
+  medium: 'Cơ bản',
+  hard: 'Cao thủ',
+  master: 'Kiện tướng',
+};
+
 const UnifiedGameConsole = dynamic(
   () => import('@/components/UnifiedGameConsole').then((m) => m.UnifiedGameConsole),
   { ssr: false }
@@ -149,14 +156,14 @@ export default function XiangqiPage() {
 
   const handleWrongTurnClick = useCallback((clickedColor: PieceColor, currentTurn: PieceColor) => {
     if (currentTurn === 'r' && clickedColor === 'b') {
-      showToast('Lượt của Quân Đỏ (Tiên) đi trước! Hãy chọn quân Đỏ.');
+      showToast('Bên Đỏ đi trước. Hãy chọn quân Đỏ.');
     } else if (currentTurn === 'b' && clickedColor === 'r') {
-      showToast('Lượt của Quân Đen (Hậu)! Hãy chọn quân Đen.');
+      showToast('Đến lượt bên Đen. Hãy chọn quân Đen.');
     }
   }, [showToast]);
 
   const handlePerpetualCheckWarning = useCallback((count: number, color: PieceColor) => {
-    showToast(`Cảnh báo: Bên ${color === 'r' ? 'Đỏ' : 'Đen'} đã lặp lại thế chiếu lần thứ ${count}! Lặp lại lần thứ 3 sẽ bị xử Thua.`);
+    showToast(`Cảnh báo: Bên ${color === 'r' ? 'Đỏ' : 'Đen'} đã lặp lại thế chiếu lần thứ ${count}. Lặp lại lần thứ 3 sẽ bị xử thua.`);
   }, [showToast]);
 
   // Start Game Mode Selection Pop-up (pre-selected pve-red default so one click starts cleanly)
@@ -687,7 +694,7 @@ export default function XiangqiPage() {
   const handleCopyFen = useCallback(() => {
     void copyToClipboard(currentFen);
     setCopiedFen(true);
-    showToast('Đã sao chép chuỗi thế cờ FEN!');
+    showToast('Đã sao chép FEN');
     setTimeout(() => setCopiedFen(false), 2000);
   }, [currentFen, showToast]);
 
@@ -698,7 +705,7 @@ export default function XiangqiPage() {
       const shareUrl = `${window.location.origin}?room=${socket.roomState.roomCode}`;
       void copyToClipboard(shareUrl);
       setCopiedShareLink(true);
-      showToast('Đã sao chép liên kết mời vào phòng chơi!');
+      showToast('Đã sao chép link mời');
       setTimeout(() => setCopiedShareLink(false), 2500);
       if (typeof navigator !== 'undefined' && navigator.share && window.matchMedia('(max-width: 767px)').matches) {
         navigator.share({
@@ -803,7 +810,7 @@ export default function XiangqiPage() {
       showToast('Đã bắt đầu ván mới với máy');
     } else {
       game.startNewGame();
-      showToast('Đã bắt đầu ván cờ mới!');
+      showToast('Đã bắt đầu ván mới');
     }
     setTimeout(() => {
       if (boardStageRef.current) {
@@ -821,7 +828,7 @@ export default function XiangqiPage() {
       dismissedOnlineModalMatchRef.current = matchKey;
     }
     socket.requestRematch();
-    showToast('Đã gửi lời mời đấu lại tới đối thủ!');
+    showToast('Đã gửi lời mời đấu lại');
   }, [socket, showToast]);
 
   const handleCreateOnlineRoom = useCallback(() => {
@@ -867,7 +874,7 @@ export default function XiangqiPage() {
       timeLimit: game.timeLimit
     });
     setRefreshProfileTrigger(prev => prev + 1);
-    showToast(`Đã lưu ván cờ "${name}" lên đám mây!`);
+    showToast(`Đã lưu ván "${name}"`);
   };
 
   const handleResumeSavedGame = async (savedGame: SavedGameData) => {
@@ -922,7 +929,7 @@ export default function XiangqiPage() {
       matchStartedAtRef.current = Date.now();
       collapseConsoleIfPortrait();
       setUserDrawerOpen(false);
-      showToast(`Đã mở lại ván cờ "${savedGame.name}"!`);
+      showToast(`Đã mở ván "${savedGame.name}"`);
       setTimeout(() => {
         if (boardStageRef.current) {
           boardStageRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1023,7 +1030,7 @@ export default function XiangqiPage() {
 
   // Explicit Side-Owner Player Names & Badges (prevents pve-black inversion)
   const isRedAtBottom = !game.isFlipped;
-  const aiLabel = `Máy (${game.difficulty.toUpperCase()})`;
+  const aiLabel = `Máy · ${DIFFICULTY_LABELS[game.difficulty]}`;
   const humanDisplayName = user?.displayName || 'Bạn';
 
   const redOwnerName =
@@ -1446,7 +1453,7 @@ export default function XiangqiPage() {
                 if (game.gameMode === 'online') socket.leaveRoom();
                 game.handleToggleVariant(newV);
                 collapseConsoleIfPortrait();
-                showToast(`Đã chuyển sang chế độ ${newV === 'jieqi' ? 'Cờ Úp (Jieqi)' : 'Cờ Ngửa'}!`);
+                showToast(`Đã chuyển sang ${newV === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}`);
                 scrollToBoard();
               }}
               eloStandard={eloStd}
@@ -1475,7 +1482,7 @@ export default function XiangqiPage() {
               difficulty={game.difficulty}
               onChangeDifficulty={(d) => {
                 game.setDifficulty(d);
-                showToast(`Đã đổi độ khó AI: ${d.toUpperCase()}`);
+                showToast(`Độ khó: ${DIFFICULTY_LABELS[d]}`);
                 scrollToBoard();
               }}
               timeLimit={game.timeLimit}
@@ -1572,7 +1579,7 @@ export default function XiangqiPage() {
         }}
         onStartGame={() => {
           if (!hasSelectedMode) {
-            showToast('Vui lòng chọn chế độ đấu đối kháng trước khi bắt đầu!');
+            showToast('Hãy chọn chế độ chơi trước khi bắt đầu.');
             return;
           }
           setIsConsoleDocked(true);
@@ -1584,8 +1591,8 @@ export default function XiangqiPage() {
             game.startNewGame(game.gameMode, game.variant);
             collapseConsoleIfPortrait();
             showToast(
-              `Bắt đầu ván mới: ${game.variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'} · ${
-                game.gameMode === 'pvp' ? 'Đấu 2 người (local)' : `Đấu với máy (${game.difficulty.toUpperCase()})`
+              `Ván mới: ${game.variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'} · ${
+                game.gameMode === 'pvp' ? '2 người' : `Máy ${DIFFICULTY_LABELS[game.difficulty]}`
               }`
             );
             scrollToBoard();
@@ -1698,7 +1705,7 @@ export default function XiangqiPage() {
           resetPassword={resetPassword}
           initialTab="login"
           onSuccess={() => {
-            showToast('Đăng nhập thành công! Hồ sơ đã được đồng bộ.');
+            showToast('Đã đăng nhập. Hồ sơ đã được đồng bộ.');
             refreshProfile();
           }}
         />
@@ -1758,7 +1765,7 @@ export default function XiangqiPage() {
             if (game.gameMode === 'online') socket.leaveRoom();
             const next = game.variant === 'standard' ? 'jieqi' : 'standard';
             game.handleToggleVariant(next);
-            showToast(`Đã chuyển sang chế độ ${next === 'jieqi' ? 'Cờ Úp (Jieqi)' : 'Cờ Ngửa'}!`);
+            showToast(`Đã chuyển sang ${next === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}`);
           }}
           gameMode={game.gameMode}
           timeLimit={game.timeLimit}

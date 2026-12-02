@@ -117,7 +117,7 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
       panelRef={cardRef}
       immediateVisible
       backdropClassName={`select-none transition-opacity duration-300 ease-out ${
-        isFlyingOut ? '!bg-black/0 pointer-events-none' : ''
+        isFlyingOut ? '!bg-black/0 pointer-events-none' : '!bg-black/35'
       }`}
       panelStyle={
         isFlyingOut && flyCoords
@@ -143,7 +143,7 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
               id="start-game-title"
               className="text-sm font-semibold tracking-tight leading-snug whitespace-nowrap truncate"
             >
-              Chọn Chế Độ Chơi
+              Chọn chế độ chơi
             </h2>
           </div>
         </div>
@@ -159,7 +159,7 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
         </button>
       </div>
 
-      <div className="p-4 flex flex-col gap-3 max-h-[82dvh] overscroll-contain overflow-y-auto">
+      <div className="p-4 flex flex-col gap-5 max-h-[82dvh] overscroll-contain overflow-y-auto">
         <ModeVariantSelector
           variant={variant}
           onChangeVariant={onChangeVariant}
@@ -210,10 +210,11 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
             }
             triggerFlyToConsole(onStartGame);
           }}
-          className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+          className="w-full min-h-[48px] mt-1 py-3 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-base shadow-md transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
         >
-          <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
-          <span>Bắt Đầu Vào Ván</span>
+          {/* Triangle's visual mass sits left of its box; nudge right so it looks centred. */}
+          <Play className="w-4 h-4 fill-current shrink-0 translate-x-px" aria-hidden="true" />
+          <span>Bắt đầu ván</span>
         </button>
       </div>
     </ModalShell>
