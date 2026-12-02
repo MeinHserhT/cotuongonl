@@ -104,18 +104,18 @@ export const PlayerBlock = React.memo(function PlayerBlock({
       >
         <div className="flex flex-col w-full min-w-0 shrink-0">
           {isInspecting && typeof inspectMoveIndex === 'number' && (
-            <div className="w-full px-2 py-1 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] flex flex-col items-center gap-1 text-[10px] z-20 shrink-0 text-center">
+            <div className="w-full px-2 py-1 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] flex flex-col items-center gap-1 text-[11px] z-20 shrink-0 text-center">
               <div className="flex items-center gap-1 font-medium">
                 <Eye className="w-3 h-3 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
                 <span>
-                  Nước <strong className="font-mono tabular-nums">{inspectMoveIndex + 1}</strong>
+                  Nước <strong className="tabular-nums">{inspectMoveIndex + 1}</strong>
                 </span>
               </div>
               {onExitInspect && (
                 <button
                   type="button"
                   onClick={onExitInspect}
-                  className="w-full min-h-[44px] px-1.5 py-1 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[10px] transition-colors truncate"
+                  className="w-full min-h-[44px] px-1.5 py-1 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[11px] transition-colors truncate"
                 >
                   Về hiện tại
                 </button>
@@ -126,7 +126,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
           {opponentDisconnected && (
             <div
               role="alert"
-              className={`w-full px-2 py-1 border-b flex items-center justify-center text-[10px] z-20 shrink-0 text-center ${
+              className={`w-full px-2 py-1 border-b flex items-center justify-center text-[11px] z-20 shrink-0 text-center ${
                 isDark
                   ? 'bg-red-950/85 border-red-500/40 text-red-200'
                   : 'bg-[#FEF2F2] border-red-300 text-[#991B1B]'
@@ -135,7 +135,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
               <span className="font-medium flex flex-col items-center gap-0.5">
                 <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>
-                  Mất kết nối (<span className="font-mono tabular-nums">{opponentGraceSeconds}s</span>)
+                  Mất kết nối (<span className="tabular-nums">{opponentGraceSeconds}s</span>)
                 </span>
               </span>
             </div>
@@ -175,18 +175,18 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                 {title}
               </h3>
 
-              <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0 text-[10px] leading-tight w-full text-[var(--text-secondary)]">
+              <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0 text-[11px] leading-tight w-full text-[var(--text-secondary)]">
                 {badgeLabel && badgeLabel !== title && (
                   <span className="truncate max-w-full">{badgeLabel}</span>
                 )}
                 {rank && elo ? (
-                  <span className="font-mono tabular-nums font-semibold text-[var(--text-accent)]">
+                  <span className="tabular-nums font-semibold text-[var(--text-accent)]">
                     {elo} Elo
                   </span>
                 ) : null}
               </div>
 
-              <div className="flex items-center justify-center text-[10px] sm:text-[11px] mt-0.5 w-full">
+              <div className="flex items-center justify-center text-[11px] mt-0.5 w-full">
                 {isAiThinking ? (
                   <span
                     role="status"
@@ -227,8 +227,8 @@ export const PlayerBlock = React.memo(function PlayerBlock({
 
         <div className="flex-1 w-full min-h-0 border-t border-[var(--border-default)] bg-[var(--bg-surface-subtle)]/50 px-1.5 py-2 flex flex-col items-center justify-start overflow-hidden">
           {capturedPieces.length > 0 && (
-            <div className="w-full px-1 pb-1.5 flex items-center justify-end text-[10px] leading-none shrink-0">
-              <span className="font-mono tabular-nums font-bold text-[var(--text-accent)]">
+            <div className="w-full px-1 pb-1.5 flex items-center justify-end text-[11px] leading-none shrink-0">
+              <span className="tabular-nums font-bold text-[var(--text-accent)]">
                 +{capturedPieces.length}
               </span>
             </div>
@@ -251,7 +251,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                         title={`Quân úp bí ẩn (${isRedPiece ? 'Đỏ' : 'Đen'})`}
                       >
                         <div
-                          className={`w-[23px] h-[23px] sm:w-[25px] sm:h-[25px] rounded-full flex items-center justify-center select-none font-piece font-bold text-[10px] border-[1.5px] shadow-2xs ${
+                          className={`w-[23px] h-[23px] sm:w-[25px] sm:h-[25px] rounded-full flex items-center justify-center select-none font-piece font-bold text-[11px] border-[1.5px] shadow-2xs ${
                             isLatest ? 'ring-2 ring-[#F59E0B]' : ''
                           } ${
                             isRedPiece
@@ -346,7 +346,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                 : 'Thời gian suy nghĩ'
             }
           >
-            <div className="flex items-center justify-center gap-1 text-[10px] font-sans font-medium leading-none mb-0.5">
+            <div className="flex items-center justify-center gap-1 text-[11px] font-sans font-medium leading-none mb-0.5">
               {isUrgent15s ? (
                 <>
                   <Flame className="w-3 h-3 text-white shrink-0" aria-hidden="true" />
@@ -431,7 +431,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
           <div className="flex items-center gap-1.5 font-medium">
             <Eye className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
             <span>
-              Đang xem lại nước thứ <strong className="font-mono tabular-nums">{inspectMoveIndex + 1}</strong>
+              Đang xem lại nước thứ <strong className="tabular-nums">{inspectMoveIndex + 1}</strong>
             </span>
           </div>
           {onExitInspect && (
@@ -458,7 +458,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
           <span className="font-medium text-xs flex items-center gap-1.5">
             <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>
-              Đối thủ mất kết nối · Chờ kết nối lại (<span className="font-mono tabular-nums">{opponentGraceSeconds}s</span>)
+              Đối thủ mất kết nối · Chờ kết nối lại (<span className="tabular-nums">{opponentGraceSeconds}s</span>)
             </span>
           </span>
         </div>
@@ -510,7 +510,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                 {rank && elo ? (
                   <>
                     <span aria-hidden="true" className="hidden sm:inline">·</span>
-                    <span className="hidden sm:inline font-mono tabular-nums font-semibold text-[var(--text-accent)]">
+                    <span className="hidden sm:inline tabular-nums font-semibold text-[var(--text-accent)]">
                       {elo}
                     </span>
                   </>
@@ -580,7 +580,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                 : 'Thời gian suy nghĩ'
             }
           >
-            <div className="flex items-center gap-1 text-[10px] font-sans font-medium leading-none mb-0.5">
+            <div className="flex items-center gap-1 text-[11px] font-sans font-medium leading-none mb-0.5">
               {isUrgent15s ? (
                 <>
                   <Flame className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-white shrink-0" aria-hidden="true" />
@@ -644,7 +644,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
               }`}
               title="Tổng thời gian trận đấu"
             >
-              <span className="text-[10px] font-sans font-medium leading-none mb-0.5">
+              <span className="text-[11px] font-sans font-medium leading-none mb-0.5">
                 Tổng giờ
               </span>
               <div className="inline-flex items-center gap-1 text-xs font-bold leading-none">

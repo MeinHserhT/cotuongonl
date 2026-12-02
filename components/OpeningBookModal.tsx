@@ -8,10 +8,8 @@ import {
   Swords,
   ChevronRight,
   Flame,
-  Info,
   CheckCircle2,
-  Bookmark,
-  Target
+  Bookmark
 } from 'lucide-react';
 import { OPENING_CATALOG, OpeningInfo } from '@/lib/xiangqi-openings';
 import { ModalShell } from './ui/ModalShell';
@@ -203,9 +201,8 @@ export function OpeningBookModal({
           </div>
 
           <div className="space-y-1.5">
-            <h4 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
-              <Info className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
-              <span>Tổng quan & Bối cảnh chiến thuật</span>
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+              Tổng quan
             </h4>
             <p className="text-xs leading-relaxed text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] p-3 rounded-lg border border-[var(--border-default)]">
               {selected.description}
@@ -213,9 +210,8 @@ export function OpeningBookModal({
           </div>
 
           <div className="space-y-1.5">
-            <h4 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
-              <Target className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
-              <span>Nguyên tắc & Đòn đánh trọng tâm</span>
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+              Nguyên tắc chính
             </h4>
             <div className="bg-[var(--bg-surface-subtle)] p-3 rounded-lg border border-[var(--border-default)] space-y-2">
               {selected.principles.map((pr, idx) => (
@@ -228,9 +224,8 @@ export function OpeningBookModal({
           </div>
 
           <div className="space-y-1.5">
-            <h4 className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
-              <span>Đối sách & Cách khắc chế</span>
+            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+              Cách khắc chế
             </h4>
             <p className="text-xs leading-relaxed text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] p-3 rounded-lg border border-[var(--border-default)]">
               {selected.counters}

@@ -41,7 +41,7 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
       </div>
 
       <div className="w-full max-w-sm p-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex flex-col items-center gap-2.5">
-        <span className="text-xs font-bold uppercase tracking-widest text-[var(--text-muted)]">
+        <span className="text-xs font-semibold text-[var(--text-muted)]">
           Mã phòng của bạn
         </span>
         <div className="text-3xl sm:text-4xl font-mono font-bold tracking-widest text-[var(--text-accent)]">

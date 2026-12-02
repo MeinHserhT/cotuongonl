@@ -87,33 +87,22 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
                   <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{card.label}</span>
                 </span>
-                {isActive ? (
-                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-[var(--accent)] text-[var(--text-inverse)]">
-                    Đang chọn
-                  </span>
-                ) : (
-                  <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                    Chọn đấu
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-baseline justify-between mb-1.5 gap-1">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-bold font-mono tabular-nums leading-none text-[var(--text-primary)]">
-                    {card.elo}
-                  </span>
-                  <span className="text-xs text-[var(--text-muted)]">Elo</span>
-                </div>
-                <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border truncate ${card.rank.colorClass}`}>
+                <span className="text-xs font-medium text-[var(--text-secondary)] truncate">
                   {card.rank.tier}
                 </span>
               </div>
 
+              <div className="flex items-baseline gap-1 mb-2">
+                <span className="text-2xl font-bold tabular-nums leading-none text-[var(--text-primary)]">
+                  {card.elo}
+                </span>
+                <span className="text-xs text-[var(--text-muted)]">Elo</span>
+              </div>
+
               <div className="space-y-1">
-                <div className="flex justify-between text-[11px] text-[var(--text-muted)] font-mono tabular-nums">
-                  <span>Tiến trình</span>
-                  <span>{card.elo} / {card.rank.nextThreshold}</span>
+                <div className="flex justify-between text-xs text-[var(--text-muted)] tabular-nums">
+                  <span>Hạng tiếp theo</span>
+                  <span>{card.rank.nextThreshold}</span>
                 </div>
                 <div className="h-1.5 rounded-full overflow-hidden bg-[var(--bg-surface)]">
                   <div
@@ -148,7 +137,7 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
                   : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <div className="flex items-center justify-between gap-1">
+              <div className="w-full flex items-center justify-between gap-1">
                 <span className="text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
                   <Icon
                     aria-hidden="true"
@@ -158,31 +147,18 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
                   />
                   <span>{card.label}</span>
                 </span>
-                <span
-                  className={`text-[11px] font-semibold whitespace-nowrap ${
-                    isActive ? 'text-[var(--text-accent)]' : 'text-[var(--text-muted)]'
-                  }`}
-                >
-                  {isActive ? 'Đang chọn' : 'Chọn'}
-                </span>
-              </div>
-
-              <div className="flex items-baseline justify-between gap-1 pt-0.5 font-mono tabular-nums">
-                <span className="text-base font-bold leading-none text-[var(--text-primary)]">
-                  {card.elo}{' '}
-                  <span className="text-[11px] font-sans font-normal text-[var(--text-muted)]">Elo</span>
-                </span>
-                <span className="text-[11px] font-sans font-medium truncate text-[var(--text-secondary)]">
+                <span className="text-xs font-medium truncate text-[var(--text-secondary)]">
                   {card.rank.tier}
                 </span>
               </div>
 
-              <div className="text-[11px] font-mono tabular-nums truncate text-[var(--text-secondary)]">
-                <span>{s.games} ván</span>
-                <span aria-hidden="true"> · </span>
-                <span>{s.wins}T-{s.draws}H-{s.losses}B</span>
-                <span aria-hidden="true"> · </span>
-                <span>{s.winRate}%</span>
+              <div className="flex items-baseline gap-1 pt-0.5 tabular-nums">
+                <span className="text-lg font-bold leading-none text-[var(--text-primary)]">{card.elo}</span>
+                <span className="text-xs text-[var(--text-muted)]">Elo</span>
+              </div>
+
+              <div className="text-xs tabular-nums truncate text-[var(--text-muted)]">
+                {s.games > 0 ? `${s.games} ván · thắng ${s.winRate}%` : 'Chưa có ván nào'}
               </div>
             </button>
           );
@@ -211,7 +187,7 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
               </span>
             </div>
             <div className="flex items-baseline gap-1">
-              <span className="text-2xl font-bold font-mono tabular-nums leading-none text-[var(--text-primary)]">
+              <span className="text-2xl font-bold tabular-nums leading-none text-[var(--text-primary)]">
                 {card.elo}
               </span>
               <span className="text-xs text-[var(--text-muted)]">Elo</span>

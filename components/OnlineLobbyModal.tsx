@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   X,
-  Swords,
   Users,
   PlusCircle,
   KeyRound,
@@ -237,7 +236,7 @@ export function OnlineLobbyModal({
     label: string;
     icon: typeof Flame;
   }> = [
-    { id: 'ranked', label: 'Xếp Hạng', icon: Flame },
+    { id: 'ranked', label: 'Xếp hạng', icon: Flame },
     { id: 'create', label: 'Tạo phòng', icon: PlusCircle },
     { id: 'lobby', label: 'Phòng chờ', icon: Users },
     { id: 'leaderboard', label: 'BXH', icon: Trophy },
@@ -255,17 +254,12 @@ export function OnlineLobbyModal({
       panelClassName="rounded-xl border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl flex flex-col max-h-[90dvh] overscroll-contain"
     >
       <div className="px-4 sm:px-5 py-3 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between shrink-0 gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-accent)] shrink-0">
-            <Swords className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <h2
-            id="online-lobby-title"
-            className="text-base sm:text-lg font-heading font-bold tracking-wide text-[var(--text-primary)] truncate"
-          >
-            Đấu Cờ Tướng Trực Tuyến
-          </h2>
-        </div>
+        <h2
+          id="online-lobby-title"
+          className="text-lg font-heading font-bold text-[var(--text-primary)] truncate"
+        >
+          Phòng đấu
+        </h2>
         <button
           type="button"
           onClick={onClose}
@@ -353,8 +347,8 @@ export function OnlineLobbyModal({
                   }}
                   className={`min-h-[44px] py-2 px-3 sm:px-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap sm:w-full text-center ${
                     isSelected
-                      ? 'bg-[var(--accent)] text-[var(--text-inverse)] shadow-xs'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] border border-[var(--border-default)] bg-[var(--bg-surface)]'
+                      ? 'border border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
+                      : 'border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

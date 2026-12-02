@@ -75,18 +75,19 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
           </div>
         </Tooltip>
 
-        <Tooltip label="Phòng Đấu Trực Tuyến & Ghép Cặp">
+        <Tooltip label="Đấu trực tuyến và ghép trận">
           <button
             type="button"
             onClick={onOpenOnlineLobby}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-lg border font-semibold text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
+            aria-label="Phòng đấu"
+            className={`flex items-center justify-center gap-1.5 w-9 sm:w-auto sm:px-3 h-9 rounded-lg border font-semibold text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
               isDark
                 ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
                 : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
             }`}
           >
             <Swords className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-            <span>Phòng Đấu</span>
+            <span className="hidden sm:inline">Phòng đấu</span>
           </button>
         </Tooltip>
 
@@ -112,7 +113,7 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
         )}
 
         {user ? (
-          <Tooltip label="Xem hồ sơ & Lịch sử ván đấu">
+          <Tooltip label="Hồ sơ và lịch sử ván đấu">
             <button
               type="button"
               onClick={onOpenProfileDrawer}
@@ -128,20 +129,21 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
               <span className="hidden md:inline text-xs font-semibold truncate max-w-[110px]">
                 {userName || 'Kỳ Thủ'}
               </span>
-              <span className="hidden lg:inline text-xs font-mono tabular-nums text-[var(--text-secondary)]">
+              <span className="hidden lg:inline text-xs tabular-nums text-[var(--text-secondary)]">
                 · {userElo} · {rankTier.tier}
               </span>
             </button>
           </Tooltip>
         ) : (
-          <Tooltip label="Đăng nhập để lưu điểm Elo và bảng xếp hạng" align="end">
+          <Tooltip label="Lưu Elo và lịch sử ván đấu" align="end">
             <button
               type="button"
               onClick={onOpenAuthModal}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-lg border border-transparent bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation"
+              aria-label="Đăng nhập"
+              className="flex items-center justify-center gap-1.5 w-9 sm:w-auto sm:px-3 h-9 rounded-lg border border-transparent bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation"
             >
               <UserCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Đăng nhập</span>
+              <span className="hidden sm:inline">Đăng nhập</span>
             </button>
           </Tooltip>
         )}
