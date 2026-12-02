@@ -15,7 +15,7 @@ import {
 } from '@/lib/xiangqi-types';
 import { formatNotation, isKingInCheck } from '@/lib/xiangqi-rules';
 import type { LocalUndoSnapshot } from '@/lib/game-serialization';
-import type { AudioEngine } from '@/lib/audio';
+import { AudioEngine } from '@/lib/audio';
 import { copyToClipboard } from '@/lib/clipboard';
 import { useAuth } from '@/hooks/useAuth';
 import { useXiangqiSocket } from '@/hooks/useXiangqiSocket';
@@ -88,34 +88,28 @@ const SettingsMenuModal = dynamic(
 
 export default function XiangqiPage() {
   const audio = useRef<AudioEngine | null>(null);
-  const audioLoadingRef = useRef<Promise<AudioEngine> | null>(null);
   const soundMutedRef = useRef<boolean>(false);
 
-  const ensureAudioEngine = useCallback(async (): Promise<AudioEngine> => {
-    if (audio.current) {
-      audio.current.init();
-      return audio.current;
+  const ensureAudioEngine = useCallback((): AudioEngine => {
+    if (!audio.current) {
+      const instance = new AudioEngine();
+      instance.muted = soundMutedRef.current;
+      audio.current = instance;
     }
-    if (!audioLoadingRef.current) {
-      audioLoadingRef.current = import('@/lib/audio').then(({ AudioEngine: EngineCtor }) => {
-        const instance = new EngineCtor();
-        instance.muted = soundMutedRef.current;
-        instance.init();
-        audio.current = instance;
-        return instance;
-      });
-    }
-    return audioLoadingRef.current;
+    audio.current.unlock();
+    return audio.current;
   }, []);
 
-  // Lazy-load Web Audio Engine on first real client interaction
+  // Synchronously unlock Web Audio Engine on user gestures whenever AudioContext is not running
   useEffect(() => {
     const handleGesture = () => {
-      void ensureAudioEngine();
+      if (!audio.current || !audio.current.ctx || audio.current.ctx.state !== 'running') {
+        ensureAudioEngine();
+      }
     };
-    window.addEventListener('pointerdown', handleGesture, { once: true, passive: true });
-    window.addEventListener('touchstart', handleGesture, { once: true, passive: true });
-    window.addEventListener('keydown', handleGesture, { once: true, passive: true });
+    window.addEventListener('pointerdown', handleGesture, { passive: true });
+    window.addEventListener('touchstart', handleGesture, { passive: true });
+    window.addEventListener('keydown', handleGesture, { passive: true });
     return () => {
       window.removeEventListener('pointerdown', handleGesture);
       window.removeEventListener('touchstart', handleGesture);
@@ -128,14 +122,8 @@ export default function XiangqiPage() {
     const nextMuted = !soundMutedRef.current;
     soundMutedRef.current = nextMuted;
     setSoundMuted(nextMuted);
-    if (audio.current) {
-      audio.current.init();
-      audio.current.muted = nextMuted;
-    } else {
-      void ensureAudioEngine().then((engine) => {
-        engine.muted = soundMutedRef.current;
-      });
-    }
+    const engine = ensureAudioEngine();
+    engine.muted = nextMuted;
   }, [ensureAudioEngine]);
 
   // Toast Notification

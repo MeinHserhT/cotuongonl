@@ -28,7 +28,7 @@ export const PIECES: Record<string, PieceInfo> = {
   r_r: { type: 'r', color: 'r', nameCn: '俥', nameVn: 'Xe',   nameEn: 'R', val: 950 },
   r_c: { type: 'c', color: 'r', nameCn: '炮', nameVn: 'Pháo', nameEn: 'C', val: 500 },
   r_p: { type: 'p', color: 'r', nameCn: '兵', nameVn: 'Tốt',  nameEn: 'S', val: 150 },
-  r_u: { type: 'u', color: 'r', nameCn: 'Ẩn', nameVn: 'Úp',   nameEn: '?', val: 350 },
+  r_u: { type: 'u', color: 'r', nameCn: '',   nameVn: 'Úp',   nameEn: '?', val: 350 },
   // Black (Hậu - Đen) - Iansui calligraphy supported glyphs
   b_k: { type: 'k', color: 'b', nameCn: '將', nameVn: 'Tướng', nameEn: 'K', val: 10000 },
   b_a: { type: 'a', color: 'b', nameCn: '士', nameVn: 'Sĩ',   nameEn: 'A', val: 250 },
@@ -37,7 +37,7 @@ export const PIECES: Record<string, PieceInfo> = {
   b_r: { type: 'r', color: 'b', nameCn: '車', nameVn: 'Xe',   nameEn: 'R', val: 950 },
   b_c: { type: 'c', color: 'b', nameCn: '包', nameVn: 'Pháo', nameEn: 'C', val: 500 },
   b_p: { type: 'p', color: 'b', nameCn: '卒', nameVn: 'Tốt',  nameEn: 'S', val: 150 },
-  b_u: { type: 'u', color: 'b', nameCn: 'Ẩn', nameVn: 'Úp',   nameEn: '?', val: 350 }
+  b_u: { type: 'u', color: 'b', nameCn: '',   nameVn: 'Úp',   nameEn: '?', val: 350 }
 };
 
 export const INITIAL_BOARD: (string | null)[][] = [

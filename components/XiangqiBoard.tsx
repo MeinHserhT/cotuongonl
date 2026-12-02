@@ -584,12 +584,6 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                                   : 'border border-solid border-[#94A3B8]'
                               }`}
                             />
-                            <span
-                              aria-hidden="true"
-                              className="font-piece font-bold select-none pointer-events-none text-[clamp(13px,3.8vw,22px)] leading-none"
-                            >
-                              {isRed ? '紅' : '黑'}
-                            </span>
 
                             {isCapturable && (
                               <div className="absolute -inset-1 rounded-full border-2 border-[#DC2626] bg-[#DC2626]/20 ring-2 ring-[#FCA5A5] pointer-events-none flex items-center justify-center z-40">
@@ -683,12 +677,6 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                         : 'border border-solid border-[#94A3B8]'
                     }`}
                   />
-                  <span
-                    aria-hidden="true"
-                    className="font-piece font-bold select-none pointer-events-none text-[clamp(13px,3.8vw,22px)] leading-none"
-                  >
-                    {isRed ? '紅' : '黑'}
-                  </span>
                 </div>
               );
             }

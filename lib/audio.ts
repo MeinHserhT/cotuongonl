@@ -39,6 +39,10 @@ export class AudioEngine {
     this.loadAudioBuffers();
   }
 
+  unlock() {
+    this.init();
+  }
+
   private loadAudioBuffers() {
     if (!this.ctx || typeof window === 'undefined') return;
 
@@ -71,6 +75,148 @@ export class AudioEngine {
           this.loadingCapture = false;
         });
     }
+  }
+
+  private runWithRunningContext(fn: (ctx: AudioContext) => void) {
+    this.init();
+    if (!this.ctx) return;
+
+    if (this.ctx.state === 'running') {
+      fn(this.ctx);
+      return;
+    }
+
+    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+      this.ctx.resume()
+        .then(() => {
+          if (!this.muted && this.ctx && this.ctx.state === 'running') {
+            fn(this.ctx);
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  private playBufferNow(buffer: AudioBuffer, gainValue: number): boolean {
+    if (!this.ctx || this.ctx.state !== 'running') return false;
+    try {
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      const gainNode = this.ctx.createGain();
+      gainNode.gain.setValueAtTime(gainValue, this.ctx.currentTime);
+      source.connect(gainNode);
+      gainNode.connect(this.ctx.destination);
+      source.start(0);
+      return true;
+    } catch (e) {
+      console.warn('WebAudio buffer playback failed, falling back:', e);
+      return false;
+    }
+  }
+
+  private playSynthMove(ctx: AudioContext) {
+    const t = ctx.currentTime;
+    this.createWoodClick(t, 2250, 4.5, 0.52, 0.016);
+    this.createWoodTone(t, 460, 0.55, 0.055, 'triangle');
+  }
+
+  private playSynthCapture(ctx: AudioContext) {
+    const t = ctx.currentTime;
+    this.createWoodClick(t, 1950, 3.8, 0.72, 0.022);
+    this.createWoodTone(t, 340, 0.68, 0.075, 'triangle');
+    this.createWoodClick(t + 0.018, 2500, 4.2, 0.42, 0.014);
+  }
+
+  private playSynthFallback(kind: 'move' | 'capture') {
+    if (this.muted) return;
+    this.runWithRunningContext((ctx) => {
+      if (kind === 'capture') {
+        this.playSynthCapture(ctx);
+      } else {
+        this.playSynthMove(ctx);
+      }
+    });
+  }
+
+  private playHtmlAudioFallback(kind: 'move' | 'capture') {
+    if (this.muted) return;
+
+    const baseEl = kind === 'capture' ? this.captureAudioEl : this.moveAudioEl;
+    const src = kind === 'capture' ? '/sounds/capture.mp3' : '/sounds/move.mp3';
+    const volume = kind === 'capture' ? 1.0 : 0.95;
+
+    if (baseEl) {
+      try {
+        const audioEl = baseEl.paused ? baseEl : (baseEl.cloneNode(true) as HTMLAudioElement);
+        if (audioEl === baseEl) {
+          audioEl.currentTime = 0;
+        }
+        audioEl.volume = volume;
+        const playPromise = audioEl.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            this.playSynthFallback(kind);
+          });
+        }
+        return;
+      } catch {
+        // Fall through to fresh Audio instance / synth fallback
+      }
+    }
+
+    if (typeof Audio !== 'undefined') {
+      try {
+        const directAudio = new Audio(src);
+        directAudio.volume = volume;
+        const playPromise = directAudio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            this.playSynthFallback(kind);
+          });
+        }
+        return;
+      } catch {
+        // Fall through to synth fallback
+      }
+    }
+
+    this.playSynthFallback(kind);
+  }
+
+  private playSample(kind: 'move' | 'capture') {
+    this.init();
+
+    const gainValue = kind === 'capture' ? 1.0 : 0.95;
+    const getBuffer = () => (kind === 'capture' ? this.captureBuffer : this.moveBuffer);
+
+    if (this.ctx) {
+      if (this.ctx.state === 'running') {
+        const buffer = getBuffer();
+        if (buffer && this.playBufferNow(buffer, gainValue)) {
+          return;
+        }
+        this.playHtmlAudioFallback(kind);
+        return;
+      }
+
+      if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+        this.ctx.resume()
+          .then(() => {
+            if (this.muted) return;
+            const buffer = getBuffer();
+            if (this.ctx && this.ctx.state === 'running' && buffer && this.playBufferNow(buffer, gainValue)) {
+              return;
+            }
+            this.playHtmlAudioFallback(kind);
+          })
+          .catch(() => {
+            this.playHtmlAudioFallback(kind);
+          });
+        return;
+      }
+    }
+
+    this.playHtmlAudioFallback(kind);
   }
 
   /**
@@ -129,13 +275,12 @@ export class AudioEngine {
 
   playSelect() {
     if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-
-    // Chạm tay nhẹ vào quân cờ gỗ (Soft wooden touch)
-    this.createWoodClick(t, 1800, 4.5, 0.16, 0.012);
-    this.createWoodTone(t, 510, 0.18, 0.035, 'sine');
+    this.runWithRunningContext((ctx) => {
+      const t = ctx.currentTime;
+      // Chạm tay nhẹ vào quân cờ gỗ (Soft wooden touch)
+      this.createWoodClick(t, 1800, 4.5, 0.16, 0.012);
+      this.createWoodTone(t, 510, 0.18, 0.035, 'sine');
+    });
   }
 
   playMove() {
@@ -146,50 +291,7 @@ export class AudioEngine {
     if (now - this.lastMoveTime < 60) return;
     this.lastMoveTime = now;
 
-    this.init();
-
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-
-    if (this.ctx && this.moveBuffer && this.ctx.state === 'running') {
-      try {
-        const source = this.ctx.createBufferSource();
-        source.buffer = this.moveBuffer;
-        const gainNode = this.ctx.createGain();
-        gainNode.gain.setValueAtTime(0.95, this.ctx.currentTime);
-        source.connect(gainNode);
-        gainNode.connect(this.ctx.destination);
-        source.start(0);
-        return;
-      } catch (e) {
-        console.warn('WebAudio playMove source failed, falling back:', e);
-      }
-    }
-
-    if (this.moveAudioEl) {
-      try {
-        this.moveAudioEl.currentTime = 0;
-        this.moveAudioEl.play().catch(() => {});
-        return;
-      } catch {}
-    }
-
-    if (typeof Audio !== 'undefined') {
-      try {
-        const directAudio = new Audio('/sounds/move.mp3');
-        directAudio.volume = 0.95;
-        directAudio.play().catch(() => {});
-        return;
-      } catch {}
-    }
-
-    // Synthesized wood-impact fallback when static audio cannot play
-    if (this.ctx) {
-      const t = this.ctx.currentTime;
-      this.createWoodClick(t, 2250, 4.5, 0.52, 0.016);
-      this.createWoodTone(t, 460, 0.55, 0.055, 'triangle');
-    }
+    this.playSample('move');
   }
 
   playCapture() {
@@ -200,139 +302,99 @@ export class AudioEngine {
     if (now - this.lastCaptureTime < 80) return;
     this.lastCaptureTime = now;
 
-    this.init();
-
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-
-    if (this.ctx && this.captureBuffer && this.ctx.state === 'running') {
-      try {
-        const source = this.ctx.createBufferSource();
-        source.buffer = this.captureBuffer;
-        const gainNode = this.ctx.createGain();
-        gainNode.gain.setValueAtTime(1.0, this.ctx.currentTime);
-        source.connect(gainNode);
-        gainNode.connect(this.ctx.destination);
-        source.start(0);
-        return;
-      } catch (e) {
-        console.warn('WebAudio playCapture source failed, falling back:', e);
-      }
-    }
-
-    if (this.captureAudioEl) {
-      try {
-        this.captureAudioEl.currentTime = 0;
-        this.captureAudioEl.play().catch(() => {});
-        return;
-      } catch {}
-    }
-
-    if (typeof Audio !== 'undefined') {
-      try {
-        const directAudio = new Audio('/sounds/capture.mp3');
-        directAudio.volume = 1.0;
-        directAudio.play().catch(() => {});
-        return;
-      } catch {}
-    }
+    this.playSample('capture');
   }
 
   playCheck() {
     if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    [587.33, 880, 1174.66].forEach(freq => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.2, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.45);
+    this.runWithRunningContext((ctx) => {
+      const t = ctx.currentTime;
+      [587.33, 880, 1174.66].forEach(freq => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.2, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.45);
+      });
     });
   }
 
   playVictory() {
     if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
-      if (!this.ctx) return;
-      const t = this.ctx.currentTime + idx * 0.11;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.25, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.35);
+    this.runWithRunningContext((ctx) => {
+      [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+        const t = ctx.currentTime + idx * 0.11;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.25, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.35);
+      });
     });
   }
 
   playDefeat() {
     if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    [587.33, 554.37, 523.25, 493.88].forEach((freq, idx) => {
-      if (!this.ctx) return;
-      const t = this.ctx.currentTime + idx * 0.14;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.18, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.3);
+    this.runWithRunningContext((ctx) => {
+      [587.33, 554.37, 523.25, 493.88].forEach((freq, idx) => {
+        const t = ctx.currentTime + idx * 0.14;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.18, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.3);
+      });
     });
   }
 
   playDraw() {
     if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    [440, 554.37, 659.25].forEach((freq, idx) => {
-      if (!this.ctx) return;
-      const t = this.ctx.currentTime + idx * 0.12;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.18, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.3);
+    this.runWithRunningContext((ctx) => {
+      [440, 554.37, 659.25].forEach((freq, idx) => {
+        const t = ctx.currentTime + idx * 0.12;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.18, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.3);
+      });
     });
   }
 
   playCountdown() {
     if (this.muted) return;
-    this.init();
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, t);
-    gain.gain.setValueAtTime(0.15, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.08);
+    this.runWithRunningContext((ctx) => {
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, t);
+      gain.gain.setValueAtTime(0.15, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.08);
+    });
   }
 }

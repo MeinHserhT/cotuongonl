@@ -74,7 +74,6 @@ export const BoardSideTray = React.memo(function BoardSideTray({
                             : 'border border-solid border-[#94A3B8]'
                         }`}
                       />
-                      <span aria-hidden="true">{isRedPiece ? '紅' : '黑'}</span>
                     </div>
                   </div>
                 );
