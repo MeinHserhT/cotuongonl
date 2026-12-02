@@ -7,6 +7,7 @@ export interface DayNightSwitchProps {
   onToggle: (event?: React.MouseEvent<HTMLButtonElement>) => void;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
+  showNativeTitle?: boolean;
 }
 
 /**
@@ -18,6 +19,7 @@ export const DayNightSwitch: React.FC<DayNightSwitchProps> = ({
   onToggle,
   size = 'md',
   className = '',
+  showNativeTitle = true,
 }) => {
   const fontSizes = {
     sm: '3.1px',
@@ -34,7 +36,7 @@ export const DayNightSwitch: React.FC<DayNightSwitchProps> = ({
           className={`daynight-switch ${isDark ? 'is-active' : ''}`}
           style={{ '--font-size': fontSizes[size] } as React.CSSProperties}
           aria-label={isDark ? 'Chuyển sang chế độ Sáng (Ngày)' : 'Chuyển sang chế độ Tối (Đêm)'}
-          title={isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
+          title={showNativeTitle ? (isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối') : undefined}
         >
           {/* Day clouds */}
           {/* eslint-disable-next-line @next/next/no-img-element */}

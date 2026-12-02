@@ -19,6 +19,7 @@ import {
 import { BotDifficulty, BoardTheme, MoveRecord, getRankTier } from '@/lib/xiangqi-types';
 import { ChatMessage } from '@/lib/multiplayer-types';
 import { ModeVariantSelector, VariantEloStats } from './ModeVariantSelector';
+import { useSlideDirection } from '@/hooks/useSlideDirection';
 
 export type { VariantEloStats };
 
@@ -123,6 +124,7 @@ export function UnifiedGameConsole({
 }: UnifiedGameConsoleProps) {
   const isDark = colorMode !== 'light';
   const [activeTab, setActiveTab] = useState<'moves' | 'controls' | 'chat'>('controls');
+  const slideClass = useSlideDirection(['controls', 'moves', 'chat'].indexOf(activeTab));
   const [notationMode, setNotationMode] = useState<'full' | 'short'>('full');
   const [chatInput, setChatInput] = useState('');
 
@@ -175,7 +177,7 @@ export function UnifiedGameConsole({
           : 'xq-console-panel-expanded'
       } ${
         isHiddenBeforeDock
-          ? 'opacity-0 invisible pointer-events-none scale-95'
+          ? 'opacity-0 invisible pointer-events-none scale-[0.97]'
           : 'opacity-100 visible scale-100'
       } ${!isDark ? 'shadow-xs' : ''}`}
     >
@@ -433,7 +435,7 @@ export function UnifiedGameConsole({
             )}
           </div>
 
-          <div className="flex-1 min-h-0 flex flex-col p-3.5 overflow-y-auto overscroll-contain">
+          <div key={activeTab} className={`flex-1 min-h-0 flex flex-col p-3.5 overflow-y-auto overscroll-contain ${slideClass}`}>
             {activeTab === 'moves' && (
               <div className="flex flex-col space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

@@ -22,6 +22,7 @@ import { RankedMatchTab } from './lobby/RankedMatchTab';
 import { CreateRoomTab } from './lobby/CreateRoomTab';
 import { LeaderboardTab } from './lobby/LeaderboardTab';
 import { RoomCodeTab } from './lobby/RoomCodeTab';
+import { useSlideDirection } from '@/hooks/useSlideDirection';
 
 interface OnlineLobbyModalProps {
   isOpen: boolean;
@@ -243,6 +244,8 @@ export function OnlineLobbyModal({
     { id: 'code', label: 'Nhập mã', icon: KeyRound },
   ];
 
+  const slideClass = useSlideDirection(tabs.findIndex((t) => t.id === activeTab));
+
   return (
     <ModalShell
       isOpen={isOpen}
@@ -296,8 +299,9 @@ export function OnlineLobbyModal({
 
       {errorMessage && (
         <div
+          key={errorMessage}
           role="alert"
-          className="mx-4 sm:mx-5 mt-2.5 p-2.5 rounded-xl bg-red-950/90 border border-red-500/70 text-xs text-red-100 flex items-center justify-between gap-2 shrink-0"
+          className="xq-shake mx-4 sm:mx-5 mt-2.5 p-2.5 rounded-xl bg-red-950/90 border border-red-500/70 text-xs text-red-100 flex items-center justify-between gap-2 shrink-0"
         >
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-red-300 shrink-0" aria-hidden="true" />
@@ -360,7 +364,7 @@ export function OnlineLobbyModal({
             })}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <div key={activeTab} className={`flex-1 overflow-y-auto p-4 sm:p-5 ${slideClass}`}>
             {activeTab === 'lobby' && (
               <PublicRoomsTab
                 publicRooms={publicRooms}

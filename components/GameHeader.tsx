@@ -13,6 +13,7 @@ import { getRankTier } from '@/lib/xiangqi-types';
 import type { User } from 'firebase/auth';
 import { DayNightSwitch } from '@/components/ui/DayNightSwitch';
 import { BrandLogo } from '@/components/BrandLogo';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 interface GameHeaderProps {
   colorMode?: 'dark' | 'light';
@@ -63,94 +64,102 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
       </div>
 
       <nav className="ml-auto flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-medium shrink-0">
-        <div className="flex items-center justify-center shrink-0 scale-[0.85] -mx-1.5 sm:scale-100 sm:mx-0">
-          <DayNightSwitch
-            isDark={isDark}
-            onToggle={onToggleColorMode || (() => {})}
-            size="md"
-          />
-        </div>
+        <Tooltip label={isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}>
+          <div className="flex items-center justify-center shrink-0 scale-[0.85] -mx-1.5 sm:scale-100 sm:mx-0">
+            <DayNightSwitch
+              isDark={isDark}
+              onToggle={onToggleColorMode || (() => {})}
+              size="md"
+              showNativeTitle={false}
+            />
+          </div>
+        </Tooltip>
 
-        <button
-          type="button"
-          onClick={onOpenOnlineLobby}
-          className={`flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-lg border font-semibold text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
-            isDark
-              ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
-              : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
-          }`}
-          title="Phòng Đấu Trực Tuyến & Ghép Cặp"
-        >
-          <Swords className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-          <span>Phòng Đấu</span>
-        </button>
-
-        {isOnlineGame && (
+        <Tooltip label="Phòng Đấu Trực Tuyến & Ghép Cặp">
           <button
             type="button"
-            onClick={onShareRoom}
-            aria-label={copiedShareLink ? 'Đã sao chép link mời phòng' : 'Sao chép link mời phòng'}
-            className={`h-9 w-9 flex items-center justify-center rounded-lg border transition-colors shrink-0 touch-manipulation ${
+            onClick={onOpenOnlineLobby}
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-lg border font-semibold text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
               isDark
                 ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
                 : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
             }`}
-            title="Sao chép link mời phòng"
           >
-            {copiedShareLink ? (
-              <Check className="w-4 h-4 text-[var(--text-success)]" aria-hidden="true" />
-            ) : (
-              <Share2 className="w-4 h-4 text-[var(--text-accent)]" aria-hidden="true" />
-            )}
+            <Swords className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+            <span>Phòng Đấu</span>
           </button>
+        </Tooltip>
+
+        {isOnlineGame && (
+          <Tooltip label={copiedShareLink ? 'Đã sao chép link mời phòng' : 'Sao chép link mời phòng'}>
+            <button
+              type="button"
+              onClick={onShareRoom}
+              aria-label={copiedShareLink ? 'Đã sao chép link mời phòng' : 'Sao chép link mời phòng'}
+              className={`h-9 w-9 flex items-center justify-center rounded-lg border transition-colors shrink-0 touch-manipulation ${
+                isDark
+                  ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
+                  : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
+              }`}
+            >
+              {copiedShareLink ? (
+                <Check className="w-4 h-4 text-[var(--text-success)]" aria-hidden="true" />
+              ) : (
+                <Share2 className="w-4 h-4 text-[var(--text-accent)]" aria-hidden="true" />
+              )}
+            </button>
+          </Tooltip>
         )}
 
         {user ? (
+          <Tooltip label="Xem hồ sơ & Lịch sử ván đấu">
+            <button
+              type="button"
+              onClick={onOpenProfileDrawer}
+              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 h-9 rounded-lg border transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
+                isDark
+                  ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
+                  : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
+              }`}
+            >
+              <div className="w-5 h-5 rounded-full flex items-center justify-center font-semibold text-xs border shrink-0 bg-[var(--bg-surface-active)] text-[var(--text-accent)] border-[var(--border-strong)]">
+                {userName?.charAt(0).toUpperCase() || <UserIcon className="w-3 h-3" aria-hidden="true" />}
+              </div>
+              <span className="hidden md:inline text-xs font-semibold truncate max-w-[110px]">
+                {userName || 'Kỳ Thủ'}
+              </span>
+              <span className="hidden lg:inline text-xs font-mono tabular-nums text-[var(--text-secondary)]">
+                · {userElo} · {rankTier.tier}
+              </span>
+            </button>
+          </Tooltip>
+        ) : (
+          <Tooltip label="Đăng nhập để lưu điểm Elo và bảng xếp hạng" align="end">
+            <button
+              type="button"
+              onClick={onOpenAuthModal}
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-lg border border-transparent bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation"
+            >
+              <UserCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Đăng nhập</span>
+            </button>
+          </Tooltip>
+        )}
+
+        <Tooltip label="Menu cài đặt" align="end">
           <button
             type="button"
-            onClick={onOpenProfileDrawer}
-            className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 h-9 rounded-lg border transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
+            onClick={onOpenMenu}
+            className={`h-9 w-9 rounded-lg border transition-colors flex items-center justify-center shrink-0 touch-manipulation ${
               isDark
                 ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
                 : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
             }`}
-            title="Xem hồ sơ & Lịch sử ván đấu"
+            aria-label="Menu cài đặt"
           >
-            <div className="w-5 h-5 rounded-full flex items-center justify-center font-semibold text-xs border shrink-0 bg-[var(--bg-surface-active)] text-[var(--text-accent)] border-[var(--border-strong)]">
-              {userName?.charAt(0).toUpperCase() || <UserIcon className="w-3 h-3" aria-hidden="true" />}
-            </div>
-            <span className="hidden md:inline text-xs font-semibold truncate max-w-[110px]">
-              {userName || 'Kỳ Thủ'}
-            </span>
-            <span className="hidden lg:inline text-xs font-mono tabular-nums text-[var(--text-secondary)]">
-              · {userElo} · {rankTier.tier}
-            </span>
+            <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
           </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onOpenAuthModal}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-lg border border-transparent bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation"
-            title="Đăng nhập để lưu điểm Elo và bảng xếp hạng"
-          >
-            <UserCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Đăng nhập</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={onOpenMenu}
-          className={`h-9 w-9 rounded-lg border transition-colors flex items-center justify-center shrink-0 touch-manipulation ${
-            isDark
-              ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
-              : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
-          }`}
-          title="Menu cài đặt"
-          aria-label="Menu cài đặt"
-        >
-          <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
-        </button>
+        </Tooltip>
       </nav>
     </header>
   );
