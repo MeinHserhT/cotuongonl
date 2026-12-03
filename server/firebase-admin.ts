@@ -126,7 +126,7 @@ function getLazyAdminContext(): AdminContext | null {
         (typeof obj.projectId === 'string' && obj.projectId.trim()) ||
         process.env.FIREBASE_PROJECT_ID?.trim() ||
         firebaseConfig.projectId ||
-        'cotuong-d864b';
+        'hello-world-2a393';
       const rawClientEmail =
         (typeof obj.client_email === 'string' && obj.client_email.trim()) ||
         (typeof obj.clientEmail === 'string' && obj.clientEmail.trim()) ||
@@ -184,7 +184,7 @@ function getLazyAdminContext(): AdminContext | null {
         process.env.GOOGLE_CLOUD_PROJECT?.trim() ||
         process.env.GCLOUD_PROJECT?.trim() ||
         firebaseConfig.projectId ||
-        'cotuong-d864b';
+        'hello-world-2a393';
 
       const app = initializeApp(
         {
