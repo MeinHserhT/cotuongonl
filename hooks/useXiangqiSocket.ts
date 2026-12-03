@@ -1434,12 +1434,11 @@ export function useXiangqiSocket(
       }
 
       const envWs = process.env.NEXT_PUBLIC_WS_SERVER_URL?.trim();
-      const isDeadRenderUrl = Boolean(envWs && /cotuongonl\.onrender\.com/i.test(envWs));
       const isServerlessHost =
         typeof window !== 'undefined' && /\.vercel\.app$/i.test(window.location.hostname);
 
       let wsUrl: string | null = null;
-      if (envWs && !isDeadRenderUrl && /^(wss?|https?):\/\//i.test(envWs)) {
+      if (envWs && /^(wss?|https?):\/\//i.test(envWs)) {
         wsUrl = envWs.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
       } else if (!isServerlessHost) {
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';

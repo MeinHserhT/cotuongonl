@@ -4,17 +4,48 @@ import { initializeFirestore, getFirestore, doc, getDoc, setDoc, collection, add
 import firebaseConfig from '../firebase-applet-config.json';
 import { getRankTier } from './xiangqi-types';
 
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+function resolveFirebaseRuntimeConfig() {
+  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim() || firebaseConfig.apiKey;
+  const authDomain =
+    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim() || firebaseConfig.authDomain;
+  const projectId =
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() || firebaseConfig.projectId;
+  const storageBucket =
+    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim() || firebaseConfig.storageBucket;
+  const messagingSenderId =
+    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID?.trim() ||
+    firebaseConfig.messagingSenderId;
+  const appId = process.env.NEXT_PUBLIC_FIREBASE_APP_ID?.trim() || firebaseConfig.appId;
+
+  const hasCustomProjectEnv = Boolean(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim());
+  const rawDatabaseId =
+    process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID?.trim() ??
+    (hasCustomProjectEnv ? '(default)' : firebaseConfig.firestoreDatabaseId);
+  const databaseId =
+    rawDatabaseId && rawDatabaseId !== '(default)' ? rawDatabaseId : undefined;
+
+  return {
+    config: {
+      apiKey,
+      authDomain,
+      projectId,
+      storageBucket,
+      messagingSenderId,
+      appId,
+    },
+    databaseId,
+  };
+}
+
+const runtimeFirebase = resolveFirebaseRuntimeConfig();
+const app = !getApps().length ? initializeApp(runtimeFirebase.config) : getApp();
 
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 function initDb() {
-  const dbId =
-    firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
-      ? firebaseConfig.firestoreDatabaseId
-      : undefined;
+  const dbId = runtimeFirebase.databaseId;
   try {
     return dbId
       ? initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, dbId)
