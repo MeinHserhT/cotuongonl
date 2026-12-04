@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { SEO_FAQ_ITEMS } from '@/lib/site-config';
 import { OPENING_CATALOG } from '@/lib/xiangqi-openings';
 
 const FEATURED_OPENING_IDS = [
@@ -11,19 +10,6 @@ const FEATURED_OPENING_IDS = [
   'phi-tuong-cuoc',
 ];
 
-const faqJsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: SEO_FAQ_ITEMS.map((item) => ({
-    '@type': 'Question',
-    name: item.question,
-    acceptedAnswer: {
-      '@type': 'Answer',
-      text: item.answer,
-    },
-  })),
-};
-
 export function SeoHomeSection() {
   const featuredOpenings = FEATURED_OPENING_IDS.map((id) => OPENING_CATALOG[id]).filter(
     Boolean
@@ -31,14 +17,9 @@ export function SeoHomeSection() {
 
   return (
     <footer
-      aria-label="Giới thiệu, hướng dẫn và câu hỏi thường gặp"
+      aria-label="Giới thiệu và hướng dẫn"
       className="w-full border-t border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
     >
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-      />
-
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-10">
         <div className="space-y-3">
           <h1 className="font-heading font-bold text-xl sm:text-2xl tracking-tight text-[var(--text-primary)]">
@@ -132,30 +113,6 @@ export function SeoHomeSection() {
                 <span>{opening.nameVn}</span>
                 <span className="text-[var(--text-muted)] font-piece">{opening.nameCn}</span>
               </Link>
-            ))}
-          </div>
-        </section>
-
-        <section aria-labelledby="home-faq-heading" className="space-y-4">
-          <h2
-            id="home-faq-heading"
-            className="font-heading font-bold text-base sm:text-lg text-[var(--text-primary)]"
-          >
-            Câu Hỏi Thường Gặp
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {SEO_FAQ_ITEMS.map((item) => (
-              <div
-                key={item.question}
-                className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-4 space-y-2"
-              >
-                <h3 className="text-sm font-semibold text-[var(--text-primary)] leading-snug">
-                  {item.question}
-                </h3>
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                  {item.answer}
-                </p>
-              </div>
             ))}
           </div>
         </section>
