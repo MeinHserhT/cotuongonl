@@ -7,8 +7,11 @@ export class AudioEngine {
   loadingCapture = false;
   moveAudioEl: HTMLAudioElement | null = null;
   captureAudioEl: HTMLAudioElement | null = null;
-  private lastMoveTime = 0;
-  private lastCaptureTime = 0;
+  private hasPlayedSilentUnlock = false;
+  private lastMoveTime = -Infinity;
+  private lastCaptureTime = -Infinity;
+  private lastMoveLoadFailAt = -Infinity;
+  private lastCaptureLoadFailAt = -Infinity;
 
   constructor(existingCtx?: AudioContext | null) {
     if (existingCtx) {
@@ -32,9 +35,20 @@ export class AudioEngine {
   }
 
   init() {
-    if (!this.ctx && typeof window !== 'undefined') {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
+    if (typeof window !== 'undefined') {
+      if (!this.ctx || this.ctx.state === 'closed') {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+          this.hasPlayedSilentUnlock = false;
+          this.moveBuffer = null;
+          this.captureBuffer = null;
+          this.lastMoveLoadFailAt = -Infinity;
+          this.lastCaptureLoadFailAt = -Infinity;
+        }
+      }
     }
     if (this.ctx && (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')) {
       this.ctx.resume().catch(() => {});
@@ -43,37 +57,100 @@ export class AudioEngine {
   }
 
   unlock() {
+    const wasNotRunning = !this.ctx || this.ctx.state !== 'running';
     this.init();
+    if (this.ctx && (wasNotRunning || !this.hasPlayedSilentUnlock)) {
+      try {
+        // Playing a 1-sample silent buffer inside a user gesture reliably wakes audio hardware on iOS/WebKit
+        const silentBuf = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(this.ctx.destination);
+        src.start(0);
+        if (this.ctx.state === 'running') {
+          this.hasPlayedSilentUnlock = true;
+        }
+      } catch {
+        // Ignore if browser rejects buffer start before resume completes
+      }
+    }
+  }
+
+  private decodeAudio(ctx: AudioContext, arrayBuffer: ArrayBuffer): Promise<AudioBuffer | null> {
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (buf: AudioBuffer | null) => {
+        if (done) return;
+        done = true;
+        resolve(buf);
+      };
+      try {
+        const maybePromise = ctx.decodeAudioData(
+          arrayBuffer,
+          (decoded) => finish(decoded),
+          () => finish(null)
+        );
+        if (maybePromise && typeof maybePromise.then === 'function') {
+          maybePromise.then((decoded) => finish(decoded), () => finish(null));
+        }
+      } catch {
+        finish(null);
+      }
+    });
   }
 
   private loadAudioBuffers() {
-    if (!this.ctx || typeof window === 'undefined') return;
+    const targetCtx = this.ctx;
+    if (!targetCtx || targetCtx.state === 'closed' || typeof window === 'undefined') return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
     // Load move audio buffer directly from static sound asset
-    if (!this.moveBuffer && !this.loadingMove) {
+    if (!this.moveBuffer && !this.loadingMove && now - this.lastMoveLoadFailAt >= 5000) {
       this.loadingMove = true;
       fetch('/sounds/move.mp3')
         .then(res => res.ok ? res.arrayBuffer() : null)
-        .then(arrayBuffer => arrayBuffer ? this.ctx?.decodeAudioData(arrayBuffer) : null)
-        .then(decoded => {
-          if (decoded) this.moveBuffer = decoded;
+        .then(arrayBuffer => {
+          const activeCtx = this.ctx && this.ctx.state !== 'closed' ? this.ctx : targetCtx;
+          return arrayBuffer && activeCtx.state !== 'closed'
+            ? this.decodeAudio(activeCtx, arrayBuffer)
+            : null;
         })
-        .catch(() => {})
+        .then(decoded => {
+          if (decoded) {
+            this.moveBuffer = decoded;
+          } else {
+            this.lastMoveLoadFailAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          }
+        })
+        .catch(() => {
+          this.lastMoveLoadFailAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        })
         .finally(() => {
           this.loadingMove = false;
         });
     }
 
     // Load capture audio buffer directly from static sound asset
-    if (!this.captureBuffer && !this.loadingCapture) {
+    if (!this.captureBuffer && !this.loadingCapture && now - this.lastCaptureLoadFailAt >= 5000) {
       this.loadingCapture = true;
       fetch('/sounds/capture.mp3')
         .then(res => res.ok ? res.arrayBuffer() : null)
-        .then(arrayBuffer => arrayBuffer ? this.ctx?.decodeAudioData(arrayBuffer) : null)
-        .then(decoded => {
-          if (decoded) this.captureBuffer = decoded;
+        .then(arrayBuffer => {
+          const activeCtx = this.ctx && this.ctx.state !== 'closed' ? this.ctx : targetCtx;
+          return arrayBuffer && activeCtx.state !== 'closed'
+            ? this.decodeAudio(activeCtx, arrayBuffer)
+            : null;
         })
-        .catch(() => {})
+        .then(decoded => {
+          if (decoded) {
+            this.captureBuffer = decoded;
+          } else {
+            this.lastCaptureLoadFailAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          }
+        })
+        .catch(() => {
+          this.lastCaptureLoadFailAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        })
         .finally(() => {
           this.loadingCapture = false;
         });
@@ -90,8 +167,11 @@ export class AudioEngine {
     }
 
     if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+      const requestedAt = Date.now();
       this.ctx.resume()
         .then(() => {
+          // Drop stale queued sounds if AudioContext only resumed much later on a subsequent gesture
+          if (Date.now() - requestedAt > 400) return;
           if (!this.muted && this.ctx && this.ctx.state === 'running') {
             fn(this.ctx);
           }
@@ -148,11 +228,15 @@ export class AudioEngine {
     const src = kind === 'capture' ? '/sounds/capture.mp3' : '/sounds/move.mp3';
     const volume = kind === 'capture' ? 1.0 : 0.95;
 
-    if (baseEl) {
+    if (baseEl && !baseEl.error) {
       try {
         const audioEl = baseEl.paused ? baseEl : (baseEl.cloneNode(true) as HTMLAudioElement);
-        if (audioEl === baseEl) {
-          audioEl.currentTime = 0;
+        if (audioEl === baseEl && audioEl.readyState > 0) {
+          try {
+            audioEl.currentTime = 0;
+          } catch {
+            // Ignore InvalidStateError if media is not seekable yet
+          }
         }
         audioEl.volume = volume;
         const playPromise = audioEl.play();
@@ -170,7 +254,16 @@ export class AudioEngine {
     if (typeof Audio !== 'undefined') {
       try {
         const directAudio = new Audio(src);
+        directAudio.preload = 'auto';
         directAudio.volume = volume;
+        if (typeof directAudio.setAttribute === 'function') {
+          directAudio.setAttribute('playsinline', 'true');
+        }
+        if (kind === 'capture') {
+          this.captureAudioEl = directAudio;
+        } else {
+          this.moveAudioEl = directAudio;
+        }
         const playPromise = directAudio.play();
         if (playPromise && typeof playPromise.catch === 'function') {
           playPromise.catch(() => {
@@ -203,8 +296,20 @@ export class AudioEngine {
       }
 
       if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+        // AudioContext.resume() can stay pending indefinitely when suspended outside a user gesture
+        // (e.g., setTimeout after move animation, AI/opponent moves, Firefox/Safari). Fall back quickly.
+        let settled = false;
+        const fallbackTimer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          this.playHtmlAudioFallback(kind);
+        }, 60);
+
         this.ctx.resume()
           .then(() => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(fallbackTimer);
             if (this.muted) return;
             const buffer = getBuffer();
             if (this.ctx && this.ctx.state === 'running' && buffer && this.playBufferNow(buffer, gainValue)) {
@@ -213,6 +318,9 @@ export class AudioEngine {
             this.playHtmlAudioFallback(kind);
           })
           .catch(() => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(fallbackTimer);
             this.playHtmlAudioFallback(kind);
           });
         return;
