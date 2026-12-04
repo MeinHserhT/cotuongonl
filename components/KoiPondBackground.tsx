@@ -420,7 +420,7 @@ function createKoiList(w: number, h: number): KoiFish[] {
       }
     }
 
-    const baseSpeed = (isCompact ? 7.2 : 9.0) + rand() * 3.2;
+    const baseSpeed = (isCompact ? 13.5 : 17.5) + rand() * 7.5;
     const depth = rand() * 0.35;
     list.push({
       variety,
@@ -450,8 +450,8 @@ function createMinnows(w: number, h: number): Minnow[] {
   const rand = mulberry32(99117);
   const perSchool = w < 220 ? 7 : 10;
   const schools: { cx: number; cy: number; id: 0 | 1 }[] = [
-    { cx: w * 0.14, cy: h * 0.56, id: 0 },
-    { cx: w * 0.87, cy: h * 0.36, id: 1 },
+    { cx: w * 0.16, cy: h * 0.56, id: 0 },
+    { cx: w * 0.84, cy: h * 0.36, id: 1 },
   ];
   const minnows: Minnow[] = [];
   for (const s of schools) {
@@ -460,8 +460,8 @@ function createMinnows(w: number, h: number): Minnow[] {
       minnows.push({
         x: s.cx + (rand() - 0.5) * 26,
         y: s.cy + (rand() - 0.5) * 26,
-        vx: Math.cos(a) * 10,
-        vy: Math.sin(a) * 10,
+        vx: Math.cos(a) * 18,
+        vy: Math.sin(a) * 18,
         schoolId: s.id,
         phase: rand() * Math.PI * 2,
       });
@@ -815,6 +815,28 @@ function koiHalfWidth(u: number, maxR: number): number {
   return maxR * Math.max(0.14, Math.pow(1 - t, 1.38));
 }
 
+const renderSpineX = new Float32Array(SPINE_COUNT);
+const renderSpineY = new Float32Array(SPINE_COUNT);
+
+function computeRenderSpine(fish: KoiFish): void {
+  const lenScale = fish.length / 26;
+  for (let i = 0; i < SPINE_COUNT; i++) {
+    const u = i / (SPINE_COUNT - 1);
+    const prevIdx = Math.max(0, i - 1);
+    const nextIdx = Math.min(SPINE_COUNT - 1, i + 1);
+    const tx = fish.spineX[prevIdx] - fish.spineX[nextIdx];
+    const ty = fish.spineY[prevIdx] - fish.spineY[nextIdx];
+    const norm = Math.hypot(tx, ty) || 1;
+    const nx = -ty / norm;
+    const ny = tx / norm;
+
+    const amp = (0.2 + u * u * 2.45) * lenScale;
+    const sway = Math.sin(fish.swimPhase - u * 4.8) * amp;
+    renderSpineX[i] = fish.spineX[i] + nx * sway;
+    renderSpineY[i] = fish.spineY[i] + ny * sway;
+  }
+}
+
 function drawKoiShadow(
   buf: Uint32Array,
   w: number,
@@ -822,6 +844,7 @@ function drawKoiShadow(
   fish: KoiFish,
   palette: PondPalette
 ): void {
+  computeRenderSpine(fish);
   const depthScale = 1 - fish.depth * 0.45;
   const ox = 5.5 * depthScale;
   const oy = 6.5 * depthScale;
@@ -829,10 +852,10 @@ function drawKoiShadow(
   const alpha = Math.round(palette.shadowAlpha * (0.85 - fish.depth * 0.35));
 
   for (let i = 0; i < SPINE_COUNT - 1; i++) {
-    const x0 = fish.spineX[i] + ox;
-    const y0 = fish.spineY[i] + oy;
-    const x1 = fish.spineX[i + 1] + ox;
-    const y1 = fish.spineY[i + 1] + oy;
+    const x0 = renderSpineX[i] + ox;
+    const y0 = renderSpineY[i] + oy;
+    const x1 = renderSpineX[i + 1] + ox;
+    const y1 = renderSpineY[i + 1] + oy;
     const u = i / (SPINE_COUNT - 1);
     const rad = koiHalfWidth(u, fish.maxRadius) * 0.92;
     drawFilledDiskBlend(buf, w, h, (x0 + x1) * 0.5, (y0 + y1) * 0.5, rad, sr, sg, sb, alpha);
@@ -846,6 +869,7 @@ function drawKoiFish(
   fish: KoiFish,
   palette: PondPalette
 ): void {
+  computeRenderSpine(fish);
   const waterTint = fish.depth * 0.38;
   const tintColor = (col: RGB): [number, number, number] => [
     Math.round(lerp(col[0], palette.waterMid[0], waterTint)),
@@ -854,25 +878,25 @@ function drawKoiFish(
   ];
 
   const [finR, finG, finB] = tintColor(palette.koiFin);
-  const finAlpha = Math.round(145 * (1 - fish.depth * 0.3));
+  const finAlpha = Math.round(150 * (1 - fish.depth * 0.3));
 
   // 1. Pectoral fins (segment 2) & smaller pelvic fins (segment 5)
   const drawFinPair = (segIdx: number, span: number, sweepBack: number, width: number) => {
-    const sx = fish.spineX[segIdx];
-    const sy = fish.spineY[segIdx];
-    const tx = fish.spineX[segIdx - 1] - fish.spineX[segIdx + 1];
-    const ty = fish.spineY[segIdx - 1] - fish.spineY[segIdx + 1];
+    const sx = renderSpineX[segIdx];
+    const sy = renderSpineY[segIdx];
+    const tx = renderSpineX[segIdx - 1] - renderSpineX[segIdx + 1];
+    const ty = renderSpineY[segIdx - 1] - renderSpineY[segIdx + 1];
     const len = Math.hypot(tx, ty) || 1;
     const fx = tx / len;
     const fy = ty / len;
     const nx = -fy;
     const ny = fx;
-    const flutter = Math.sin(fish.swimPhase + segIdx) * 0.16;
+    const flutter = Math.sin(fish.swimPhase + segIdx * 0.7) * 0.48;
 
     for (const side of [-1, 1]) {
       for (let step = 1; step <= span; step++) {
         const t = step / span;
-        const back = t * sweepBack + flutter * side * 1.4;
+        const back = t * sweepBack + flutter * side * 1.6 * t;
         const px = sx + nx * side * (fish.maxRadius * 0.6 + step) - fx * back;
         const py = sy + ny * side * (fish.maxRadius * 0.6 + step) - fy * back;
         drawFilledDiskBlend(buf, w, h, px, py, width * (1 - t * 0.45), finR, finG, finB, finAlpha);
@@ -884,10 +908,10 @@ function drawKoiFish(
   drawFinPair(5, Math.max(1, Math.round(fish.maxRadius * 0.65)), fish.maxRadius * 0.7, 0.85);
 
   // 2. Caudal (forked/fan) tail fin extending past the last spine joint
-  const tailBaseX = fish.spineX[SPINE_COUNT - 1];
-  const tailBaseY = fish.spineY[SPINE_COUNT - 1];
-  const prevX = fish.spineX[SPINE_COUNT - 2];
-  const prevY = fish.spineY[SPINE_COUNT - 2];
+  const tailBaseX = renderSpineX[SPINE_COUNT - 1];
+  const tailBaseY = renderSpineY[SPINE_COUNT - 1];
+  const prevX = renderSpineX[SPINE_COUNT - 2];
+  const prevY = renderSpineY[SPINE_COUNT - 2];
   const tdx = tailBaseX - prevX;
   const tdy = tailBaseY - prevY;
   const tlen = Math.hypot(tdx, tdy) || 1;
@@ -895,15 +919,15 @@ function drawKoiFish(
   const dirY = tdy / tlen;
   const perpX = -dirY;
   const perpY = dirX;
-  const tailLen = Math.max(4, Math.round(fish.length * 0.24));
-  const tailSway = Math.sin(fish.swimPhase - 5.2) * 1.5;
+  const tailLen = Math.max(5, Math.round(fish.length * 0.25));
+  const tailSway = Math.sin(fish.swimPhase - 5.4) * 2.4;
 
   for (let s = 1; s <= tailLen; s++) {
     const f = s / tailLen;
-    const halfSpread = f * fish.maxRadius * 0.95;
+    const halfSpread = f * fish.maxRadius * 0.98;
     const cx = tailBaseX + dirX * s + perpX * tailSway * f;
     const cy = tailBaseY + dirY * s + perpY * tailSway * f;
-    const stepAlpha = Math.round(lerp(185, 85, f) * (1 - fish.depth * 0.25));
+    const stepAlpha = Math.round(lerp(190, 90, f) * (1 - fish.depth * 0.25));
     const lobes = s >= tailLen - 1 ? [-halfSpread, halfSpread] : null;
     if (lobes) {
       for (const offset of lobes) {
@@ -939,11 +963,11 @@ function drawKoiFish(
     const fIdx = step / subSteps;
     const i0 = Math.min(SPINE_COUNT - 2, Math.floor(fIdx));
     const frac = fIdx - i0;
-    const cx = lerp(fish.spineX[i0], fish.spineX[i0 + 1], frac);
-    const cy = lerp(fish.spineY[i0], fish.spineY[i0 + 1], frac);
+    const cx = lerp(renderSpineX[i0], renderSpineX[i0 + 1], frac);
+    const cy = lerp(renderSpineY[i0], renderSpineY[i0 + 1], frac);
 
-    const tx = fish.spineX[i0] - fish.spineX[i0 + 1];
-    const ty = fish.spineY[i0] - fish.spineY[i0 + 1];
+    const tx = renderSpineX[i0] - renderSpineX[i0 + 1];
+    const ty = renderSpineY[i0] - renderSpineY[i0 + 1];
     const tNorm = Math.hypot(tx, ty) || 1;
     const nx = -ty / tNorm;
     const ny = tx / tNorm;
@@ -986,10 +1010,10 @@ function drawKoiFish(
   }
 
   // 4. Tiny crisp eyes near the snout
-  const headX = fish.spineX[0];
-  const headY = fish.spineY[0];
-  const hdx = fish.spineX[0] - fish.spineX[1];
-  const hdy = fish.spineY[0] - fish.spineY[1];
+  const headX = renderSpineX[0];
+  const headY = renderSpineY[0];
+  const hdx = renderSpineX[0] - renderSpineX[1];
+  const hdy = renderSpineY[0] - renderSpineY[1];
   const hLen = Math.hypot(hdx, hdy) || 1;
   const hfx = hdx / hLen;
   const hfy = hdy / hLen;
@@ -1182,10 +1206,10 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
         // 1. Copy pre-baked pond floor & blend 2 drifting Voronoi caustic layers
         pixels.set(baseBuffer);
-        const ox1 = Math.floor(timeSec * 4.2) & CAUSTIC_MASK;
-        const oy1 = Math.floor(timeSec * 2.6) & CAUSTIC_MASK;
-        const ox2 = Math.floor(-timeSec * 2.8 + 64) & CAUSTIC_MASK;
-        const oy2 = Math.floor(timeSec * 3.4 + 32) & CAUSTIC_MASK;
+        const ox1 = Math.floor(timeSec * 6.2) & CAUSTIC_MASK;
+        const oy1 = Math.floor(timeSec * 3.8) & CAUSTIC_MASK;
+        const ox2 = Math.floor(-timeSec * 4.4 + 64) & CAUSTIC_MASK;
+        const oy2 = Math.floor(timeSec * 4.8 + 32) & CAUSTIC_MASK;
         const [cr, cg, cb] = palette.caustic;
         const baseA = palette.causticAlphaBase;
         const beamRange = palette.causticAlphaBeam - baseA;
@@ -1259,8 +1283,9 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
         ctx.putImageData(imageData, 0, 0);
       };
 
-      const updateSimulation = (dt: number, timeSec: number) => {
-        const margin = 16;
+      const updateSimulation = (dt: number, timeSec: number, motionScale: number) => {
+        const margin = 24;
+        const stepDt = dt * motionScale;
 
         // Update koi fish
         for (let i = 0; i < koiList.length; i++) {
@@ -1268,23 +1293,23 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
           let hx = fish.spineX[0];
           let hy = fish.spineY[0];
 
-          // Smooth speed recovery toward calm cruise speed
+          // Smooth speed recovery toward natural cruise speed
           const targetSpeed =
             fish.scatterTimer > 0
-              ? fish.baseSpeed * 2.15
+              ? fish.baseSpeed * 1.95
               : fish.attractTimer > 0
-              ? fish.baseSpeed * 1.32
+              ? fish.baseSpeed * 1.28
               : fish.baseSpeed;
-          fish.speed = lerp(fish.speed, targetSpeed, Math.min(1, dt * 2.8));
+          fish.speed = lerp(fish.speed, targetSpeed, Math.min(1, stepDt * 3.0));
 
           if (fish.scatterTimer > 0) fish.scatterTimer = Math.max(0, fish.scatterTimer - dt);
           if (fish.attractTimer > 0) fish.attractTimer = Math.max(0, fish.attractTimer - dt);
 
-          // Gentle wandering curvature
+          // Gentle organic wandering curvature
           let desiredTurn =
-            (Math.sin(timeSec * 0.45 + fish.turnNoiseOffset) * 0.42 +
-              Math.cos(timeSec * 0.23 + fish.turnNoiseOffset * 1.7) * 0.28) *
-            dt;
+            (Math.sin(timeSec * 0.52 + fish.turnNoiseOffset) * 0.55 +
+              Math.cos(timeSec * 0.27 + fish.turnNoiseOffset * 1.7) * 0.36) *
+            stepDt;
 
           // Attraction toward click ripple
           if (fish.attractTimer > 0) {
@@ -1296,7 +1321,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
             } else {
               const targetAngle = Math.atan2(ady, adx);
               const diff = angleDiff(targetAngle, fish.heading);
-              desiredTurn = Math.max(-2.1 * dt, Math.min(2.1 * dt, diff * 2.0 * dt));
+              desiredTurn = Math.max(-2.6 * stepDt, Math.min(2.6 * stepDt, diff * 2.4 * stepDt));
             }
           }
 
@@ -1304,63 +1329,52 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
           if (hx < margin || hx > bufW - margin || hy < margin || hy > bufH - margin) {
             const centerAngle = Math.atan2(bufH * 0.5 - hy, bufW * 0.5 - hx);
             const diff = angleDiff(centerAngle, fish.heading);
-            desiredTurn += Math.max(-2.4 * dt, Math.min(2.4 * dt, diff * 2.6 * dt));
+            desiredTurn += Math.max(-2.8 * stepDt, Math.min(2.8 * stepDt, diff * 3.0 * stepDt));
           }
 
           fish.heading += desiredTurn;
-          fish.swimPhase += dt * (4.2 + fish.speed * 0.34);
+          fish.swimPhase += stepDt * (3.6 + fish.speed * 0.22);
 
           // Gentle depth drifting (diving slightly under lily pads occasionally)
-          if (Math.sin(timeSec * 0.3 + fish.turnNoiseOffset) > 0.72) {
-            fish.targetDepth = 0.55;
+          if (Math.sin(timeSec * 0.32 + fish.turnNoiseOffset) > 0.72) {
+            fish.targetDepth = 0.52;
           } else {
-            fish.targetDepth = 0.08;
+            fish.targetDepth = 0.06;
           }
-          fish.depth = lerp(fish.depth, fish.targetDepth, Math.min(1, dt * 0.7));
+          fish.depth = lerp(fish.depth, fish.targetDepth, Math.min(1, stepDt * 0.8));
 
-          // Move head with subtle swimming sway
-          const headSway = Math.sin(fish.swimPhase) * 0.14;
-          const moveAngle = fish.heading + headSway;
-          hx += Math.cos(moveAngle) * fish.speed * dt;
-          hy += Math.sin(moveAngle) * fish.speed * dt;
-          hx = Math.max(-fish.length * 0.4, Math.min(bufW + fish.length * 0.4, hx));
-          hy = Math.max(-fish.length * 0.4, Math.min(bufH + fish.length * 0.4, hy));
+          // Move head smoothly forward along heading
+          hx += Math.cos(fish.heading) * fish.speed * stepDt;
+          hy += Math.sin(fish.heading) * fish.speed * stepDt;
+          hx = Math.max(-fish.length * 0.35, Math.min(bufW + fish.length * 0.35, hx));
+          hy = Math.max(-fish.length * 0.35, Math.min(bufH + fish.length * 0.35, hy));
           fish.spineX[0] = hx;
           fish.spineY[0] = hy;
 
-          // IK spine follow + progressive S-wave tail undulation
+          // Pure IK follow-the-leader spine chain (S-wave undulation applied cleanly at render time)
           const segLen = fish.length / (SPINE_COUNT - 1);
           for (let s = 1; s < SPINE_COUNT; s++) {
             const px = fish.spineX[s - 1];
             const py = fish.spineY[s - 1];
-            let dx = fish.spineX[s] - px;
-            let dy = fish.spineY[s] - py;
+            const dx = fish.spineX[s] - px;
+            const dy = fish.spineY[s] - py;
             const dist = Math.hypot(dx, dy) || 0.001;
-            dx = (dx / dist) * segLen;
-            dy = (dy / dist) * segLen;
-
-            // Lateral swimming undulation perpendicular to segment
-            const waveAmp = (s / SPINE_COUNT) * (s / SPINE_COUNT) * 0.42;
-            const wave = Math.sin(fish.swimPhase - s * 0.62) * waveAmp;
-            const perpX = -dy / segLen;
-            const perpY = dx / segLen;
-
-            fish.spineX[s] = px + dx + perpX * wave;
-            fish.spineY[s] = py + dy + perpY * wave;
+            fish.spineX[s] = px + (dx / dist) * segLen;
+            fish.spineY[s] = py + (dy / dist) * segLen;
           }
 
           // Occasional subtle mouth ripple from shallow koi
           fish.mouthRippleCooldown -= dt;
           if (fish.mouthRippleCooldown <= 0 && fish.depth < 0.25 && ripples.length < 10) {
-            fish.mouthRippleCooldown = 7 + ((fish.turnNoiseOffset * 13) % 8);
-            if (hx > 12 && hx < bufW - 12 && hy > 12 && hy < bufH - 12) {
+            fish.mouthRippleCooldown = 6 + ((fish.turnNoiseOffset * 13) % 7);
+            if (hx > 14 && hx < bufW - 14 && hy > 14 && hy < bufH - 14) {
               ripples.push({
                 x: hx,
                 y: hy,
                 radius: 2,
-                maxRadius: 13,
-                speed: 14,
-                strength: 0.42,
+                maxRadius: 14,
+                speed: 18,
+                strength: 0.45,
                 delay: 0,
               });
             }
@@ -1370,12 +1384,12 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
         // Update schooling minnows near left/right pond edges
         const schoolAnchors = [
           {
-            x: bufW * (0.12 + Math.sin(timeSec * 0.22) * 0.06),
-            y: bufH * (0.56 + Math.cos(timeSec * 0.19) * 0.16),
+            x: bufW * (0.14 + Math.sin(timeSec * 0.32) * 0.07),
+            y: bufH * (0.56 + Math.cos(timeSec * 0.26) * 0.18),
           },
           {
-            x: bufW * (0.88 + Math.cos(timeSec * 0.2) * 0.06),
-            y: bufH * (0.38 + Math.sin(timeSec * 0.17) * 0.16),
+            x: bufW * (0.86 + Math.cos(timeSec * 0.28) * 0.07),
+            y: bufH * (0.38 + Math.sin(timeSec * 0.24) * 0.18),
           },
         ];
         for (let i = 0; i < minnows.length; i++) {
@@ -1407,17 +1421,17 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
             }
           }
 
-          m.vx += (toAnchorX * 0.55 + sepX * 14 + (count > 0 ? alignX / count - m.vx : 0) * 0.4) * dt;
-          m.vy += (toAnchorY * 0.55 + sepY * 14 + (count > 0 ? alignY / count - m.vy : 0) * 0.4) * dt;
-          m.vx += Math.sin(timeSec * 1.9 + m.phase) * 3.5 * dt;
-          m.vy += Math.cos(timeSec * 1.7 + m.phase) * 3.5 * dt;
+          m.vx += (toAnchorX * 0.8 + sepX * 18 + (count > 0 ? alignX / count - m.vx : 0) * 0.5) * stepDt;
+          m.vy += (toAnchorY * 0.8 + sepY * 18 + (count > 0 ? alignY / count - m.vy : 0) * 0.5) * stepDt;
+          m.vx += Math.sin(timeSec * 2.4 + m.phase) * 5.5 * stepDt;
+          m.vy += Math.cos(timeSec * 2.1 + m.phase) * 5.5 * stepDt;
 
           const spd = Math.hypot(m.vx, m.vy) || 1;
-          const clamped = Math.max(7, Math.min(16, spd));
+          const clamped = Math.max(14, Math.min(26, spd));
           m.vx = (m.vx / spd) * clamped;
           m.vy = (m.vy / spd) * clamped;
-          m.x = Math.max(4, Math.min(bufW - 4, m.x + m.vx * dt));
-          m.y = Math.max(4, Math.min(bufH - 4, m.y + m.vy * dt));
+          m.x = Math.max(4, Math.min(bufW - 4, m.x + m.vx * stepDt));
+          m.y = Math.max(4, Math.min(bufH - 4, m.y + m.vy * stepDt));
         }
 
         // Update expanding ripples
@@ -1427,7 +1441,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
             rip.delay -= dt;
             continue;
           }
-          rip.radius += rip.speed * dt;
+          rip.radius += rip.speed * stepDt;
           if (rip.radius >= rip.maxRadius) {
             ripples.splice(i, 1);
           }
@@ -1443,6 +1457,10 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
         };
       };
 
+      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let isReducedMotion = reducedMotionQuery.matches;
+      let isPageHidden = document.hidden;
+
       controllerRef.current = {
         spawnClickRipple: (clientX, clientY) => {
           const pt = toBufferCoords(clientX, clientY);
@@ -1454,7 +1472,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
             y: pt.y,
             radius: 2,
             maxRadius: Math.min(bufW, bufH) * 0.24,
-            speed: 32,
+            speed: 36,
             strength: 1,
             delay: 0,
           });
@@ -1463,7 +1481,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
             y: pt.y,
             radius: 2,
             maxRadius: Math.min(bufW, bufH) * 0.17,
-            speed: 28,
+            speed: 30,
             strength: 0.72,
             delay: 0.16,
           });
@@ -1522,16 +1540,18 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
               delay: 0.14,
             });
 
-            // Gently scatter nearby koi outward from behind the board
-            for (const fish of koiList) {
-              const dx = fish.spineX[0] - cx;
-              const dy = fish.spineY[0] - cy;
-              const dist = Math.hypot(dx, dy);
-              if (dist < Math.max(bufW, bufH) * 0.65) {
-                const away = Math.atan2(dy || 1, dx || 1);
-                fish.heading = away + (Math.sin(fish.turnNoiseOffset) * 0.35);
-                fish.scatterTimer = 1.6;
-                fish.attractTimer = 0;
+            if (!isReducedMotion) {
+              // Gently scatter nearby koi outward from behind the board
+              for (const fish of koiList) {
+                const dx = fish.spineX[0] - cx;
+                const dy = fish.spineY[0] - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist < Math.max(bufW, bufH) * 0.65) {
+                  const away = Math.atan2(dy || 1, dx || 1);
+                  fish.heading = away + Math.sin(fish.turnNoiseOffset) * 0.35;
+                  fish.scatterTimer = 1.6;
+                  fish.attractTimer = 0;
+                }
               }
             }
           } else {
@@ -1545,19 +1565,21 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
               delay: 0,
             });
 
-            // Mild nudge to the closest 2 koi
-            const nearest = koiList
-              .map((fish) => ({
-                fish,
-                dist: Math.hypot(fish.spineX[0] - cx, fish.spineY[0] - cy),
-              }))
-              .sort((a, b) => a.dist - b.dist)
-              .slice(0, 2);
+            if (!isReducedMotion) {
+              // Mild nudge to the closest 2 koi
+              const nearest = koiList
+                .map((fish) => ({
+                  fish,
+                  dist: Math.hypot(fish.spineX[0] - cx, fish.spineY[0] - cy),
+                }))
+                .sort((a, b) => a.dist - b.dist)
+                .slice(0, 2);
 
-            for (const { fish } of nearest) {
-              const away = Math.atan2(fish.spineY[0] - cy || 1, fish.spineX[0] - cx || 1);
-              fish.heading = fish.heading + angleDiff(away, fish.heading) * 0.35;
-              fish.scatterTimer = 0.75;
+              for (const { fish } of nearest) {
+                const away = Math.atan2(fish.spineY[0] - cy || 1, fish.spineX[0] - cx || 1);
+                fish.heading = fish.heading + angleDiff(away, fish.heading) * 0.35;
+                fish.scatterTimer = 0.75;
+              }
             }
           }
         },
@@ -1566,14 +1588,9 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
       resize(true);
 
       let rafId: number | null = null;
-      let lastNow = performance.now();
-      let lastDraw = 0;
+      let lastFrameTime = 0;
       let simTime = 0;
-      const frameIntervalMs = 26; // ~38fps: smooth pixel motion with low CPU/battery load
-
-      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-      let isReducedMotion = reducedMotionQuery.matches;
-      let isPageHidden = document.hidden;
+      const frameIntervalMs = 15; // Cap around ~60fps on high-refresh displays
 
       const stopLoop = () => {
         if (rafId !== null) {
@@ -1583,31 +1600,34 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
       };
 
       const tick = (now: number) => {
-        if (isReducedMotion || isPageHidden) {
+        if (isPageHidden) {
           rafId = null;
           return;
         }
         rafId = requestAnimationFrame(tick);
-        if (now - lastDraw < frameIntervalMs) return;
 
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
-        lastNow = now;
-        lastDraw = now;
-        simTime += dt;
+        if (lastFrameTime === 0) {
+          lastFrameTime = now - 16;
+        }
+        if (now < lastFrameTime) {
+          lastFrameTime = now;
+        }
+        const elapsedMs = now - lastFrameTime;
+        if (elapsedMs < frameIntervalMs) return;
 
-        updateSimulation(dt, simTime);
+        const dt = Math.min(0.05, Math.max(0.008, elapsedMs / 1000));
+        lastFrameTime = now;
+        const motionScale = isReducedMotion ? 0.55 : 1;
+        simTime += dt * motionScale;
+
+        updateSimulation(dt, simTime, motionScale);
         renderFrame(simTime);
       };
 
-      const startLoopOrStatic = () => {
+      const startLoop = () => {
         stopLoop();
-        if (isReducedMotion) {
-          renderFrame(simTime);
-          return;
-        }
         if (!isPageHidden) {
-          lastNow = performance.now();
-          lastDraw = 0;
+          lastFrameTime = 0;
           rafId = requestAnimationFrame(tick);
         }
       };
@@ -1622,12 +1642,11 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
       const handleVisibility = () => {
         isPageHidden = document.hidden;
-        startLoopOrStatic();
+        startLoop();
       };
 
       const handleReducedMotion = (e: MediaQueryListEvent) => {
         isReducedMotion = e.matches;
-        startLoopOrStatic();
       };
 
       const ro = new ResizeObserver(() => {
@@ -1641,7 +1660,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
       // Render first frame immediately so there is no blank flash
       renderFrame(0);
-      startLoopOrStatic();
+      startLoop();
 
       return () => {
         stopLoop();

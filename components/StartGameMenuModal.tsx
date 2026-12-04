@@ -24,6 +24,7 @@ export interface StartGameMenuModalProps {
   onStartGame: () => void;
   onFlyToConsole?: () => void;
   colorMode?: 'dark' | 'light';
+  glassSurface?: boolean;
 }
 
 export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(({
@@ -43,7 +44,8 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
   onOpenLeaderboard,
   onStartGame,
   onFlyToConsole,
-  colorMode = 'dark'
+  colorMode = 'dark',
+  glassSurface = false
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const [isFlyingOut, setIsFlyingOut] = useState(false);
@@ -108,6 +110,20 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
 
   const isDark = colorMode !== 'light';
 
+  const backdropTone = isFlyingOut
+    ? '!bg-black/0 pointer-events-none'
+    : glassSurface
+    ? isDark
+      ? '!bg-black/28'
+      : '!bg-black/18'
+    : '!bg-black/35';
+
+  const panelSurfaceClass = glassSurface
+    ? isDark
+      ? 'bg-[#1B1510]/86 border-[#4A3A2B]/85 text-[#EFE6D5] backdrop-blur-md shadow-[0_18px_48px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.06)]'
+      : 'bg-white/86 border-[#B9D1C9]/90 text-[#132226] backdrop-blur-md shadow-[0_18px_44px_rgba(12,48,38,0.18),inset_0_1px_0_rgba(255,255,255,0.7)]'
+    : 'bg-[var(--bg-surface)] border-[var(--border-interactive)] text-[var(--text-primary)] shadow-xl';
+
   return (
     <ModalShell
       isOpen={isOpen || isFlyingOut}
@@ -116,9 +132,7 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
       titleId="start-game-title"
       panelRef={cardRef}
       immediateVisible
-      backdropClassName={`select-none transition-opacity duration-300 ease-out ${
-        isFlyingOut ? '!bg-black/0 pointer-events-none' : '!bg-black/35'
-      }`}
+      backdropClassName={`select-none transition-opacity duration-300 ease-out ${backdropTone}`}
       panelStyle={
         isFlyingOut && flyCoords
           ? {
@@ -131,7 +145,7 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
             }
           : undefined
       }
-      panelClassName={`max-w-[420px] sm:max-w-[440px] rounded-xl border shadow-xl flex flex-col bg-[var(--bg-surface)] border-[var(--border-interactive)] text-[var(--text-primary)] ${
+      panelClassName={`max-w-[420px] sm:max-w-[440px] rounded-xl border flex flex-col ${panelSurfaceClass} ${
         isFlyingOut ? 'ring-1 ring-[var(--border-strong)]' : ''
       }`}
     >
