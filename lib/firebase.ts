@@ -1,6 +1,18 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, User } from 'firebase/auth';
-import { initializeFirestore, getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, limit } from 'firebase/firestore';
+import { getAuth, GoogleAuthProvider, type User } from 'firebase/auth';
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  collection,
+  addDoc,
+  getDocs,
+  deleteDoc,
+  query,
+  orderBy,
+  limit,
+} from 'firebase/firestore/lite';
 import firebaseConfig from '../firebase-applet-config.json';
 import { getRankTier } from './xiangqi-types';
 
@@ -44,18 +56,9 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-function initDb() {
-  const dbId = runtimeFirebase.databaseId;
-  try {
-    return dbId
-      ? initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, dbId)
-      : initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
-  } catch {
-    return dbId ? getFirestore(app, dbId) : getFirestore(app);
-  }
-}
-
-export const db = initDb();
+export const db = runtimeFirebase.databaseId
+  ? getFirestore(app, runtimeFirebase.databaseId)
+  : getFirestore(app);
 
 export enum OperationType {
   CREATE = 'create',

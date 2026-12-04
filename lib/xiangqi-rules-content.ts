@@ -1,0 +1,130 @@
+export interface RuleItem {
+  title: string;
+  symbol?: string;
+  summary: string;
+}
+
+export const STANDARD_PIECE_RULES: RuleItem[] = [
+  {
+    title: 'Tướng',
+    symbol: '帥 / 將',
+    summary:
+      'Di chuyển từng ô một theo chiều dọc hoặc ngang trong phạm vi Cung (3×3). Hai quân Tướng không được nhìn thấy nhau trực tiếp trên cùng cột dọc nếu không có quân cản giữa (luật Lộ mặt tướng).',
+  },
+  {
+    title: 'Sĩ',
+    symbol: '仕 / 士',
+    summary:
+      'Đi chéo từng ô một trong 5 giao điểm cố định của Cung Tướng để bảo vệ trung lộ và che chắn nước chiếu.',
+  },
+  {
+    title: 'Tượng',
+    symbol: '相 / 象',
+    summary:
+      'Đi chéo 2 ô theo hình chữ Điền (2×2), bị chặn nếu có quân đứng ở tâm đường chéo (Cản mắt tượng). Trong Cờ Ngửa, Tượng không được vượt qua sông.',
+  },
+  {
+    title: 'Mã',
+    symbol: '傌 / 馬',
+    summary:
+      'Đi theo hình chữ Nhật (1 ô thẳng rồi 1 ô chéo). Nếu ô liền kề theo hướng bước thẳng có quân đứng, Mã bị cản chân không thể nhảy qua hướng đó.',
+  },
+  {
+    title: 'Xe',
+    symbol: '俥 / 車',
+    summary:
+      'Quân chủ lực mạnh nhất trên bàn cờ, đi và ăn quân theo đường ngang hoặc dọc không giới hạn số ô miễn là không có quân chắn đường.',
+  },
+  {
+    title: 'Pháo',
+    symbol: '炮 / 包',
+    summary:
+      'Di chuyển tự do theo đường ngang dọc như Xe khi không ăn quân; khi ăn quân bắt buộc phải nhảy qua đúng một quân bất kỳ làm ngòi (Giá pháo).',
+  },
+  {
+    title: 'Tốt / Binh',
+    symbol: '兵 / 卒',
+    summary:
+      'Chưa qua sông chỉ được tiến 1 ô; sau khi vượt sông có thể tiến 1 ô hoặc đi ngang 1 ô. Tốt không bao giờ được đi lùi.',
+  },
+];
+
+export const STANDARD_SPECIAL_RULES: RuleItem[] = [
+  {
+    title: 'Hết nước đi (Khốn bí)',
+    summary:
+      'Khác với Cờ Vua, trong Cờ Tướng nếu tới lượt mà một bên không còn nước đi hợp lệ nào (kể cả khi Tướng không bị chiếu) thì bên đó bị xử thua.',
+  },
+  {
+    title: 'Luật Trường chiếu',
+    summary:
+      'Không được chiếu lặp lại cùng một thế cờ 3 lần liên tiếp; bên chiếu trường bị xử thua. Nếu cả hai bên cùng buộc chiếu lặp lại qua lại, ván cờ xử hòa.',
+  },
+  {
+    title: 'Lộ mặt tướng',
+    summary:
+      'Mọi nước đi khiến hai Tướng đối diện trực tiếp trên cùng một cột dọc mà không có quân nào ngăn cách đều là nước đi phạm luật.',
+  },
+];
+
+export const JIEQI_RULES: RuleItem[] = [
+  {
+    title: 'Khởi tạo 30 quân úp ngẫu nhiên',
+    summary:
+      'Hai quân Tướng (帥/將) được mở sẵn ở vị trí gốc trong Cung. 15 quân còn lại của mỗi bên được xáo trộn ngẫu nhiên và úp kín xuống các vị trí xuất phát chuẩn.',
+  },
+  {
+    title: 'Nước đi đầu tiên theo vị trí gốc',
+    summary:
+      'Quân úp chưa biết mặt thật sẽ đi nước đầu tiên theo quy tắc của ô mà nó đang đứng — ví dụ quân úp ở góc Xe đi như Xe, ở vị trí Pháo đi như Pháo.',
+  },
+  {
+    title: 'Lật mở ngay sau nước đi đầu',
+    summary:
+      'Khi hoàn thành nước đi đầu tiên, quân úp lập tức lật mặt thật. Từ lượt sau trở đi, quân đó di chuyển hoàn toàn theo chức năng thực sự của mình.',
+  },
+  {
+    title: 'Sĩ mở đi toàn bàn cờ',
+    summary:
+      'Theo luật Cờ Úp chuẩn, Sĩ sau khi lật ngửa được đi chéo 1 ô trên toàn bộ bàn cờ 9×10 thay vì bị bó hẹp trong Cung 3×3.',
+  },
+  {
+    title: 'Tượng mở được phép qua sông',
+    summary:
+      'Tượng sau khi lật mở có thể đi chéo 2 ô vượt sông tham gia tấn công sang phần sân đối phương (vẫn áp dụng luật cản mắt tượng).',
+  },
+  {
+    title: 'Sương mù thông tin (Fog of War)',
+    summary:
+      'Khi bạn ăn một quân còn úp của đối thủ, chỉ bạn nhìn thấy mặt thật của quân vừa ăn trong khay quân; đối thủ và khán giả chỉ thấy quân úp cho đến khi hết ván.',
+  },
+];
+
+export type OpeningCategoryId = 'attack' | 'defense' | 'tactical';
+
+export const OPENING_CATEGORIES: Record<
+  OpeningCategoryId,
+  { label: string; description: string; ids: string[] }
+> = {
+  attack: {
+    label: 'Khai cuộc Tấn công',
+    description: 'Chủ động đánh trung lộ, đối công trực diện và áp đặt nhịp độ.',
+    ids: ['trung-phao', 'thuan-phao', 'nghich-phao', 'thiet-hoat-xa'],
+  },
+  defense: {
+    label: 'Khai cuộc Phòng thủ & Phản công',
+    description: 'Củng cố trung lộ vững chắc, hóa giải Pháo đầu rồi phản đòn.',
+    ids: ['binh-phong-ma', 'phan-cung-ma', 'don-de-ma', 'phi-tuong-cuoc'],
+  },
+  tactical: {
+    label: 'Khai cuộc Linh hoạt & Biến hóa',
+    description: 'Thăm dò ý đồ đối thủ và chuyển hóa trận hình theo thế cờ.',
+    ids: ['tien-nhan-chi-lo', 'khoi-ma-cuoc', 'qua-cung-phao', 'si-giac-phao'],
+  },
+};
+
+export function getOpeningCategory(id: string): OpeningCategoryId {
+  if (OPENING_CATEGORIES.attack.ids.includes(id)) return 'attack';
+  if (OPENING_CATEGORIES.defense.ids.includes(id)) return 'defense';
+  return 'tactical';
+}

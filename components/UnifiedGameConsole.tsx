@@ -17,7 +17,7 @@ import {
   Check
 } from 'lucide-react';
 import { BotDifficulty, BoardTheme, MoveRecord, getRankTier } from '@/lib/xiangqi-types';
-import { ChatMessage } from '@/lib/multiplayer-types';
+import type { ChatMessage } from '@/lib/multiplayer-types';
 import { ModeVariantSelector, VariantEloStats } from './ModeVariantSelector';
 import { useSlideDirection } from '@/hooks/useSlideDirection';
 

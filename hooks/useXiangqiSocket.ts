@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   ClientMessage,
   ServerMessage,
@@ -2023,37 +2023,73 @@ export function useXiangqiSocket(
     setErrorMessage(null);
   }, []);
 
-  return {
-    isConnected,
-    reconnect,
-    isInRoom: roomState !== null,
-    roomState,
-    redTimer: clockState.redTimer,
-    blackTimer: clockState.blackTimer,
-    turnTimer: clockState.turnTimer,
-    myColor,
-    myToken,
-    isSpectator,
-    publicRooms,
-    leaderboard,
-    chatMessages,
-    isLoadingRooms,
-    isLoadingLeaderboard,
-    errorMessage,
-    incomingDrawOffer,
-    opponentDisconnected,
-    opponentGraceSeconds,
-    fetchLobbyRooms,
-    fetchLeaderboard,
-    createRoom,
-    joinRoom,
-    leaveRoom,
-    makeMove,
-    sendChat,
-    offerDraw,
-    respondDraw,
-    resign,
-    requestRematch,
-    clearError
-  };
+  return useMemo(
+    () => ({
+      isConnected,
+      reconnect,
+      isInRoom: roomState !== null,
+      roomState,
+      redTimer: clockState.redTimer,
+      blackTimer: clockState.blackTimer,
+      turnTimer: clockState.turnTimer,
+      myColor,
+      myToken,
+      isSpectator,
+      publicRooms,
+      leaderboard,
+      chatMessages,
+      isLoadingRooms,
+      isLoadingLeaderboard,
+      errorMessage,
+      incomingDrawOffer,
+      opponentDisconnected,
+      opponentGraceSeconds,
+      fetchLobbyRooms,
+      fetchLeaderboard,
+      createRoom,
+      joinRoom,
+      leaveRoom,
+      makeMove,
+      sendChat,
+      offerDraw,
+      respondDraw,
+      resign,
+      requestRematch,
+      clearError
+    }),
+    [
+      isConnected,
+      reconnect,
+      roomState,
+      clockState.redTimer,
+      clockState.blackTimer,
+      clockState.turnTimer,
+      myColor,
+      myToken,
+      isSpectator,
+      publicRooms,
+      leaderboard,
+      chatMessages,
+      isLoadingRooms,
+      isLoadingLeaderboard,
+      errorMessage,
+      incomingDrawOffer,
+      opponentDisconnected,
+      opponentGraceSeconds,
+      fetchLobbyRooms,
+      fetchLeaderboard,
+      createRoom,
+      joinRoom,
+      leaveRoom,
+      makeMove,
+      sendChat,
+      offerDraw,
+      respondDraw,
+      resign,
+      requestRematch,
+      clearError
+    ]
+  );
 }
+
+export type UseXiangqiSocketReturn = ReturnType<typeof useXiangqiSocket>;

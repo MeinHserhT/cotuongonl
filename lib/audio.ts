@@ -10,7 +10,10 @@ export class AudioEngine {
   private lastMoveTime = 0;
   private lastCaptureTime = 0;
 
-  constructor() {
+  constructor(existingCtx?: AudioContext | null) {
+    if (existingCtx) {
+      this.ctx = existingCtx;
+    }
     if (typeof window !== 'undefined') {
       try {
         this.moveAudioEl = new Audio('/sounds/move.mp3');

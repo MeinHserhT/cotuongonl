@@ -77,7 +77,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/icon.svg',
+        source: '/(icon.svg|og-image.png)',
         headers: [
           {
             key: 'Cache-Control',

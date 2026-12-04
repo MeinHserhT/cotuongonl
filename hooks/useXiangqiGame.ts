@@ -19,15 +19,6 @@ import {
   findCannonScreenPiece,
   detectPerpetualCheck
 } from '@/lib/xiangqi-rules';
-import {
-  createInitialJieqiGame,
-  getJieqiLegalMoves,
-  getAllJieqiLegalMoves,
-  isJieqiKingInCheck,
-  executeJieqiMove,
-  formatJieqiNotation,
-  isPieceHidden
-} from '@/lib/jieqi-rules';
 import type { LocalUndoSnapshot } from '@/lib/game-serialization';
 import { computeAIMoveAsync } from '@/lib/ai-worker-client';
 import { triggerHaptic } from '@/lib/mobile-ergonomics';
@@ -38,6 +29,40 @@ import type { ChariotChargeData } from '@/components/ChariotChargeAnimation';
 import type { HorseKickData } from '@/components/HorseKickAnimation';
 import type { AnimatingPieceData } from '@/components/XiangqiBoard';
 import type { GameOverModalData } from '@/components/GameModals';
+
+type JieqiRulesModule = typeof import('@/lib/jieqi-rules');
+let cachedJieqiRules: JieqiRulesModule | null = null;
+let jieqiRulesPromise: Promise<JieqiRulesModule> | null = null;
+
+function loadJieqiRules(): Promise<JieqiRulesModule> {
+  if (cachedJieqiRules) return Promise.resolve(cachedJieqiRules);
+  if (!jieqiRulesPromise) {
+    jieqiRulesPromise = import('@/lib/jieqi-rules')
+      .then((mod) => {
+        cachedJieqiRules = mod;
+        return mod;
+      })
+      .catch((err) => {
+        jieqiRulesPromise = null;
+        throw err;
+      });
+  }
+  return jieqiRulesPromise;
+}
+
+function isHiddenPieceCode(pieceCode: string | null | undefined): boolean {
+  return pieceCode === 'r_u' || pieceCode === 'b_u';
+}
+
+function createInitialJieqiVisibleBoardFallback(): (string | null)[][] {
+  return INITIAL_BOARD.map((row) =>
+    row.map((cell) => {
+      if (!cell) return null;
+      if (cell === 'r_k' || cell === 'b_k') return cell;
+      return cell.startsWith('r') ? 'r_u' : 'b_u';
+    })
+  );
+}
 
 export interface UseXiangqiGameOptions {
   initialVariant?: GameVariant;
@@ -81,10 +106,26 @@ export function useXiangqiGame(
 
   // Game Variant State: 'standard' (Cờ Sáng) | 'jieqi' (Cờ Úp)
   const [variant, setVariant] = useState<GameVariant>(options?.initialVariant || 'standard');
+  const [jieqiRulesReady, setJieqiRulesReady] = useState<boolean>(() => cachedJieqiRules !== null);
+  const jieqiInitSeqRef = useRef<number>(0);
+  const pendingJieqiInitSeqRef = useRef<number>(0);
   const [hiddenBoard, setHiddenBoard] = useState<(string | null)[][]>(() =>
     Array.from({ length: 10 }, () => Array(9).fill(null))
   );
   const [justRevealedSquare, setJustRevealedSquare] = useState<{ r: number; c: number } | null>(null);
+
+  useEffect(() => {
+    if (variant !== 'jieqi' || jieqiRulesReady) return;
+    let cancelled = false;
+    void loadJieqiRules()
+      .then(() => {
+        if (!cancelled) setJieqiRulesReady(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [variant, jieqiRulesReady]);
 
   const [board, setBoard] = useState<(string | null)[][]>(() => INITIAL_BOARD.map(r => [...r]));
   const [turn, setTurn] = useState<PieceColor>('r');
@@ -295,7 +336,9 @@ export function useXiangqiGame(
     : board;
 
   const isCheck = !isGameOver && (
-    variant === 'jieqi' ? isJieqiKingInCheck(displayBoard, turn) : isKingInCheck(displayBoard, turn)
+    variant === 'jieqi'
+      ? (jieqiRulesReady && cachedJieqiRules ? cachedJieqiRules.isJieqiKingInCheck(displayBoard, turn) : false)
+      : isKingInCheck(displayBoard, turn)
   );
 
   // GPU-composited Parabolic Trajectory Animation Frame Loop (transform-only, zero layout thrash)
@@ -443,13 +486,21 @@ export function useXiangqiGame(
     const isCapture = !!targetPiece;
     const nextTurn: PieceColor = turn === 'r' ? 'b' : 'r';
 
+    const jieqiRules = variant === 'jieqi' ? cachedJieqiRules : null;
+    if (variant === 'jieqi' && !jieqiRules) {
+      void loadJieqiRules()
+        .then(() => setJieqiRulesReady(true))
+        .catch(() => {});
+      return;
+    }
+
     let newBoard: (string | null)[][];
     let newHiddenBoard: (string | null)[][];
     let revealedPiece: string | null = null;
     let capturedActual: string | null = null;
 
-    if (variant === 'jieqi') {
-      const res = executeJieqiMove(board, hiddenBoard, m);
+    if (variant === 'jieqi' && jieqiRules) {
+      const res = jieqiRules.executeJieqiMove(board, hiddenBoard, m);
       newBoard = res.newBoard;
       newHiddenBoard = res.newHiddenBoard;
       revealedPiece = res.revealedPiece;
@@ -471,12 +522,12 @@ export function useXiangqiGame(
       capturedActual = targetPiece;
     }
 
-    const nextInCheck = variant === 'jieqi'
-      ? isJieqiKingInCheck(newBoard, nextTurn)
+    const nextInCheck = variant === 'jieqi' && jieqiRules
+      ? jieqiRules.isJieqiKingInCheck(newBoard, nextTurn)
       : isKingInCheck(newBoard, nextTurn);
 
-    const notation = variant === 'jieqi'
-      ? formatJieqiNotation(board, m, revealedPiece, nextInCheck)
+    const notation = variant === 'jieqi' && jieqiRules
+      ? jieqiRules.formatJieqiNotation(board, m, revealedPiece, nextInCheck)
       : formatNotation(board, m, nextInCheck);
 
     // Special animations for Chariot, Cannon, Horse on capture
@@ -574,7 +625,7 @@ export function useXiangqiGame(
               id: `${Date.now()}_${capturedRecords.length}`,
               actualCode: capturedActual || targetPiece,
               capturedBy: turn,
-              wasHidden: isPieceHidden(targetPiece)
+              wasHidden: isHiddenPieceCode(targetPiece)
             }
           ]
         : capturedRecords;
@@ -612,8 +663,8 @@ export function useXiangqiGame(
       const turnsCount = Math.max(1, Math.ceil((moveHistory.length + 1) / 2));
 
       // 1. Evaluate Checkmate / Stalemate BEFORE Perpetual Check
-      const opponentMoves = variant === 'jieqi'
-        ? getAllJieqiLegalMoves(newBoard, nextTurn)
+      const opponentMoves = variant === 'jieqi' && jieqiRules
+        ? jieqiRules.getAllJieqiLegalMoves(newBoard, nextTurn)
         : getAllLegalMoves(newBoard, nextTurn);
 
       if (opponentMoves.length === 0) {
@@ -863,7 +914,7 @@ export function useXiangqiGame(
       const movedSide: PieceColor = byColor ?? (movingPiece.startsWith('r') ? 'r' : 'b');
       const nextTurn: PieceColor = movedSide === 'r' ? 'b' : 'r';
       const nextInCheck = variantRef.current === 'jieqi'
-        ? isJieqiKingInCheck(committedBoard, nextTurn)
+        ? (cachedJieqiRules ? cachedJieqiRules.isJieqiKingInCheck(committedBoard, nextTurn) : false)
         : isKingInCheck(committedBoard, nextTurn);
       if (nextInCheck) {
         audioEngineRef.current?.playCheck();
@@ -881,6 +932,7 @@ export function useXiangqiGame(
     latestAuthoritativeBoardRef.current = cloned;
 
     if (opts?.force) {
+      pendingJieqiInitSeqRef.current = 0;
       if (pendingMoveTimeoutRef.current) {
         clearTimeout(pendingMoveTimeoutRef.current);
         pendingMoveTimeoutRef.current = null;
@@ -914,7 +966,16 @@ export function useXiangqiGame(
 
   // AI bot move trigger (Offloaded to Web Worker via computeAIMoveAsync so UI stays at 60fps)
   useEffect(() => {
-    if (isPaused || isGameOver || gameMode === 'pvp' || gameMode === 'online' || inspectMoveIndex !== null) return;
+    if (
+      isPaused ||
+      isGameOver ||
+      gameMode === 'pvp' ||
+      gameMode === 'online' ||
+      inspectMoveIndex !== null ||
+      (variant === 'jieqi' && (!jieqiRulesReady || pendingJieqiInitSeqRef.current !== 0))
+    ) {
+      return;
+    }
 
     const isBotTurn = (gameMode === 'pve-red' && turn === 'b') || (gameMode === 'pve-black' && turn === 'r');
     if (!isBotTurn) return;
@@ -949,7 +1010,7 @@ export function useXiangqiGame(
       isCancelled = true;
       clearTimeout(timer);
     };
-  }, [isPaused, turn, board, variant, gameMode, difficulty, isGameOver, inspectMoveIndex, moveHistory.length, executeMove]);
+  }, [isPaused, turn, board, variant, jieqiRulesReady, gameMode, difficulty, isGameOver, inspectMoveIndex, moveHistory.length, executeMove]);
 
   // Square Click Interaction
   const handleSquareClick = useCallback((r: number, c: number) => {
@@ -969,13 +1030,39 @@ export function useXiangqiGame(
     if (pieceCode) {
       const pieceCol: PieceColor = pieceCode.startsWith('r') ? 'r' : 'b';
       if (pieceCol === turn) {
+        if (variant === 'jieqi') {
+          if (!cachedJieqiRules || pendingJieqiInitSeqRef.current !== 0) {
+            const expectedSeq = pendingJieqiInitSeqRef.current;
+            void loadJieqiRules()
+              .then((mod) => {
+                if (expectedSeq !== 0 && pendingJieqiInitSeqRef.current === expectedSeq) {
+                  pendingJieqiInitSeqRef.current = 0;
+                  const { board: jBoard, hiddenBoard: jHidden } = mod.createInitialJieqiGame();
+                  setBoard(jBoard);
+                  setHiddenBoard(jHidden);
+                  setUndoSnapshots([
+                    {
+                      board: jBoard.map((row) => [...row]),
+                      hiddenBoard: jHidden.map((row) => [...row]),
+                      capturedRecords: []
+                    }
+                  ]);
+                }
+                setJieqiRulesReady(true);
+              })
+              .catch(() => {});
+            return;
+          }
+          audioEngineRef.current?.playSelect();
+          triggerHaptic('select', enableHaptics);
+          setSelectedSquare({ r, c });
+          setValidMoves(cachedJieqiRules.getJieqiLegalMoves(board, r, c));
+          return;
+        }
         audioEngineRef.current?.playSelect();
         triggerHaptic('select', enableHaptics);
         setSelectedSquare({ r, c });
-        const moves = variant === 'jieqi'
-          ? getJieqiLegalMoves(board, r, c)
-          : getLegalMoves(board, r, c);
-        setValidMoves(moves);
+        setValidMoves(getLegalMoves(board, r, c));
         return;
       } else {
         onWrongTurnClickRef.current?.(pieceCol, turn);
@@ -1032,10 +1119,46 @@ export function useXiangqiGame(
     let initHidden: (string | null)[][];
 
     if (targetVariant === 'jieqi') {
-      const { board: jBoard, hiddenBoard: jHidden } = createInitialJieqiGame();
-      initBoard = jBoard;
-      initHidden = jHidden;
+      if (targetMode === 'online') {
+        pendingJieqiInitSeqRef.current = 0;
+        initBoard = createInitialJieqiVisibleBoardFallback();
+        initHidden = Array.from({ length: 10 }, () => Array<string | null>(9).fill(null));
+        if (!cachedJieqiRules) {
+          void loadJieqiRules()
+            .then(() => setJieqiRulesReady(true))
+            .catch(() => {});
+        }
+      } else if (cachedJieqiRules) {
+        pendingJieqiInitSeqRef.current = 0;
+        const { board: jBoard, hiddenBoard: jHidden } = cachedJieqiRules.createInitialJieqiGame();
+        initBoard = jBoard;
+        initHidden = jHidden;
+      } else {
+        const initSeq = ++jieqiInitSeqRef.current;
+        pendingJieqiInitSeqRef.current = initSeq;
+        initBoard = createInitialJieqiVisibleBoardFallback();
+        initHidden = Array.from({ length: 10 }, () => Array<string | null>(9).fill(null));
+        void loadJieqiRules()
+          .then((mod) => {
+            if (pendingJieqiInitSeqRef.current === initSeq) {
+              pendingJieqiInitSeqRef.current = 0;
+              const { board: jBoard, hiddenBoard: jHidden } = mod.createInitialJieqiGame();
+              setBoard(jBoard);
+              setHiddenBoard(jHidden);
+              setUndoSnapshots([
+                {
+                  board: jBoard.map((r) => [...r]),
+                  hiddenBoard: jHidden.map((r) => [...r]),
+                  capturedRecords: []
+                }
+              ]);
+            }
+            setJieqiRulesReady(true);
+          })
+          .catch(() => {});
+      }
     } else {
+      pendingJieqiInitSeqRef.current = 0;
       initBoard = INITIAL_BOARD.map((r) => [...r]);
       initHidden = Array.from({ length: 10 }, () => Array<string | null>(9).fill(null));
     }
@@ -1083,10 +1206,16 @@ export function useXiangqiGame(
     timeLimit?: number;
   }) => {
     clearPendingAnimations();
+    pendingJieqiInitSeqRef.current = 0;
     gameOverFiredRef.current = false;
 
     const effectiveLimit = params.timeLimit !== undefined ? params.timeLimit : timeLimit;
     setVariant(params.variant);
+    if (params.variant === 'jieqi' && !cachedJieqiRules) {
+      void loadJieqiRules()
+        .then(() => setJieqiRulesReady(true))
+        .catch(() => {});
+    }
     setGameMode(params.gameMode);
     if (params.difficulty) setDifficulty(params.difficulty);
     if (params.timeLimit !== undefined) setTimeLimit(params.timeLimit);

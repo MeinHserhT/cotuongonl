@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Eye, RefreshCw, Users } from 'lucide-react';
-import { PublicRoomSummary } from '@/lib/multiplayer-types';
+import type { PublicRoomSummary } from '@/lib/multiplayer-types';
 
 interface PublicRoomsTabProps {
   publicRooms: PublicRoomSummary[];
