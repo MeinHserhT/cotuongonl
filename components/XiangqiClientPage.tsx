@@ -25,6 +25,7 @@ import { useXiangqiGame } from '@/hooks/useXiangqiGame';
 import { useScreenWakeLock } from '@/lib/mobile-ergonomics';
 
 import dynamic from 'next/dynamic';
+import { Play } from 'lucide-react';
 
 import { GameHeader } from '@/components/GameHeader';
 import { XiangqiBoard } from '@/components/XiangqiBoard';
@@ -188,9 +189,10 @@ export function XiangqiClientPage() {
     showToast(`Cảnh báo: Bên ${color === 'r' ? 'Đỏ' : 'Đen'} đã lặp lại thế chiếu lần thứ ${count}. Lặp lại lần thứ 3 sẽ bị xử thua.`);
   }, [showToast]);
 
-  // Start Game Mode Selection Pop-up (pre-selected pve-red default so one click starts cleanly)
+  // Start Game Mode Selection Pop-up (hide board until user chooses/starts a game mode)
   const [startMenuOpen, setStartMenuOpen] = useState<boolean>(true);
   const [hasSelectedMode, setHasSelectedMode] = useState<boolean>(true);
+  const [isBoardVisible, setIsBoardVisible] = useState<boolean>(false);
   const [isConsoleDocked, setIsConsoleDocked] = useState<boolean>(false);
   const [consoleOverride, setConsoleOverride] = useState<'auto' | 'expanded' | 'collapsed'>('auto');
   const [isLandscape, setIsLandscape] = useState<boolean>(false);
@@ -291,7 +293,7 @@ export function XiangqiClientPage() {
 
   // Primary Xiangqi Local Game Engine
   const game = useXiangqiGame(audio, {
-    isPaused: startMenuOpen || !hasSelectedMode,
+    isPaused: startMenuOpen || !hasSelectedMode || !isBoardVisible,
     onMove: handleLocalMove,
     onWrongTurnClick: handleWrongTurnClick,
     onPerpetualCheckWarning: handlePerpetualCheckWarning,
@@ -300,7 +302,7 @@ export function XiangqiClientPage() {
   });
 
   // Keep mobile screen awake during active match
-  useScreenWakeLock(game.enableWakeLock, !game.isGameOver && hasSelectedMode);
+  useScreenWakeLock(game.enableWakeLock, !game.isGameOver && hasSelectedMode && isBoardVisible);
 
   // Firebase Auth & Cloud Storage
   const {
@@ -392,6 +394,7 @@ export function XiangqiClientPage() {
           setStartMenuOpen(false);
           setIsConsoleDocked(true);
           setHasSelectedMode(true);
+          setIsBoardVisible(true);
           gameRef.current.startNewGame('pve-red', 'jieqi');
         }
       } catch {
@@ -584,6 +587,9 @@ export function XiangqiClientPage() {
     }
     queueMicrotask(() => {
       setHasSelectedMode(true);
+      setIsBoardVisible(true);
+      setIsConsoleDocked(true);
+      setStartMenuOpen(false);
       setIsOnlineModalOpen(false);
     });
     if (rs.moveHistory.length === 0 && !rs.isGameOver) {
@@ -975,6 +981,7 @@ export function XiangqiClientPage() {
       setStartMenuOpen(false);
       setIsConsoleDocked(true);
       setHasSelectedMode(true);
+      setIsBoardVisible(true);
       game.restoreSavedGameState({
         board: replayed.moveHistory.length > 0 ? replayed.board : (parsedBoard || replayed.board),
         hiddenBoard: replayed.hiddenBoard,
@@ -1069,6 +1076,7 @@ export function XiangqiClientPage() {
     setStartMenuOpen(false);
     setIsConsoleDocked(true);
     setHasSelectedMode(true);
+    setIsBoardVisible(true);
     game.restoreSavedGameState({
       board: workingBoard,
       hiddenBoard: emptyHidden,
@@ -1325,11 +1333,12 @@ export function XiangqiClientPage() {
         glassSurface={enableKoiPond}
       />
 
-      <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto flex justify-center gap-3 sm:gap-4 xl:gap-5 xq-main-stage sm:px-4">
-        <div
-          ref={boardStageRef}
-          className="w-full max-w-none xq-board-column flex flex-col items-center gap-2 sm:gap-2.5"
-        >
+      {isBoardVisible ? (
+        <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto flex justify-center gap-3 sm:gap-4 xl:gap-5 xq-main-stage sm:px-4 xq-modal-panel">
+          <div
+            ref={boardStageRef}
+            className="w-full max-w-none xq-board-column flex flex-col items-center gap-2 sm:gap-2.5"
+          >
           {/* Portrait Top Player Block & Captured Tray (matches board width when vh > vw) */}
           <div className="xq-only-portrait xq-portrait-match-board flex-col items-center gap-2">
             <PlayerBlock
@@ -1623,13 +1632,36 @@ export function XiangqiClientPage() {
           )}
         </div>
       </main>
+      ) : (
+        <main className="relative z-10 flex-1 w-full flex items-center justify-center p-4 pointer-events-none">
+          {!startMenuOpen && !isOnlineModalOpen && (
+            <button
+              type="button"
+              data-pond-solid="true"
+              onClick={() => setStartMenuOpen(true)}
+              className={`pointer-events-auto min-h-[48px] px-6 py-3 rounded-full border font-bold text-sm flex items-center gap-2 transition-colors ${
+                enableKoiPond
+                  ? colorMode === 'dark'
+                    ? 'bg-[#1B1510]/84 hover:bg-[#2A2018]/90 border-[#D97706]/80 text-[#EFE6D5] backdrop-blur-md shadow-[0_12px_32px_rgba(0,0,0,0.45)]'
+                    : 'bg-white/86 hover:bg-white/95 border-[#0F766E]/80 text-[#132226] backdrop-blur-md shadow-[0_12px_28px_rgba(12,48,38,0.18)]'
+                  : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] border-transparent text-[var(--text-inverse)] shadow-lg'
+              }`}
+            >
+              <Play className="w-4 h-4 fill-current shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+              <span>Chọn chế độ chơi</span>
+            </button>
+          )}
+        </main>
+      )}
 
       <StartGameMenuModal
         isOpen={startMenuOpen}
         onClose={() => {
-          setIsConsoleDocked(true);
           setStartMenuOpen(false);
-          collapseConsoleIfPortrait();
+          if (isBoardVisible) {
+            setIsConsoleDocked(true);
+            collapseConsoleIfPortrait();
+          }
         }}
         variant={game.variant}
         onChangeVariant={(newV) => {
@@ -1669,6 +1701,7 @@ export function XiangqiClientPage() {
             showToast('Hãy chọn chế độ chơi trước khi bắt đầu.');
             return;
           }
+          setIsBoardVisible(true);
           setIsConsoleDocked(true);
           setStartMenuOpen(false);
           if (game.gameMode === 'online') {
@@ -1685,8 +1718,9 @@ export function XiangqiClientPage() {
             scrollToBoard();
           }
         }}
-        onFlyToConsole={handleFlyToConsole}
+        onFlyToConsole={isBoardVisible ? handleFlyToConsole : undefined}
         colorMode={colorMode}
+        glassSurface={enableKoiPond}
       />
 
       {game.modalData && (
