@@ -13,7 +13,7 @@ import {
   EyeOff,
   ShieldCheck
 } from 'lucide-react';
-import { User } from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import { ModalShell } from './ui/ModalShell';
 import { AnimatedHeight } from './ui/AnimatedHeight';
 

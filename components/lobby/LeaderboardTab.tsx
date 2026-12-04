@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Layers, RefreshCw, Swords, Trophy } from 'lucide-react';
-import { LeaderboardEntry } from '@/lib/multiplayer-types';
+import type { LeaderboardEntry } from '@/lib/multiplayer-types';
 import { GameVariant, getRankTier } from '@/lib/xiangqi-types';
 
 interface LeaderboardTabProps {

@@ -11,7 +11,7 @@ import {
   Flame,
   WifiOff,
 } from 'lucide-react';
-import { PublicRoomSummary, RoomState, LeaderboardEntry } from '@/lib/multiplayer-types';
+import type { PublicRoomSummary, RoomState, LeaderboardEntry } from '@/lib/multiplayer-types';
 import { PieceColor, BoardTheme, GameVariant } from '@/lib/xiangqi-types';
 import { copyToClipboard } from '@/lib/clipboard';
 import { ModalShell } from './ui/ModalShell';
