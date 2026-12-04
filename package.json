@@ -9,11 +9,7 @@
     "start:ws": "NODE_ENV=production tsx server/ws-server.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts",
-    "clean": "next clean",
-    "codegraph:init": "npx --yes @colbymchenry/codegraph init -y",
-    "codegraph:sync": "npx --yes @colbymchenry/codegraph sync",
-    "codegraph:status": "npx --yes @colbymchenry/codegraph status"
+    "clean": "next clean"
   },
   "dependencies": {
     "firebase": "^13.0.0",
