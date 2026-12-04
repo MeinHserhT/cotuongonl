@@ -18,7 +18,7 @@ export function SeoHomeSection() {
   return (
     <footer
       aria-label="Giới thiệu và hướng dẫn"
-      className="w-full border-t border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+      className="relative z-10 w-full border-t border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
     >
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-10">
         <div className="space-y-3">
@@ -116,6 +116,19 @@ export function SeoHomeSection() {
             ))}
           </div>
         </section>
+
+        <div className="pt-4 border-t border-[var(--border-default)] text-xs text-[var(--text-muted)]">
+          Nền hồ cá Koi pixel-art lấy cảm hứng thẩm mỹ từ{' '}
+          <a
+            href="https://github.com/msk1039/nagomi?tab=License-1-ov-file"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-2 transition-colors"
+          >
+            Nagomi
+          </a>{' '}
+          của Mayank Kadam.
+        </div>
       </div>
     </footer>
   );

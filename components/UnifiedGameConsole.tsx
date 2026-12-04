@@ -77,6 +77,7 @@ export interface UnifiedGameConsoleProps {
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   isHiddenBeforeDock?: boolean;
+  glassSurface?: boolean;
 }
 
 export function UnifiedGameConsole({
@@ -120,7 +121,8 @@ export function UnifiedGameConsole({
   colorMode = 'dark',
   isCollapsed = false,
   onToggleCollapse,
-  isHiddenBeforeDock = false
+  isHiddenBeforeDock = false,
+  glassSurface = false
 }: UnifiedGameConsoleProps) {
   const isDark = colorMode !== 'light';
   const [activeTab, setActiveTab] = useState<'moves' | 'controls' | 'chat'>('controls');
@@ -169,9 +171,16 @@ export function UnifiedGameConsole({
     }
   };
 
+  const surfaceClass = glassSurface
+    ? isDark
+      ? 'border-[#4A3A2B]/80 bg-[#1B1510]/84 backdrop-blur-md shadow-[0_12px_34px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)]'
+      : 'border-[#B9D1C9]/85 bg-white/84 backdrop-blur-md shadow-[0_12px_30px_rgba(12,48,38,0.15),inset_0_1px_0_rgba(255,255,255,0.65)]'
+    : `border-[var(--border-default)] bg-[var(--bg-surface)] ${!isDark ? 'shadow-xs' : ''}`;
+
   return (
     <div
-      className={`relative mx-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col transition-[opacity,transform] duration-200 ease-out select-none overflow-hidden shrink-0 w-full ${
+      data-pond-solid="true"
+      className={`relative mx-auto rounded-xl border text-[var(--text-primary)] flex flex-col transition-[opacity,transform] duration-200 ease-out select-none overflow-hidden shrink-0 w-full ${surfaceClass} ${
         isCollapsed
           ? 'xq-console-panel-collapsed'
           : 'xq-console-panel-expanded'
@@ -179,7 +188,7 @@ export function UnifiedGameConsole({
         isHiddenBeforeDock
           ? 'opacity-0 invisible pointer-events-none scale-[0.97]'
           : 'opacity-100 visible scale-100'
-      } ${!isDark ? 'shadow-xs' : ''}`}
+      }`}
     >
       {isCollapsed ? (
         <div className="w-full h-full flex items-center xq-console-rail">

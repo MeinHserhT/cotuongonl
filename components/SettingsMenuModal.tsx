@@ -15,7 +15,8 @@ import {
   Swords,
   Layers,
   ChevronRight,
-  RotateCw
+  RotateCw,
+  Fish
 } from 'lucide-react';
 import { BoardTheme } from '@/lib/xiangqi-types';
 import { AggressiveToggle } from '@/components/ui/AggressiveToggle';
@@ -40,6 +41,8 @@ interface SettingsMenuModalProps {
   onToggleHaptics?: () => void;
   enableWakeLock?: boolean;
   onToggleWakeLock?: () => void;
+  enableKoiPond?: boolean;
+  onToggleKoiPond?: () => void;
   colorMode: 'dark' | 'light';
   onToggleColorMode: () => void;
   boardTheme: BoardTheme;
@@ -73,6 +76,8 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
   onToggleHaptics,
   enableWakeLock = true,
   onToggleWakeLock,
+  enableKoiPond = true,
+  onToggleKoiPond,
   colorMode,
   onToggleColorMode,
   boardTheme,
@@ -275,6 +280,22 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                 onChange={onToggleWakeLock}
                 isDark={isDark}
                 ariaLabel="Bật tắt giữ sáng màn hình"
+                size="sm"
+              />
+            </div>
+          )}
+
+          {onToggleKoiPond && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Fish className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+                <span className="text-xs font-medium">Nền hồ cá Koi</span>
+              </div>
+              <AggressiveToggle
+                checked={enableKoiPond}
+                onChange={onToggleKoiPond}
+                isDark={isDark}
+                ariaLabel="Bật tắt nền hồ cá Koi"
                 size="sm"
               />
             </div>

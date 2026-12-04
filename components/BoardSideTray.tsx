@@ -9,6 +9,7 @@ export interface BoardSideTrayProps {
   style?: React.CSSProperties;
   className?: string;
   colorMode?: 'dark' | 'light';
+  glassSurface?: boolean;
 }
 
 export const BoardSideTray = React.memo(function BoardSideTray({
@@ -16,14 +17,27 @@ export const BoardSideTray = React.memo(function BoardSideTray({
   theme = 'imperial',
   style,
   className,
-  colorMode = 'dark'
+  colorMode = 'dark',
+  glassSurface = false
 }: BoardSideTrayProps) {
   const isDark = colorMode !== 'light';
   const isZen = theme === 'zen';
   const isMarble = theme === 'marble';
   const isLacquer = theme === 'lacquer';
 
-  const traySurfaceClass = isDark
+  const traySurfaceClass = glassSurface
+    ? isDark
+      ? isMarble
+        ? 'border-[#2E4852]/80 bg-[#131F24]/82 backdrop-blur-md shadow-[0_8px_22px_rgba(0,0,0,0.36)]'
+        : isLacquer
+        ? 'border-[#78350f]/85 bg-[#1a0505]/84 backdrop-blur-md shadow-[0_8px_22px_rgba(0,0,0,0.4)]'
+        : 'border-[#4A3A2B]/80 bg-[#1B1510]/82 backdrop-blur-md shadow-[0_8px_22px_rgba(0,0,0,0.36)]'
+      : isMarble
+      ? 'border-[#0F766E]/40 bg-white/84 backdrop-blur-md shadow-[0_8px_20px_rgba(12,48,38,0.12)]'
+      : isLacquer
+      ? 'border-[#b45309]/85 bg-[#2b0908]/88 backdrop-blur-md shadow-[0_8px_22px_rgba(0,0,0,0.28)]'
+      : 'border-[#B9D1C9]/85 bg-white/84 backdrop-blur-md shadow-[0_8px_20px_rgba(12,48,38,0.12)]'
+    : isDark
     ? isMarble
       ? 'border-[#24343D] bg-[#131F24]/95'
       : isLacquer
@@ -37,6 +51,7 @@ export const BoardSideTray = React.memo(function BoardSideTray({
 
   return (
     <div
+      data-pond-solid="true"
       style={style}
       className={`w-full h-9 sm:h-10 rounded-xl border px-2.5 sm:px-3 flex items-center justify-between select-none z-20 shrink-0 transition-colors duration-150 ${traySurfaceClass} ${className || ''}`}
     >

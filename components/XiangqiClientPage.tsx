@@ -90,6 +90,13 @@ const OpeningBookModal = dynamic(
   () => import('@/components/OpeningBookModal').then((m) => m.OpeningBookModal),
   { ssr: false }
 );
+import type { KoiPondController } from '@/components/KoiPondBackground';
+
+const KoiPondBackground = dynamic(
+  () => import('@/components/KoiPondBackground').then((m) => m.KoiPondBackground),
+  { ssr: false }
+);
+
 const SettingsMenuModal = dynamic(
   () => import('@/components/SettingsMenuModal').then((m) => m.SettingsMenuModal),
   { ssr: false }
@@ -293,6 +300,30 @@ export function XiangqiClientPage() {
     }, 340);
   }, []);
 
+  const boardContainerRef = useRef<HTMLDivElement>(null);
+  const pondControllerRef = useRef<KoiPondController | null>(null);
+  const [enableKoiPond, setEnableKoiPond] = useState<boolean>(true);
+  const enableKoiPondRef = useRef<boolean>(true);
+
+  const handleToggleKoiPond = useCallback(() => {
+    setEnableKoiPond((prev) => {
+      const next = !prev;
+      enableKoiPondRef.current = next;
+      try {
+        localStorage.setItem('xiangqi_enable_koi_pond', String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const handleBoardImpact = useCallback((type: 'capture' | 'check') => {
+    if (!enableKoiPondRef.current) return;
+    pondControllerRef.current?.triggerBoardEvent(
+      type,
+      boardContainerRef.current?.getBoundingClientRect() ?? null
+    );
+  }, []);
+
   const recordMatchOutcomeRef = useRef<((result: 'win' | 'loss' | 'draw', turnsCount: number) => void) | null>(null);
   const handleLocalGameEnd = useCallback((result: 'win' | 'loss' | 'draw', turnsCount: number) => {
     recordMatchOutcomeRef.current?.(result, turnsCount);
@@ -304,7 +335,8 @@ export function XiangqiClientPage() {
     onMove: handleLocalMove,
     onWrongTurnClick: handleWrongTurnClick,
     onPerpetualCheckWarning: handlePerpetualCheckWarning,
-    onGameEnd: handleLocalGameEnd
+    onGameEnd: handleLocalGameEnd,
+    onBoardImpact: handleBoardImpact
   });
 
   // Keep mobile screen awake during active match
@@ -352,6 +384,12 @@ export function XiangqiClientPage() {
         const savedMode = localStorage.getItem('xiangqi_color_mode');
         if (savedMode === 'light' || savedMode === 'dark') {
           setColorMode(savedMode);
+        }
+        const savedPond = localStorage.getItem('xiangqi_enable_koi_pond');
+        if (savedPond !== null) {
+          const pondEnabled = savedPond === 'true';
+          enableKoiPondRef.current = pondEnabled;
+          setEnableKoiPond(pondEnabled);
         }
         const savedStd = localStorage.getItem('xq_player_elo_standard') || localStorage.getItem('xq_player_elo');
         if (savedStd) {
@@ -1006,7 +1044,6 @@ export function XiangqiClientPage() {
   };
 
   const boardStageRef = useRef<HTMLDivElement>(null);
-  const boardContainerRef = useRef<HTMLDivElement>(null);
 
   const scrollToBoard = useCallback(() => {
     setTimeout(() => {
@@ -1283,12 +1320,34 @@ export function XiangqiClientPage() {
   const handleHorseComplete = useCallback(() => setHorseKickAnim(null), [setHorseKickAnim]);
   const handleExitInspect = useCallback(() => setInspectMoveIndex(null), [setInspectMoveIndex]);
 
+  const handlePondPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!enableKoiPondRef.current || anyOverlayOpen) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest(
+          '[data-pond-solid], button, a, input, select, textarea, [role="dialog"], [role="grid"], header, aside'
+        )
+      ) {
+        return;
+      }
+      pondControllerRef.current?.spawnClickRipple(e.clientX, e.clientY);
+    },
+    [anyOverlayOpen]
+  );
+
   return (
     <div
       suppressHydrationWarning
       data-theme={colorMode}
-      className={`min-h-screen min-h-[100dvh] flex flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] xq-page-shell sm:p-4 select-none overflow-x-hidden font-sans transition-colors duration-200 ${colorMode} bg-[var(--bg-canvas)] text-[var(--text-primary)]`}
+      onPointerDown={handlePondPointerDown}
+      className={`relative isolate min-h-screen min-h-[100dvh] flex flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] xq-page-shell sm:p-4 select-none overflow-x-clip font-sans transition-colors duration-200 ${colorMode} bg-[var(--bg-canvas)] text-[var(--text-primary)]`}
     >
+      {enableKoiPond && (
+        <KoiPondBackground colorMode={colorMode} controllerRef={pondControllerRef} />
+      )}
+
       <GameHeader
         colorMode={colorMode}
         onToggleColorMode={handleToggleColorMode}
@@ -1302,9 +1361,10 @@ export function XiangqiClientPage() {
         userElo={activeUserElo}
         userName={user?.displayName || profile?.displayName || 'Kỳ Thủ'}
         isOnlineGame={game.gameMode === 'online'}
+        glassSurface={enableKoiPond}
       />
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto flex justify-center gap-3 sm:gap-4 xl:gap-5 xq-main-stage sm:px-4">
+      <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto flex justify-center gap-3 sm:gap-4 xl:gap-5 xq-main-stage sm:px-4">
         <div
           ref={boardStageRef}
           className="w-full max-w-none xq-board-column flex flex-col items-center gap-2 sm:gap-2.5"
@@ -1332,6 +1392,7 @@ export function XiangqiClientPage() {
               otherPlayerName={bottomPlayerName}
               colorMode={colorMode}
               orientation="horizontal"
+              glassSurface={enableKoiPond}
               className="w-full"
             />
 
@@ -1340,6 +1401,7 @@ export function XiangqiClientPage() {
               theme={game.theme}
               className="w-full"
               colorMode={colorMode}
+              glassSurface={enableKoiPond}
             />
           </div>
 
@@ -1367,6 +1429,7 @@ export function XiangqiClientPage() {
                 otherPlayerName={bottomPlayerName}
                 colorMode={colorMode}
                 orientation="vertical"
+                glassSurface={enableKoiPond}
               />
             </div>
 
@@ -1435,6 +1498,7 @@ export function XiangqiClientPage() {
                 opponentGraceSeconds={socket.opponentGraceSeconds}
                 colorMode={colorMode}
                 orientation="vertical"
+                glassSurface={enableKoiPond}
               />
             </div>
           </div>
@@ -1446,6 +1510,7 @@ export function XiangqiClientPage() {
               theme={game.theme}
               className="w-full"
               colorMode={colorMode}
+              glassSurface={enableKoiPond}
             />
 
             <PlayerBlock
@@ -1474,6 +1539,7 @@ export function XiangqiClientPage() {
               opponentGraceSeconds={socket.opponentGraceSeconds}
               colorMode={colorMode}
               orientation="horizontal"
+              glassSurface={enableKoiPond}
               className="w-full"
             />
           </div>
@@ -1591,6 +1657,7 @@ export function XiangqiClientPage() {
               isCollapsed={isConsoleCollapsed}
               onToggleCollapse={() => setIsConsoleCollapsed(prev => !prev)}
               isHiddenBeforeDock={!isConsoleDocked && startMenuOpen}
+              glassSurface={enableKoiPond}
             />
           )}
         </div>
@@ -1853,6 +1920,8 @@ export function XiangqiClientPage() {
           onToggleHaptics={game.toggleEnableHaptics}
           enableWakeLock={game.enableWakeLock}
           onToggleWakeLock={game.toggleEnableWakeLock}
+          enableKoiPond={enableKoiPond}
+          onToggleKoiPond={handleToggleKoiPond}
           colorMode={colorMode}
           onToggleColorMode={handleToggleColorMode}
           boardTheme={game.theme}

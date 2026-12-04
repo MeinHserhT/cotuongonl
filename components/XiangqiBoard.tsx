@@ -303,6 +303,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
   return (
     <div
       ref={boardRef}
+      data-pond-solid="true"
       className={`relative xq-board-frame shrink-0 rounded-xl px-1.5 py-0.5 sm:px-2 sm:py-1 shadow-2xl select-none border-4 flex flex-col justify-between ${
         boardShake ? 'transition-none' : 'transition-colors duration-200'
       } ${boardFrameClass} ${

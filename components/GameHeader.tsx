@@ -28,6 +28,7 @@ interface GameHeaderProps {
   userElo?: number;
   userName?: string;
   isOnlineGame?: boolean;
+  glassSurface?: boolean;
 }
 
 export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
@@ -42,15 +43,21 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
   user,
   userElo = 1200,
   userName,
-  isOnlineGame
+  isOnlineGame,
+  glassSurface = false
 }) => {
   const isDark = colorMode === 'dark';
   const rankTier = getRankTier(userElo, isDark);
 
   return (
     <header
-      className={`w-full max-w-5xl mx-auto mb-2.5 sm:mb-3 shrink-0 flex items-center justify-between gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl border transition-colors ${
-        isDark
+      data-pond-solid="true"
+      className={`relative z-10 w-full max-w-5xl mx-auto mb-2.5 sm:mb-3 shrink-0 flex items-center justify-between gap-2 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl border transition-colors ${
+        glassSurface
+          ? isDark
+            ? 'bg-[#1B1510]/84 border-[#4A3A2B]/80 text-[#EFE6D5] backdrop-blur-md shadow-[0_10px_30px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.06)]'
+            : 'bg-white/84 border-[#B9D1C9]/85 text-[#132226] backdrop-blur-md shadow-[0_10px_28px_rgba(12,48,38,0.14),inset_0_1px_0_rgba(255,255,255,0.65)]'
+          : isDark
           ? 'bg-[#1F1812] border-[#36291E] text-[#EFE6D5]'
           : 'bg-[#FFFFFF] border-[#D5DFDB] text-[#132226] shadow-2xs'
       }`}
