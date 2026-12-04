@@ -15,7 +15,7 @@ import {
 } from '@/lib/xiangqi-types';
 import { formatNotation, isKingInCheck } from '@/lib/xiangqi-rules';
 import type { LocalUndoSnapshot } from '@/lib/game-serialization';
-import type { AudioEngine } from '@/lib/audio';
+import { AudioEngine } from '@/lib/audio';
 import { copyToClipboard } from '@/lib/clipboard';
 import { useAuth } from '@/hooks/useAuth';
 import type { UseXiangqiSocketReturn } from '@/hooks/useXiangqiSocket';
@@ -97,84 +97,44 @@ const SettingsMenuModal = dynamic(
 
 export function XiangqiClientPage() {
   const audio = useRef<AudioEngine | null>(null);
-  const audioLoadPromiseRef = useRef<Promise<AudioEngine | null> | null>(null);
-  const sharedAudioCtxRef = useRef<AudioContext | null>(null);
   const soundMutedRef = useRef<boolean>(false);
 
-  const ensureAudioEngine = useCallback((): Promise<AudioEngine | null> => {
-    // Synchronously create/resume AudioContext inside the user gesture before any async chunk load
-    if (typeof window !== 'undefined') {
-      try {
-        const existingCtx = audio.current?.ctx ?? sharedAudioCtxRef.current;
-        if (existingCtx) {
-          if (
-            existingCtx.state === 'suspended' ||
-            (existingCtx.state as string) === 'interrupted'
-          ) {
-            existingCtx.resume().catch(() => {});
-          }
-        } else {
-          const AudioCtx =
-            window.AudioContext ||
-            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-          if (AudioCtx) {
-            const created = new AudioCtx();
-            sharedAudioCtxRef.current = created;
-            if (
-              created.state === 'suspended' ||
-              (created.state as string) === 'interrupted'
-            ) {
-              created.resume().catch(() => {});
-            }
-          }
-        }
-      } catch {
-        // Ignore restricted AudioContext environments
-      }
+  const ensureAudioEngine = useCallback((): AudioEngine => {
+    if (!audio.current) {
+      const instance = new AudioEngine();
+      instance.muted = soundMutedRef.current;
+      audio.current = instance;
     }
-
-    if (audio.current) {
-      audio.current.muted = soundMutedRef.current;
-      audio.current.unlock();
-      return Promise.resolve(audio.current);
-    }
-
-    if (!audioLoadPromiseRef.current) {
-      audioLoadPromiseRef.current = import('@/lib/audio')
-        .then(({ AudioEngine: AudioEngineCtor }) => {
-          if (!audio.current) {
-            const instance = new AudioEngineCtor(sharedAudioCtxRef.current);
-            instance.muted = soundMutedRef.current;
-            audio.current = instance;
-          }
-          audio.current.muted = soundMutedRef.current;
-          audio.current.unlock();
-          return audio.current;
-        })
-        .catch(() => {
-          audioLoadPromiseRef.current = null;
-          return null;
-        });
-    }
-
-    return audioLoadPromiseRef.current;
+    audio.current.muted = soundMutedRef.current;
+    audio.current.unlock();
+    return audio.current;
   }, []);
 
-  // Synchronously unlock Web Audio Context & lazy-load AudioEngine on first user gesture
+  // Synchronously unlock Web Audio Engine in capture phase across mouse, touch, and keyboard gestures
+  // (touchend/pointerup/click are required on iOS Safari & Firefox; capture ensures unlock runs before React onClick)
   useEffect(() => {
     const handleGesture = () => {
       if (soundMutedRef.current) return;
-      if (!audio.current || !audio.current.ctx || audio.current.ctx.state !== 'running') {
-        void ensureAudioEngine();
+      const engine = audio.current;
+      if (
+        !engine ||
+        !engine.ctx ||
+        engine.ctx.state !== 'running' ||
+        (!engine.moveBuffer && !engine.loadingMove) ||
+        (!engine.captureBuffer && !engine.loadingCapture)
+      ) {
+        ensureAudioEngine();
       }
     };
-    window.addEventListener('pointerdown', handleGesture, { passive: true });
-    window.addEventListener('touchstart', handleGesture, { passive: true });
-    window.addEventListener('keydown', handleGesture, { passive: true });
+    const capturePassive: AddEventListenerOptions = { capture: true, passive: true };
+    const gestureEvents = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'] as const;
+    for (const evt of gestureEvents) {
+      window.addEventListener(evt, handleGesture, capturePassive);
+    }
     return () => {
-      window.removeEventListener('pointerdown', handleGesture);
-      window.removeEventListener('touchstart', handleGesture);
-      window.removeEventListener('keydown', handleGesture);
+      for (const evt of gestureEvents) {
+        window.removeEventListener(evt, handleGesture, true);
+      }
     };
   }, [ensureAudioEngine]);
 
@@ -183,13 +143,13 @@ export function XiangqiClientPage() {
     const nextMuted = !soundMutedRef.current;
     soundMutedRef.current = nextMuted;
     setSoundMuted(nextMuted);
-    if (audio.current) {
-      audio.current.muted = nextMuted;
-      if (!nextMuted) {
-        audio.current.unlock();
+    if (nextMuted) {
+      if (audio.current) {
+        audio.current.muted = true;
       }
-    } else if (!nextMuted) {
-      void ensureAudioEngine();
+    } else {
+      const engine = ensureAudioEngine();
+      engine.muted = false;
     }
   }, [ensureAudioEngine]);
 
@@ -600,7 +560,8 @@ export function XiangqiClientPage() {
     }
 
     const isFreshMatchOrRoom =
-      prevOnlineRoomKeyRef.current !== rs.roomCode || rs.moveHistory.length === 0;
+      (prevOnlineRoomKeyRef.current !== null && prevOnlineRoomKeyRef.current !== rs.roomCode) ||
+      rs.moveHistory.length === 0;
     prevOnlineRoomKeyRef.current = rs.roomCode;
     g.syncOnlineBoard(rs.board, { force: isFreshMatchOrRoom, lastMove: rs.lastMove });
 
