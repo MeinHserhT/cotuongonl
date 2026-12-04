@@ -71,6 +71,7 @@ export interface UseXiangqiGameOptions {
   onWrongTurnClick?: (clickedColor: PieceColor, currentTurn: PieceColor) => void;
   onPerpetualCheckWarning?: (count: number, color: PieceColor) => void;
   onGameEnd?: (result: 'win' | 'loss' | 'draw', movesCount: number) => void;
+  onBoardImpact?: (type: 'capture' | 'check') => void;
 }
 
 export interface CapturedPieceRecord {
@@ -103,6 +104,11 @@ export function useXiangqiGame(
   useEffect(() => {
     onGameEndRef.current = options?.onGameEnd;
   }, [options?.onGameEnd]);
+
+  const onBoardImpactRef = useRef(options?.onBoardImpact);
+  useEffect(() => {
+    onBoardImpactRef.current = options?.onBoardImpact;
+  }, [options?.onBoardImpact]);
 
   // Game Variant State: 'standard' (Cờ Sáng) | 'jieqi' (Cờ Úp)
   const [variant, setVariant] = useState<GameVariant>(options?.initialVariant || 'standard');
@@ -647,6 +653,9 @@ export function useXiangqiGame(
         audioEngineRef.current?.playCheck();
         triggerHaptic('check', enableHaptics);
         triggerBoardShake('check');
+        onBoardImpactRef.current?.('check');
+      } else if (isCapture) {
+        onBoardImpactRef.current?.('capture');
       }
 
       const record: MoveRecord = {
@@ -920,6 +929,9 @@ export function useXiangqiGame(
         audioEngineRef.current?.playCheck();
         triggerHaptic('check', hapticsOn);
         triggerBoardShake('check');
+        onBoardImpactRef.current?.('check');
+      } else if (isCapture) {
+        onBoardImpactRef.current?.('capture');
       }
     }, duration);
   }, [audioEngineRef, triggerBoardShake]);

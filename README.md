@@ -43,3 +43,10 @@ npm run dev
 ```
 
 Mở `http://localhost:3000` và thua máy trong yên bình. / Open `http://localhost:3000` and lose to the bot in peace.
+
+---
+
+## Ghi công & Cảm hứng / Credits & Inspiration
+
+- Nền hồ cá Koi pixel-art (triển khai độc lập bằng HTML5 Canvas 2D) lấy cảm hứng thẩm mỹ từ [Nagomi](https://github.com/msk1039/nagomi) của [Mayank Kadam](https://github.com/msk1039) ([PolyForm Noncommercial License 1.0.0](https://github.com/msk1039/nagomi?tab=License-1-ov-file)).
+- The pixel-art Koi Pond background (independently implemented with HTML5 Canvas 2D) is visually inspired by [Nagomi](https://github.com/msk1039/nagomi) by [Mayank Kadam](https://github.com/msk1039) ([PolyForm Noncommercial License 1.0.0](https://github.com/msk1039/nagomi?tab=License-1-ov-file)).

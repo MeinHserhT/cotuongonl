@@ -30,6 +30,7 @@ export interface PlayerBlockProps {
   opponentGraceSeconds?: number;
   colorMode?: 'dark' | 'light';
   orientation?: 'horizontal' | 'vertical';
+  glassSurface?: boolean;
   style?: React.CSSProperties;
   className?: string;
 }
@@ -58,6 +59,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
   opponentGraceSeconds = 30,
   colorMode = 'dark',
   orientation = 'horizontal',
+  glassSurface = false,
   style,
   className
 }: PlayerBlockProps) {
@@ -76,7 +78,27 @@ export const PlayerBlock = React.memo(function PlayerBlock({
   const rank = elo ? getRankTier(elo, isDark) : null;
   const isVertical = orientation === 'vertical';
 
-  const containerThemeClass = isUrgent15s
+  const containerThemeClass = glassSurface
+    ? isUrgent15s
+      ? isDark
+        ? 'bg-[#2A1010]/92 border-red-500 ring-1 ring-red-500/70 text-[#EFE6D5] backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.45)]'
+        : 'bg-[#FEF2F2]/92 border-red-700 ring-1 ring-red-600/60 text-[#132226] backdrop-blur-md shadow-[0_10px_24px_rgba(12,48,38,0.16)]'
+      : isDark
+      ? isActive && isCheck
+        ? 'bg-[#261412]/90 border-red-500 text-[#EFE6D5] backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.45)]'
+        : isActive
+        ? isRed
+          ? 'bg-[#1B1510]/85 border-red-500/85 text-[#EFE6D5] backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.06)]'
+          : 'bg-[#1B1510]/85 border-[#D97706] text-[#EFE6D5] backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.06)]'
+        : 'bg-[#1B1510]/78 border-[#4A3A2B]/80 text-[#C9B8A3] backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.34)]'
+      : isActive && isCheck
+      ? 'bg-[#FEF2F2]/92 border-red-700 text-[#132226] backdrop-blur-md shadow-[0_10px_24px_rgba(12,48,38,0.16)]'
+      : isActive
+      ? isRed
+        ? 'bg-white/86 border-red-600 text-[#132226] backdrop-blur-md shadow-[0_10px_26px_rgba(12,48,38,0.14),inset_0_1px_0_rgba(255,255,255,0.65)]'
+        : 'bg-white/86 border-[#0F766E] text-[#132226] backdrop-blur-md shadow-[0_10px_26px_rgba(12,48,38,0.14),inset_0_1px_0_rgba(255,255,255,0.65)]'
+      : 'bg-white/80 border-[#B9D1C9]/85 text-[#4A6368] backdrop-blur-md shadow-[0_8px_22px_rgba(12,48,38,0.12)]'
+    : isUrgent15s
     ? isDark
       ? 'bg-[#2A1010] border-red-500 ring-1 ring-red-500/70 text-[#EFE6D5]'
       : 'bg-[#FEF2F2] border-red-700 ring-1 ring-red-600/60 text-[#132226]'
@@ -99,6 +121,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
   if (isVertical) {
     return (
       <div
+        data-pond-solid="true"
         style={style}
         className={`xq-side-player-block rounded-xl border flex flex-col justify-between transition-colors duration-150 overflow-hidden ${containerThemeClass} ${className || ''}`}
       >
@@ -422,6 +445,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
 
   return (
     <div
+      data-pond-solid="true"
       style={style}
       className={`relative w-full rounded-xl border flex flex-col transition-colors duration-150 min-h-[48px] overflow-hidden ${containerThemeClass} ${className || ''}`}
     >
