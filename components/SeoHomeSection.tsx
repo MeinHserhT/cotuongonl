@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { OPENING_CATALOG } from '@/lib/xiangqi-openings';
+import { SmoothAnchorLink } from '@/components/ui/SmoothAnchorLink';
 
 const FEATURED_OPENING_IDS = [
   'trung-phao',
@@ -14,122 +15,186 @@ export function SeoHomeSection() {
   const featuredOpenings = FEATURED_OPENING_IDS.map((id) => OPENING_CATALOG[id]).filter(
     Boolean
   );
+  const totalOpenings = Object.keys(OPENING_CATALOG).length;
 
   return (
-    <footer
-      aria-label="Giới thiệu và hướng dẫn"
-      className="relative z-10 w-full border-t border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
-    >
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-12 space-y-10">
-        <div className="space-y-3">
-          <h1 className="font-heading font-bold text-xl sm:text-2xl tracking-tight text-[var(--text-primary)]">
-            Cờ Tướng - Xiangqi Master: Chơi Cờ Tướng &amp; Cờ Úp Online Miễn Phí
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-3xl">
-            Trải nghiệm đánh Cờ Tướng (Xiangqi) và Cờ Úp (Jieqi) trực tiếp trên trình duyệt máy
-            tính và điện thoại mà không cần cài đặt. Hỗ trợ đầy đủ luật chuẩn quốc tế: lộ mặt
-            tướng, khốn bí, trường chiếu 3 lần và sương mù thông tin cho Cờ Úp.
-          </p>
+    <div className="relative z-10 w-full border-t border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <section
+        aria-labelledby="home-guide-heading"
+        className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-12"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-8 lg:gap-10 items-start">
+          <div className="space-y-4">
+            <h2
+              id="home-guide-heading"
+              className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
+            >
+              Chơi Cờ Tướng và Cờ Úp trực tuyến ngay trên trình duyệt
+            </h2>
+            <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+              Trải nghiệm đánh Cờ Tướng (Xiangqi) và Cờ Úp (Jieqi) trực tiếp trên máy tính lẫn
+              điện thoại mà không cần cài đặt. Bàn cờ áp dụng đầy đủ luật chuẩn quốc tế: lộ mặt
+              tướng, khốn bí, trường chiếu 3 lần và cơ chế sương mù thông tin cho Cờ Úp.
+            </p>
+            <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-6 border-t border-[var(--border-default)]">
+              <div className="space-y-2 pt-4">
+                <h3 className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-primary)]">
+                  Luật chơi Cờ Tướng và Cờ Úp
+                </h3>
+                <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
+                  Cách đi cả 7 loại quân (Tướng, Sĩ, Tượng, Mã, Xe, Pháo, Tốt), luật cản chân mã,
+                  mắt tượng và trường chiếu.
+                </p>
+                <Link
+                  href="/luat-choi"
+                  className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  Đọc hướng dẫn luật chơi
+                </Link>
+              </div>
+
+              <div className="space-y-2 pt-4">
+                <h3 className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-primary)]">
+                  Cẩm nang {totalOpenings} thế khai cuộc
+                </h3>
+                <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
+                  Nguyên lý xuất quân, cách hóa giải đối thủ và bày sẵn thế trận đấu với AI 4 cấp
+                  độ từ Nhập môn đến Kiện tướng.
+                </p>
+                <Link
+                  href="/khai-cuoc"
+                  className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  Mở cẩm nang khai cuộc
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <aside
+            aria-labelledby="home-jieqi-heading"
+            className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 sm:p-7 space-y-4"
+          >
+            <h3
+              id="home-jieqi-heading"
+              className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
+            >
+              Cờ Úp trực tuyến (Jieqi)
+            </h3>
+            <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+              30 quân được xáo trộn ngẫu nhiên và úp kín. Quân úp đi nước đầu theo đúng luật Cờ
+              Tướng rồi lập tức lật mặt thật; Sĩ và Tượng mở ở sân nhà không được qua sông. Điểm
+              xếp hạng Elo Cờ Úp được tính độc lập hoàn toàn với Cờ Ngửa.
+            </p>
+            <div className="pt-1 flex flex-wrap items-center gap-x-5 gap-y-2">
+              <Link
+                href="/?variant=jieqi"
+                className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-sm)] active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Vào bàn Cờ Úp ngay
+              </Link>
+              <Link
+                href="/co-up"
+                className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Xem chi tiết luật Cờ Úp
+              </Link>
+            </div>
+          </aside>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Link
-            href="/co-up"
-            className="group rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] p-4 transition-colors flex flex-col justify-between gap-2"
-          >
-            <div className="space-y-1.5">
-              <h2 className="font-heading font-bold text-base text-[var(--text-primary)] group-hover:text-[var(--text-accent)] transition-colors">
-                Cờ Úp Online (Jieqi)
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                30 quân úp ngẫu nhiên, quân úp đi đúng luật Cờ Tướng và lật mặt sau nước đầu,
-                Sĩ/Tượng sân nhà không qua sông — tách bảng xếp hạng Elo riêng.
-              </p>
-            </div>
-            <span className="text-xs font-semibold text-[var(--text-accent)]">
-              Xem luật &amp; chơi Cờ Úp →
-            </span>
-          </Link>
-
-          <Link
-            href="/luat-choi"
-            className="group rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] p-4 transition-colors flex flex-col justify-between gap-2"
-          >
-            <div className="space-y-1.5">
-              <h2 className="font-heading font-bold text-base text-[var(--text-primary)] group-hover:text-[var(--text-accent)] transition-colors">
-                Luật Chơi Cờ Tướng &amp; Cờ Úp
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Hướng dẫn cách đi cả 7 loại quân (Tướng, Sĩ, Tượng, Mã, Xe, Pháo, Tốt), luật cản
-                chân mã, mắt tượng và trường chiếu.
-              </p>
-            </div>
-            <span className="text-xs font-semibold text-[var(--text-accent)]">
-              Đọc hướng dẫn đầy đủ →
-            </span>
-          </Link>
-
-          <Link
-            href="/khai-cuoc"
-            className="group rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] p-4 transition-colors flex flex-col justify-between gap-2"
-          >
-            <div className="space-y-1.5">
-              <h2 className="font-heading font-bold text-base text-[var(--text-primary)] group-hover:text-[var(--text-accent)] transition-colors">
-                Cẩm Nang 12 Thế Khai Cuộc
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Phân tích nguyên tắc, cách khắc chế và bày sẵn thế trận đấu với AI 4 cấp độ từ
-                Nhập môn đến Kiện tướng.
-              </p>
-            </div>
-            <span className="text-xs font-semibold text-[var(--text-accent)]">
-              Khám phá 12 khai cuộc →
-            </span>
-          </Link>
-        </div>
-
-        <section aria-labelledby="home-openings-heading" className="space-y-3">
-          <div className="flex items-baseline justify-between gap-3 flex-wrap">
+        <div className="space-y-4 pt-2 border-t border-[var(--border-default)]">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-6">
             <h2
               id="home-openings-heading"
-              className="font-heading font-bold text-base sm:text-lg text-[var(--text-primary)]"
+              className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
             >
-              Khai Cuộc Cờ Tướng Phổ Biến
+              Khai cuộc cờ tướng phổ biến
             </h2>
             <Link
               href="/khai-cuoc"
-              className="text-xs font-semibold text-[var(--text-accent)] hover:underline"
+              className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
-              Xem tất cả {Object.keys(OPENING_CATALOG).length} thế khai cuộc →
+              Xem tất cả <span className="tabular-nums mx-1">{totalOpenings}</span> thế khai cuộc
             </Link>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {featuredOpenings.map((opening) => (
-              <Link
-                key={opening.id}
-                href={`/khai-cuoc/${opening.id}`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] text-xs font-medium text-[var(--text-primary)] hover:text-[var(--text-accent)] transition-colors"
-              >
-                <span>{opening.nameVn}</span>
-                <span className="text-[var(--text-muted)] font-piece">{opening.nameCn}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
 
-        <div className="pt-4 border-t border-[var(--border-default)] text-xs text-[var(--text-muted)]">
-          Nền hồ cá Koi pixel-art lấy cảm hứng thẩm mỹ từ{' '}
-          <a
-            href="https://github.com/msk1039/nagomi"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-2 transition-colors"
+          <ul
+            aria-labelledby="home-openings-heading"
+            className="grid grid-cols-1 md:grid-cols-2 gap-x-8 border-t border-[var(--border-default)]"
           >
-            Nagomi
-          </a>{' '}
-          của Mayank Kadam.
+            {featuredOpenings.map((opening) => (
+              <li
+                key={opening.id}
+                className="border-b border-[var(--border-subtle)]"
+              >
+                <Link
+                  href={`/khai-cuoc/${opening.id}`}
+                  className="group min-h-[56px] py-3.5 px-2 -mx-2 rounded-[var(--radius-sm)] hover:bg-[var(--bg-surface)] flex items-baseline justify-between gap-4 transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <span className="block font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-primary)] group-hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease">
+                      {opening.nameVn}
+                    </span>
+                    <span className="block text-[length:var(--text-step-sm)] text-[var(--text-secondary)]">
+                      {opening.tagline}
+                    </span>
+                  </div>
+                  <span className="font-piece text-[length:var(--text-step-body)] text-[var(--text-muted)] shrink-0">
+                    {opening.nameCn}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
-    </footer>
+      </section>
+
+      <footer
+        aria-label="Thông tin bản quyền và liên kết"
+        className="border-t border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+      >
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-[length:var(--text-step-sm)] text-[var(--text-muted)]">
+          <p>
+            Nền hồ cá Koi pixel-art lấy cảm hứng thẩm mỹ từ{' '}
+            <a
+              href="https://github.com/msk1039/nagomi"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4 transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Nagomi
+            </a>{' '}
+            của Mayank Kadam.
+          </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-medium text-[var(--text-secondary)]">
+            <Link
+              href="/co-up"
+              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Cờ Úp
+            </Link>
+            <Link
+              href="/luat-choi"
+              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Luật chơi
+            </Link>
+            <Link
+              href="/khai-cuoc"
+              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              12 khai cuộc
+            </Link>
+            <SmoothAnchorLink
+              href="#top"
+              className="min-h-[44px] inline-flex items-center text-[var(--text-muted)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Quay lại bàn cờ
+            </SmoothAnchorLink>
+          </div>
+        </div>
+      </footer>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SeoPageShell } from '@/components/SeoPageShell';
+import { SmoothAnchorLink } from '@/components/ui/SmoothAnchorLink';
 import {
   STANDARD_PIECE_RULES,
   STANDARD_SPECIAL_RULES,
@@ -58,7 +59,7 @@ const jsonLd = {
 export default function LuatChoiPage() {
   return (
     <SeoPageShell
-      breadcrumbs={[{ label: 'Trang chủ', href: '/' }, { label: 'Luật chơi Cờ Tướng & Cờ Úp' }]}
+      breadcrumbs={[{ label: 'Trang chủ', href: '/' }, { label: 'Luật chơi Cờ Tướng và Cờ Úp' }]}
       playHref="/"
       playLabel="Thực hành ngay"
     >
@@ -67,66 +68,104 @@ export default function LuatChoiPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <article className="space-y-10">
-        <header className="space-y-3">
-          <h1 className="font-heading font-bold text-2xl sm:text-4xl tracking-tight text-[var(--text-primary)]">
-            Hướng Dẫn Luật Chơi Cờ Tướng &amp; Cờ Úp Chuẩn
+      <article className="space-y-14">
+        <header className="space-y-4">
+          <h1 className="font-heading font-bold text-[length:var(--text-step-display)] tracking-[-0.025em] leading-[1.18] text-[var(--text-primary)] max-w-3xl">
+            Hướng dẫn luật chơi Cờ Tướng và Cờ Úp chuẩn
           </h1>
-          <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-3xl">
-            Bàn Cờ Tướng gồm 9 đường dọc và 10 đường ngang, chia đôi bởi Sở Hà – Hán Giới. Mỗi bên
-            cầm 16 quân (Đỏ đi trước, Đen đi sau) với mục tiêu chiếu bí hoặc làm đối phương hết nước
-            đi hợp lệ.
+          <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+            Bàn Cờ Tướng gồm 9 đường dọc và 10 đường ngang, chia đôi bởi Sở Hà và Hán Giới. Mỗi
+            bên cầm 16 quân, bên Đỏ đi trước và bên Đen đi sau, với mục tiêu chiếu bí hoặc làm đối
+            phương hết nước đi hợp lệ.
           </p>
+
+          <nav
+            aria-label="Mục lục luật chơi"
+            className="pt-2 border-y border-[var(--border-default)] flex flex-wrap items-center gap-x-6 gap-y-1 text-[length:var(--text-step-sm)]"
+          >
+            <SmoothAnchorLink
+              href="#cach-di-7-quan"
+              className="min-h-[44px] inline-flex items-center font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Cách đi 7 loại quân
+            </SmoothAnchorLink>
+            <SmoothAnchorLink
+              href="#luat-dac-biet"
+              className="min-h-[44px] inline-flex items-center font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Luật đặc biệt
+            </SmoothAnchorLink>
+            <SmoothAnchorLink
+              href="#luat-co-up"
+              className="min-h-[44px] inline-flex items-center font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Luật Cờ Úp (Jieqi)
+            </SmoothAnchorLink>
+            <SmoothAnchorLink
+              href="#thuc-hanh-luat"
+              className="min-h-[44px] inline-flex items-center font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Thực hành trên bàn cờ
+            </SmoothAnchorLink>
+          </nav>
         </header>
 
-        <section aria-labelledby="standard-pieces-heading" className="space-y-4">
+        <section
+          id="cach-di-7-quan"
+          aria-labelledby="standard-pieces-heading"
+          className="space-y-5"
+        >
           <h2
             id="standard-pieces-heading"
-            className="font-heading font-bold text-xl sm:text-2xl text-[var(--text-primary)]"
+            className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
           >
-            1. Cách Đi 7 Loại Quân Trong Cờ Tướng (Cờ Ngửa)
+            Cách đi 7 loại quân trong Cờ Tướng (Cờ Ngửa)
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <dl className="divide-y divide-[var(--border-default)] border-y border-[var(--border-default)]">
             {STANDARD_PIECE_RULES.map((piece) => (
               <div
                 key={piece.title}
-                className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-2"
+                className="py-5 grid grid-cols-1 sm:grid-cols-[12rem_minmax(0,1fr)] gap-2 sm:gap-8 items-baseline"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-heading font-bold text-base text-[var(--text-primary)]">
+                <dt className="flex sm:flex-col items-baseline gap-3 sm:gap-1">
+                  <span className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-primary)]">
                     {piece.title}
-                  </h3>
+                  </span>
                   {piece.symbol && (
-                    <span className="px-2.5 py-0.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] font-piece text-sm text-[var(--text-accent)]">
+                    <span className="font-piece text-[length:var(--text-step-heading)] text-[var(--text-accent)] leading-snug">
                       {piece.symbol}
                     </span>
                   )}
-                </div>
-                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                </dt>
+                <dd className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
                   {piece.summary}
-                </p>
+                </dd>
               </div>
             ))}
-          </div>
+          </dl>
         </section>
 
-        <section aria-labelledby="special-rules-heading" className="space-y-4">
+        <section
+          id="luat-dac-biet"
+          aria-labelledby="special-rules-heading"
+          className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-6"
+        >
           <h2
             id="special-rules-heading"
-            className="font-heading font-bold text-xl sm:text-2xl text-[var(--text-primary)]"
+            className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
           >
-            2. Các Luật Đặc Biệt Quan Trọng
+            Các luật đặc biệt quan trọng
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-0 md:divide-x md:divide-[var(--border-default)]">
             {STANDARD_SPECIAL_RULES.map((rule) => (
               <div
                 key={rule.title}
-                className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-5 space-y-2"
+                className="space-y-2 md:px-6 md:first:pl-0 md:last:pr-0"
               >
-                <h3 className="font-semibold text-sm sm:text-base text-[var(--text-accent)]">
+                <h3 className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-accent)]">
                   {rule.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
                   {rule.summary}
                 </p>
               </div>
@@ -134,31 +173,35 @@ export default function LuatChoiPage() {
           </div>
         </section>
 
-        <section aria-labelledby="jieqi-section-heading" className="space-y-4">
-          <div className="flex items-baseline justify-between gap-3 flex-wrap">
+        <section
+          id="luat-co-up"
+          aria-labelledby="jieqi-section-heading"
+          className="space-y-6"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2
               id="jieqi-section-heading"
-              className="font-heading font-bold text-xl sm:text-2xl text-[var(--text-primary)]"
+              className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
             >
-              3. Luật Chơi Cờ Úp (Jieqi)
+              Luật chơi Cờ Úp (Jieqi)
             </h2>
             <Link
               href="/co-up"
-              className="text-xs font-semibold text-[var(--text-accent)] hover:underline"
+              className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
-              Xem trang chuyên mục Cờ Úp →
+              Xem trang chuyên mục Cờ Úp
             </Link>
           </div>
-          <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
             {JIEQI_RULES.map((rule) => (
               <li
                 key={rule.title}
-                className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-1.5"
+                className="pt-4 border-t border-[var(--border-default)] space-y-2"
               >
-                <h3 className="font-semibold text-sm sm:text-base text-[var(--text-primary)]">
+                <h3 className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-primary)]">
                   {rule.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
                   {rule.summary}
                 </p>
               </li>
@@ -166,34 +209,41 @@ export default function LuatChoiPage() {
           </ul>
         </section>
 
-        <section className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="font-heading font-bold text-lg text-[var(--text-primary)]">
-              Sẵn sàng áp dụng luật vào ván cờ thật?
+        <section
+          id="thuc-hanh-luat"
+          aria-labelledby="practice-cta-heading"
+          className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-6 sm:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6"
+        >
+          <div className="space-y-2 max-w-[65ch]">
+            <h2
+              id="practice-cta-heading"
+              className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
+            >
+              Áp dụng luật trực tiếp trên bàn cờ
             </h2>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+            <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
               Bàn cờ tự động đánh dấu nước đi hợp lệ và cảnh báo chiếu tướng, phù hợp cả cho người
-              mới tập chơi.
+              mới tập chơi lẫn kỳ thủ luyện cờ.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 shrink-0">
             <Link
               href="/"
-              className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs sm:text-sm transition-colors"
+              className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-body)] active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
-              Chơi Cờ Ngửa
+              Vào bàn Cờ Ngửa
             </Link>
             <Link
               href="/?variant=jieqi"
-              className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-xs sm:text-sm transition-colors"
+              className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
               Chơi Cờ Úp
             </Link>
             <Link
               href="/khai-cuoc"
-              className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-xs sm:text-sm transition-colors"
+              className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
-              Học 12 Khai cuộc
+              Học 12 khai cuộc
             </Link>
           </div>
         </section>

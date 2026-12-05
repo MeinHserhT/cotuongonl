@@ -184,7 +184,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
     const nextDr = Math.max(0, Math.min(9, dr));
     const nextDc = Math.max(0, Math.min(8, dc));
     setFocusedCell({ dr: nextDr, dc: nextDc });
-    cellRefs.current[nextDr]?.[nextDc]?.focus();
+    cellRefs.current[nextDr]?.[nextDc]?.focus({ preventScroll: true });
   }, []);
 
   const handleCellKeyDown = React.useCallback(
@@ -305,7 +305,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
       ref={boardRef}
       data-pond-solid="true"
       className={`relative xq-board-frame shrink-0 rounded-xl px-1.5 py-0.5 sm:px-2 sm:py-1 shadow-2xl select-none border-4 flex flex-col justify-between ${
-        boardShake ? 'transition-none' : 'transition-colors duration-200'
+        boardShake ? 'transition-none' : 'transition-[background-color,border-color] duration-200 ease-[var(--ease-out-smooth)]'
       } ${boardFrameClass} ${
         boardShake === 'check'
           ? 'animate-shake-intense shake-checkmate'
@@ -317,7 +317,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
       {/* Top File Coordinates (1..9 from opponent perspective) */}
       <div
         aria-hidden="true"
-        className={`grid grid-cols-9 w-full text-center font-mono tabular-nums font-bold text-[10px] sm:text-[11px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
+        className={`grid grid-cols-9 w-full text-center tabular-nums font-bold text-[10px] sm:text-[11px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
       >
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
           <span key={`top-file-${num}`}>{num}</span>
@@ -551,7 +551,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                     {emptyValidMove && !pieceCode && (
                       <span
                         aria-hidden="true"
-                        className="block w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#34D399] border-2 border-[#120E0A] shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform [@media(hover:hover)]:group-hover:scale-125 group-active:scale-110 pointer-events-none z-30"
+                        className="block w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#34D399] border-2 border-[#120E0A] shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform duration-150 ease-[var(--ease-out-smooth)] [@media(hover:hover)]:group-hover:scale-125 group-active:scale-110 pointer-events-none z-30"
                       />
                     )}
 
@@ -567,7 +567,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                       if (isHidden) {
                         return (
                           <div
-                            className={`piece relative w-[86.4%] h-[86.4%] rounded-full flex items-center justify-center select-none border-2 transition-transform duration-150 ${
+                            className={`piece relative w-[86.4%] h-[86.4%] rounded-full flex items-center justify-center select-none border-2 transition-transform duration-150 ease-[var(--ease-out-smooth)] ${
                               isSelected ? 'scale-110 shadow-2xl ring-2 ring-[#F59E0B]' : '[@media(hover:hover)]:group-hover:scale-105'
                             } ${
                               isRed
@@ -597,7 +597,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
 
                       return (
                         <div
-                          className={`piece relative w-[86.4%] h-[86.4%] rounded-full flex items-center justify-center select-none border-2 transition-all duration-150 ${
+                          className={`piece relative w-[86.4%] h-[86.4%] rounded-full flex items-center justify-center select-none border-2 transition-[transform,box-shadow,border-color] duration-150 ease-[var(--ease-out-smooth)] ${
                             isSelected ? 'scale-110 shadow-2xl' : '[@media(hover:hover)]:group-hover:scale-105'
                           } ${isKing ? 'piece-king' : ''} ${
                             isCheckedKing ? 'piece-king-in-check' : ''
@@ -762,7 +762,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
       {/* Bottom File Coordinates (9..1 from bottom player perspective) */}
       <div
         aria-hidden="true"
-        className={`grid grid-cols-9 w-full text-center font-mono tabular-nums font-bold text-[10px] sm:text-[11px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
+        className={`grid grid-cols-9 w-full text-center tabular-nums font-bold text-[10px] sm:text-[11px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
       >
         {[9, 8, 7, 6, 5, 4, 3, 2, 1].map((num) => (
           <span key={`bottom-file-${num}`}>{num}</span>

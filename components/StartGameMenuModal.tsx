@@ -73,18 +73,15 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
 
   const panelSurfaceClass = glassSurface
     ? isDark
-      ? 'bg-[#1B1510]/86 border-[#4A3A2B]/85 text-[#EFE6D5] backdrop-blur-md shadow-[0_18px_48px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.06)]'
-      : 'bg-white/86 border-[#B9D1C9]/90 text-[#132226] backdrop-blur-md shadow-[0_18px_44px_rgba(12,48,38,0.18),inset_0_1px_0_rgba(255,255,255,0.7)]'
-    : 'bg-[var(--bg-surface)] border-[var(--border-interactive)] text-[var(--text-primary)] shadow-xl';
+      ? 'bg-[#1B1510]/92 border-[var(--border-interactive)] text-[var(--text-primary)] backdrop-blur-md shadow-[var(--shadow-surface)]'
+      : 'bg-white/92 border-[var(--border-interactive)] text-[var(--text-primary)] backdrop-blur-md shadow-[var(--shadow-surface)]'
+    : 'bg-[var(--bg-surface)] border-[var(--border-interactive)] text-[var(--text-primary)] shadow-[var(--shadow-surface)]';
 
-  const dividerClass = glassSurface
-    ? isDark
-      ? 'border-[#4A3A2B]/65'
-      : 'border-[#B9D1C9]/75'
-    : 'border-[var(--border-default)]';
+  const dividerClass = 'border-[var(--border-default)]';
 
-  const modalTitle = isMatchActive ? 'Đổi chế độ & Ván mới' : 'Chọn chế độ chơi';
+  const modalTitle = isMatchActive ? 'Đổi chế độ & ván mới' : 'Chọn chế độ chơi';
   const ctaLabel = isMatchActive ? 'Bắt đầu ván mới' : 'Bắt đầu ván';
+  const showAutoFlip = gameMode === 'pvp' && Boolean(onToggleAutoFlip);
 
   return (
     <ModalShell
@@ -113,7 +110,7 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
           type="button"
           onClick={onClose}
           aria-label={isMatchActive ? 'Đóng đổi chế độ chơi' : 'Đóng chọn chế độ chơi'}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color,border-color]"
+          className="ui-ease min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
           title="Đóng"
         >
           <X className="w-4 h-4" aria-hidden="true" />
@@ -158,22 +155,27 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
 
         {gameMode !== 'online' && onChangeTimeLimit && (
           <div className="flex flex-col gap-2 select-none">
-            <span className="text-xs font-semibold text-[var(--text-secondary)]">
+            <span id="start-time-limit-label" className="text-[13px] font-semibold text-[var(--text-secondary)]">
               Thời gian ván
             </span>
-            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Thời gian ván">
+            <div
+              className="grid grid-cols-4 gap-1 p-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+              role="radiogroup"
+              aria-labelledby="start-time-limit-label"
+            >
               {LOCAL_TIME_OPTIONS.map((opt) => {
                 const isSelected = timeLimit === opt.seconds;
                 return (
                   <button
                     key={opt.seconds}
                     type="button"
-                    aria-pressed={isSelected}
+                    role="radio"
+                    aria-checked={isSelected}
                     onClick={() => onChangeTimeLimit(opt.seconds)}
-                    className={`min-h-[44px] py-2 px-1 sm:px-2 rounded-lg border text-xs font-semibold tabular-nums transition-colors whitespace-nowrap flex items-center justify-center ${
+                    className={`ui-ease min-h-[44px] py-2 px-1 sm:px-2 rounded-lg border text-[13px] font-semibold tabular-nums transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] whitespace-nowrap flex items-center justify-center ${
                       isSelected
                         ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
-                        : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+                        : 'border-transparent bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
                     }`}
                   >
                     {opt.label}
@@ -184,21 +186,29 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
           </div>
         )}
 
-        {gameMode === 'pvp' && onToggleAutoFlip && (
-          <div className="min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3 select-none">
-            <div className="flex items-center gap-2 min-w-0">
-              <RotateCw className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
-              <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                Tự xoay bàn khi đổi lượt
-              </span>
+        {onToggleAutoFlip && (
+          <div
+            className="collapsible ui-ease"
+            data-open={showAutoFlip ? 'true' : 'false'}
+            inert={!showAutoFlip}
+          >
+            <div className="collapsible-inner ui-ease">
+              <div className="min-h-[44px] px-3 py-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3 select-none">
+                <div className="flex items-center gap-2 min-w-0">
+                  <RotateCw className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+                  <span className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                    Tự xoay bàn khi đổi lượt
+                  </span>
+                </div>
+                <AggressiveToggle
+                  checked={autoFlip}
+                  onChange={() => onToggleAutoFlip()}
+                  isDark={isDark}
+                  ariaLabel="Bật tắt tự xoay bàn khi đổi lượt"
+                  size="sm"
+                />
+              </div>
             </div>
-            <AggressiveToggle
-              checked={autoFlip}
-              onChange={() => onToggleAutoFlip()}
-              isDark={isDark}
-              ariaLabel="Bật tắt tự xoay bàn khi đổi lượt"
-              size="sm"
-            />
           </div>
         )}
       </div>
@@ -207,7 +217,7 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
         <button
           type="button"
           onClick={onStartGame}
-          className="w-full min-h-[48px] py-3 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-base shadow-md transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+          className="ui-ease w-full min-h-[48px] py-3 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-base transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-2 whitespace-nowrap"
         >
           {/* Triangle's visual mass sits left of its box; nudge right so it looks centred. */}
           <Play className="w-4 h-4 fill-current shrink-0 translate-x-px" aria-hidden="true" />

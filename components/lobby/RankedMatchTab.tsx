@@ -5,7 +5,7 @@ import { Check, Copy, Loader2 } from 'lucide-react';
 import { GameVariant } from '@/lib/xiangqi-types';
 import { VariantEloTabs } from '../VariantEloTabs';
 
-interface RankedMatchTabProps {
+export interface RankedMatchTabProps {
   rankedVariant: GameVariant;
   onSelectRankedVariant: (variant: GameVariant) => void;
   eloStandard: number;
@@ -39,7 +39,7 @@ export const RankedMatchTab: React.FC<RankedMatchTabProps> = ({
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <span className="block text-xs font-semibold text-[var(--text-secondary)]">
+        <span className="block text-[13px] font-semibold text-[var(--text-secondary)]">
           Thể loại cờ
         </span>
 
@@ -56,7 +56,7 @@ export const RankedMatchTab: React.FC<RankedMatchTabProps> = ({
       <div className="space-y-1.5">
         <label
           htmlFor="lobby-ranked-player-name"
-          className="block text-xs font-semibold text-[var(--text-secondary)]"
+          className="block text-[13px] font-semibold text-[var(--text-secondary)]"
         >
           Tên hiển thị
         </label>
@@ -66,15 +66,15 @@ export const RankedMatchTab: React.FC<RankedMatchTabProps> = ({
           value={playerName}
           onChange={(e) => onNameChange(e.target.value)}
           maxLength={24}
-          className="w-full min-h-[44px] px-3 py-2 rounded-lg text-sm bg-[var(--bg-surface-elevated)] border border-[var(--border-interactive)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] transition-colors"
-          placeholder="Nhập tên..."
+          className="w-full min-h-[44px] px-3 py-2 rounded-lg text-sm bg-[var(--bg-surface-elevated)] border border-[var(--border-interactive)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+          placeholder="Nhập tên hiển thị"
         />
       </div>
 
       <button
         type="button"
         onClick={onToggleRankedSearch}
-        className="w-full min-h-[48px] py-3 px-4 rounded-lg font-bold text-sm transition-colors flex flex-col items-center justify-center gap-1 shadow-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)]"
+        className="ui-ease w-full min-h-[48px] py-3 px-4 rounded-lg font-bold text-sm transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex flex-col items-center justify-center gap-1 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)]"
       >
         {isRankedSearching ? (
           <>
@@ -83,7 +83,7 @@ export const RankedMatchTab: React.FC<RankedMatchTabProps> = ({
               <span>Đang tìm đối thủ…</span>
               <span className="tabular-nums">{searchTimerLabel}</span>
             </span>
-            <span className="text-xs font-medium opacity-90">Nhấn để hủy</span>
+            <span className="text-[13px] font-medium opacity-90">Nhấn để hủy</span>
           </>
         ) : (
           <span className="flex items-center justify-center gap-2">
@@ -96,10 +96,10 @@ export const RankedMatchTab: React.FC<RankedMatchTabProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="p-3.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-subtle)] text-xs space-y-2.5"
+          className="p-3.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-subtle)] text-[13px] space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-bold text-[var(--text-success)]">
+            <div className="flex items-center gap-2 font-semibold text-[var(--text-success)] tabular-nums">
               <span>
                 {waitingRoomCode ? `Đang chờ ở bàn #${waitingRoomCode}` : 'Đang vào hàng chờ…'}
               </span>
@@ -108,12 +108,12 @@ export const RankedMatchTab: React.FC<RankedMatchTabProps> = ({
               <button
                 type="button"
                 onClick={() => onCopyCode(waitingRoomCode)}
-                className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-bold flex items-center gap-1 shrink-0"
+                className="ui-ease min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-[13px] font-semibold flex items-center gap-1.5 shrink-0 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
               >
                 {copiedCode ? (
-                  <Check className="xq-pop w-3.5 h-3.5 text-[var(--text-success)]" aria-hidden="true" />
+                  <Check className="xq-pop w-4 h-4 text-[var(--text-success)]" aria-hidden="true" />
                 ) : (
-                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Copy className="w-4 h-4" aria-hidden="true" />
                 )}
                 <span>{copiedCode ? 'Đã chép' : 'Chép mã'}</span>
               </button>

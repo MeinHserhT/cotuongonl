@@ -1,0 +1,277 @@
+'use client';
+
+import React from 'react';
+import { Play } from 'lucide-react';
+import { XiangqiBoard } from '@/components/XiangqiBoard';
+import { BoardSideTray } from '@/components/BoardSideTray';
+import { PlayerBlock } from '@/components/PlayerBlock';
+import { InGameActionBar } from '@/components/InGameActionBar';
+import type { UseXiangqiSocketReturn } from '@/hooks/useXiangqiSocket';
+import type { useXiangqiGame } from '@/hooks/useXiangqiGame';
+import { formatClockSeconds, type PlayerDisplayState } from './game-helpers';
+import type { ColorMode } from './useColorMode';
+
+type XiangqiGameController = ReturnType<typeof useXiangqiGame>;
+
+export interface GameStageLayoutProps {
+  isBoardVisible: boolean;
+  startMenuOpen: boolean;
+  isOnlineModalOpen: boolean;
+  isOnlineGame: boolean;
+  colorMode: ColorMode;
+  game: XiangqiGameController;
+  socket: UseXiangqiSocketReturn;
+  playerDisplay: PlayerDisplayState;
+  displayedCapturedRed: string[];
+  displayedCapturedBlack: string[];
+  drawerTab: 'moves' | 'chat' | null;
+  unreadChatCount: number;
+  rematchRequestedByOpponent: boolean;
+  myRematchRequested: boolean;
+  boardStageRef: React.RefObject<HTMLDivElement | null>;
+  boardContainerRef: React.RefObject<HTMLDivElement | null>;
+  onOpenStartMenu: () => void;
+  onExitInspect: () => void;
+  onCaptureBoardShake: () => void;
+  onCannonComplete: () => void;
+  onChariotComplete: () => void;
+  onHorseComplete: () => void;
+  onOpenResignModal: () => void;
+  onNewGame: () => void;
+  onRequestRematch: () => void;
+  onLeaveRoom: () => void;
+  onToggleMovesDrawer: () => void;
+  onToggleChatDrawer: () => void;
+}
+
+const PAGE_H1_TITLE = 'Cờ Tướng - Xiangqi Master: Chơi Cờ Tướng và Cờ Úp Trực Tuyến';
+
+export function GameStageLayout({
+  isBoardVisible,
+  startMenuOpen,
+  isOnlineModalOpen,
+  isOnlineGame,
+  colorMode,
+  game,
+  socket,
+  playerDisplay,
+  displayedCapturedRed,
+  displayedCapturedBlack,
+  drawerTab,
+  unreadChatCount,
+  rematchRequestedByOpponent,
+  myRematchRequested,
+  boardStageRef,
+  boardContainerRef,
+  onOpenStartMenu,
+  onExitInspect,
+  onCaptureBoardShake,
+  onCannonComplete,
+  onChariotComplete,
+  onHorseComplete,
+  onOpenResignModal,
+  onNewGame,
+  onRequestRematch,
+  onLeaveRoom,
+  onToggleMovesDrawer,
+  onToggleChatDrawer
+}: GameStageLayoutProps) {
+  if (!isBoardVisible) {
+    return (
+      <main className="relative z-10 flex-1 w-full flex items-center justify-center p-4 pointer-events-none">
+        <h1 className="sr-only">{PAGE_H1_TITLE}</h1>
+        {!startMenuOpen && !isOnlineModalOpen && (
+          <button
+            type="button"
+            data-pond-solid="true"
+            onClick={onOpenStartMenu}
+            className="pointer-events-auto min-h-[48px] px-6 py-3 rounded-lg border border-transparent bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm flex items-center gap-2 shadow-[var(--shadow-surface)] ui-ease transition-[color,background-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
+          >
+            <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
+            <span>Chọn chế độ chơi</span>
+          </button>
+        )}
+      </main>
+    );
+  }
+
+  const {
+    isRedAtBottom,
+    isTopAi,
+    isBottomAi,
+    topPlayerName,
+    bottomPlayerName,
+    topBadgeLabel,
+    bottomBadgeLabel,
+    topTimerValue,
+    bottomTimerValue,
+    topPlayerElo,
+    bottomPlayerElo
+  } = playerDisplay;
+
+  const activeTimeLimit = isOnlineGame ? socket.roomState?.timeLimit || 900 : game.timeLimit;
+  const isTimerRunning =
+    !game.isGameOver &&
+    (isOnlineGame
+      ? (socket.roomState?.moveHistory?.length ?? 0) > 0
+      : game.timeLimit > 0 && game.moveHistory.length > 0);
+  const turnTimer = isOnlineGame ? socket.turnTimer : undefined;
+  const moveTimeLimit = isOnlineGame ? socket.roomState?.moveTimeLimit || 60 : 60;
+
+  const topCapturedPieces = isRedAtBottom ? displayedCapturedRed : displayedCapturedBlack;
+  const bottomCapturedPieces = isRedAtBottom ? displayedCapturedBlack : displayedCapturedRed;
+
+  const topPlayerProps = {
+    isActive: game.turn === (isRedAtBottom ? 'b' : 'r') && !game.isGameOver,
+    isRed: !isRedAtBottom,
+    avatarChar: !isRedAtBottom ? '帥' : '將',
+    title: topPlayerName,
+    badgeLabel: topBadgeLabel,
+    capturedPieces: topCapturedPieces,
+    timer: topTimerValue,
+    timeLimit: activeTimeLimit,
+    formatSec: formatClockSeconds,
+    elo: topPlayerElo,
+    theme: game.theme,
+    isTimerRunning,
+    turnTimer,
+    moveTimeLimit,
+    isCheck: game.isCheck && game.turn === (isRedAtBottom ? 'b' : 'r'),
+    isAiThinking: game.isAiThinking && isTopAi,
+    gameMode: game.gameMode,
+    otherPlayerName: bottomPlayerName,
+    colorMode
+  };
+
+  const bottomPlayerProps = {
+    isActive: game.turn === (isRedAtBottom ? 'r' : 'b') && !game.isGameOver,
+    isRed: isRedAtBottom,
+    avatarChar: isRedAtBottom ? '帥' : '將',
+    title: bottomPlayerName,
+    badgeLabel: bottomBadgeLabel,
+    capturedPieces: bottomCapturedPieces,
+    timer: bottomTimerValue,
+    timeLimit: activeTimeLimit,
+    formatSec: formatClockSeconds,
+    elo: bottomPlayerElo,
+    theme: game.theme,
+    isTimerRunning,
+    turnTimer,
+    moveTimeLimit,
+    isCheck: game.isCheck && game.turn === (isRedAtBottom ? 'r' : 'b'),
+    isAiThinking: game.isAiThinking && isBottomAi,
+    gameMode: game.gameMode,
+    otherPlayerName: topPlayerName,
+    isInspecting: game.inspectMoveIndex !== null,
+    inspectMoveIndex: game.inspectMoveIndex,
+    onExitInspect: onExitInspect,
+    opponentDisconnected: socket.opponentDisconnected,
+    opponentGraceSeconds: socket.opponentGraceSeconds,
+    colorMode
+  };
+
+  const isBoardDisabled =
+    game.isAiThinking ||
+    (isOnlineGame &&
+      (!socket.roomState?.isGameStarted || game.turn !== socket.myColor || socket.isSpectator));
+
+  return (
+    <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto flex justify-center gap-2.5 sm:gap-3 xq-main-stage xq-modal-panel">
+      <h1 className="sr-only">{PAGE_H1_TITLE}</h1>
+
+      <div
+        ref={boardStageRef}
+        className="xq-board-column flex flex-col items-center gap-2 sm:gap-2.5"
+      >
+        {/* Portrait layout stacks opponent block and captured tray cleanly above the board */}
+        <div className="xq-only-portrait xq-portrait-match-board flex-col items-center gap-2">
+          <PlayerBlock {...topPlayerProps} orientation="horizontal" className="w-full" />
+          <BoardSideTray
+            pieces={topCapturedPieces}
+            theme={game.theme}
+            className="w-full"
+            colorMode={colorMode}
+          />
+        </div>
+
+        <div className="w-full flex items-stretch justify-center xq-board-row">
+          <div className="xq-only-landscape xq-side-player-slot">
+            <PlayerBlock {...topPlayerProps} orientation="vertical" />
+          </div>
+
+          <XiangqiBoard
+            boardRef={boardContainerRef}
+            board={game.displayBoard}
+            theme={game.theme}
+            colorMode={colorMode}
+            isFlipped={game.isFlipped}
+            selectedSquare={game.selectedSquare}
+            validMoves={game.validMoves}
+            lastMove={game.lastMove}
+            turn={game.turn}
+            isCheck={game.isCheck}
+            isInspecting={game.inspectMoveIndex !== null}
+            disabled={isBoardDisabled}
+            onSquareClick={game.handleSquareClick}
+            onExecuteMove={game.executeMove}
+            animatingPiece={game.animatingPiece}
+            animatingPieceRef={game.animatingPieceRef}
+            landingEffect={game.landingEffect}
+            boardShake={game.enableHaptics ? game.boardShake : null}
+            cannonJumpAnim={game.cannonJumpAnim}
+            onCannonImpact={onCaptureBoardShake}
+            onCannonComplete={onCannonComplete}
+            chariotChargeAnim={game.chariotChargeAnim}
+            onChariotImpact={onCaptureBoardShake}
+            onChariotComplete={onChariotComplete}
+            horseKickAnim={game.horseKickAnim}
+            onHorseImpact={onCaptureBoardShake}
+            onHorseComplete={onHorseComplete}
+            justRevealedSquare={game.justRevealedSquare}
+          />
+
+          <div className="xq-only-landscape xq-side-player-slot">
+            <PlayerBlock {...bottomPlayerProps} orientation="vertical" />
+          </div>
+        </div>
+
+        {/* Portrait layout places captured tray and active player block beneath the board */}
+        <div className="xq-only-portrait xq-portrait-match-board flex-col items-center gap-2">
+          <BoardSideTray
+            pieces={bottomCapturedPieces}
+            theme={game.theme}
+            className="w-full"
+            colorMode={colorMode}
+          />
+          <PlayerBlock {...bottomPlayerProps} orientation="horizontal" className="w-full" />
+        </div>
+      </div>
+
+      <InGameActionBar
+        isOnlineGame={isOnlineGame}
+        isSpectator={socket.isSpectator}
+        isGameOver={game.isGameOver}
+        onUndo={game.handleUndo}
+        canUndo={game.moveHistory.length > 0 && !game.isAiThinking && !game.isGameOver}
+        onResign={onOpenResignModal}
+        canResign={!game.isGameOver && !(isOnlineGame && socket.isSpectator)}
+        onNewGame={onNewGame}
+        onChangeMode={onOpenStartMenu}
+        drawOfferedByOpponent={socket.incomingDrawOffer}
+        onOfferDraw={() => socket.offerDraw()}
+        onAcceptDraw={() => socket.respondDraw(true)}
+        onRequestRematch={onRequestRematch}
+        rematchRequestedByOpponent={rematchRequestedByOpponent}
+        myRematchRequested={myRematchRequested}
+        onLeaveRoom={onLeaveRoom}
+        onOpenMoves={onToggleMovesDrawer}
+        onOpenChat={onToggleChatDrawer}
+        moveCount={game.moveHistory.length}
+        isInspecting={game.inspectMoveIndex !== null}
+        unreadChatCount={unreadChatCount}
+        activeDrawerTab={drawerTab}
+        colorMode={colorMode}
+      />
+    </main>
+  );
+}

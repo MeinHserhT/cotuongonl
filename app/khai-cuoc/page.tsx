@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SeoPageShell } from '@/components/SeoPageShell';
+import { SmoothAnchorLink } from '@/components/ui/SmoothAnchorLink';
 import { OPENING_CATALOG } from '@/lib/xiangqi-openings';
 import { OPENING_CATEGORIES, type OpeningCategoryId } from '@/lib/xiangqi-rules-content';
 import { SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
@@ -59,6 +60,16 @@ const jsonLd = {
 };
 
 export default function KhaiCuocIndexPage() {
+  const attackCategory = OPENING_CATEGORIES.attack;
+  const attackItems = attackCategory.ids.map((id) => OPENING_CATALOG[id]).filter(Boolean);
+  const [featuredAttack, ...otherAttackItems] = attackItems;
+
+  const defenseCategory = OPENING_CATEGORIES.defense;
+  const defenseItems = defenseCategory.ids.map((id) => OPENING_CATALOG[id]).filter(Boolean);
+
+  const tacticalCategory = OPENING_CATEGORIES.tactical;
+  const tacticalItems = tacticalCategory.ids.map((id) => OPENING_CATALOG[id]).filter(Boolean);
+
   return (
     <SeoPageShell
       breadcrumbs={[{ label: 'Trang chủ', href: '/' }, { label: 'Cẩm nang khai cuộc' }]}
@@ -70,87 +81,268 @@ export default function KhaiCuocIndexPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <div className="space-y-10">
-        <header className="space-y-3">
-          <h1 className="font-heading font-bold text-2xl sm:text-4xl tracking-tight text-[var(--text-primary)]">
-            Cẩm Nang 12 Thế Khai Cuộc Cờ Tướng Kinh Điển
+      <div className="space-y-16">
+        <header className="space-y-4">
+          <h1 className="font-heading font-bold text-[length:var(--text-step-display)] tracking-[-0.025em] leading-[1.18] text-[var(--text-primary)] max-w-3xl">
+            Cẩm nang 12 thế khai cuộc Cờ Tướng kinh điển
           </h1>
-          <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-3xl">
-            Nắm vững nguyên lý xuất quân, cách hóa giải đối phương và bấm &ldquo;Luyện với
-            AI&rdquo; để bày sẵn thế trận ngay trên bàn cờ tương tác.
+          <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+            Nắm vững nguyên lý xuất quân, cách hóa giải đối phương và chọn luyện với AI để bày sẵn
+            thế trận ngay trên bàn cờ tương tác.
           </p>
+
+          <nav
+            aria-label="Mục lục nhóm khai cuộc"
+            className="pt-2 border-y border-[var(--border-default)] flex flex-wrap items-center gap-x-6 gap-y-1 text-[length:var(--text-step-sm)]"
+          >
+            {CATEGORY_ORDER.map((categoryId) => {
+              const cat = OPENING_CATEGORIES[categoryId];
+              return (
+                <SmoothAnchorLink
+                  key={categoryId}
+                  href={`#cat-${categoryId}`}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  <span>{cat.label}</span>
+                  <span className="text-[var(--text-muted)] tabular-nums">
+                    ({cat.ids.length})
+                  </span>
+                </SmoothAnchorLink>
+              );
+            })}
+          </nav>
         </header>
 
-        {CATEGORY_ORDER.map((categoryId) => {
-          const category = OPENING_CATEGORIES[categoryId];
-          const items = category.ids
-            .map((id) => OPENING_CATALOG[id])
-            .filter(Boolean);
-
-          return (
-            <section
-              key={categoryId}
-              aria-labelledby={`cat-${categoryId}`}
-              className="space-y-4"
+        <section
+          id="cat-attack"
+          aria-labelledby="cat-attack-heading"
+          className="space-y-6"
+        >
+          <div className="space-y-1.5 max-w-[65ch]">
+            <h2
+              id="cat-attack-heading"
+              className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
             >
-              <div className="space-y-1">
-                <h2
-                  id={`cat-${categoryId}`}
-                  className="font-heading font-bold text-xl sm:text-2xl text-[var(--text-primary)]"
-                >
-                  {category.label}
-                </h2>
-                <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-                  {category.description}
-                </p>
+              {attackCategory.label}
+            </h2>
+            <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)]">
+              {attackCategory.description}
+            </p>
+          </div>
+
+          {featuredAttack && (
+            <article className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 sm:p-8 space-y-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h3 className="font-heading font-bold text-[length:var(--text-step-heading)] text-[var(--text-primary)]">
+                  <Link
+                    href={`/khai-cuoc/${featuredAttack.id}`}
+                    className="hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                  >
+                    {featuredAttack.nameVn}
+                  </Link>
+                </h3>
+                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[length:var(--text-step-sm)]">
+                  <span className="font-piece text-[length:var(--text-step-body)] text-[var(--text-accent)]">
+                    {featuredAttack.nameCn}
+                  </span>
+                  <span className="text-[var(--text-muted)]">
+                    Độ khó: <strong className="font-semibold text-[var(--text-secondary)]">{featuredAttack.difficultyToMaster}</strong>
+                  </span>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {items.map((opening) => (
-                  <article
-                    key={opening.id}
-                    className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] p-5 transition-colors flex flex-col justify-between gap-4"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <Link
-                          href={`/khai-cuoc/${opening.id}`}
-                          className="font-heading font-bold text-lg text-[var(--text-primary)] hover:text-[var(--text-accent)] transition-colors"
-                        >
-                          {opening.nameVn}
-                        </Link>
-                        <span className="px-2 py-0.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-xs font-medium text-[var(--text-secondary)] shrink-0">
-                          {opening.difficultyToMaster}
-                        </span>
-                      </div>
-                      <p className="text-xs font-piece text-[var(--text-accent)]">
-                        {opening.nameCn} · {opening.tagline}
-                      </p>
-                      <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3">
-                        {opening.description}
-                      </p>
-                    </div>
+              <p className="text-[length:var(--text-step-body)] font-semibold text-[var(--text-primary)] max-w-[65ch]">
+                {featuredAttack.tagline}
+              </p>
+              <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+                {featuredAttack.description}
+              </p>
 
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs font-semibold">
+              <div className="pt-1 flex flex-wrap items-center gap-x-6 gap-y-2">
+                <Link
+                  href={`/?opening=${featuredAttack.id}`}
+                  className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-sm)] active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  Bày thế luyện với AI
+                </Link>
+                <Link
+                  href={`/khai-cuoc/${featuredAttack.id}`}
+                  className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  Đọc phân tích Pháo Đầu
+                </Link>
+              </div>
+            </article>
+          )}
+
+          <div className="divide-y divide-[var(--border-default)] border-b border-[var(--border-default)]">
+            {otherAttackItems.map((opening) => (
+              <article
+                key={opening.id}
+                className="py-5 grid grid-cols-1 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)_auto] gap-3 lg:gap-8 items-baseline"
+              >
+                <div className="space-y-1">
+                  <h3 className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-primary)]">
+                    <Link
+                      href={`/khai-cuoc/${opening.id}`}
+                      className="hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                    >
+                      {opening.nameVn}
+                    </Link>
+                  </h3>
+                  <p className="text-[length:var(--text-step-sm)] text-[var(--text-muted)] flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                    <span className="font-piece text-[var(--text-accent)]">{opening.nameCn}</span>
+                    <span>Độ khó: {opening.difficultyToMaster}</span>
+                  </p>
+                </div>
+
+                <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+                  {opening.description}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[length:var(--text-step-sm)] font-semibold shrink-0">
+                  <Link
+                    href={`/khai-cuoc/${opening.id}`}
+                    className="min-h-[44px] inline-flex items-center text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                  >
+                    Chi tiết
+                  </Link>
+                  <Link
+                    href={`/?opening=${opening.id}`}
+                    className="min-h-[44px] inline-flex items-center text-[var(--text-primary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                  >
+                    Luyện với AI
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section
+          id="cat-defense"
+          aria-labelledby="cat-defense-heading"
+          className="grid grid-cols-1 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] gap-8 lg:gap-10 items-start pt-2"
+        >
+          <div className="space-y-2 lg:sticky lg:top-24">
+            <h2
+              id="cat-defense-heading"
+              className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
+            >
+              {defenseCategory.label}
+            </h2>
+            <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
+              {defenseCategory.description}
+            </p>
+          </div>
+
+          <div className="divide-y divide-[var(--border-default)] border-y border-[var(--border-default)]">
+            {defenseItems.map((opening) => (
+              <article key={opening.id} className="py-5 space-y-2.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h3 className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-primary)]">
+                    <Link
+                      href={`/khai-cuoc/${opening.id}`}
+                      className="hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                    >
+                      {opening.nameVn}
+                    </Link>
+                  </h3>
+                  <div className="flex flex-wrap items-baseline gap-x-3 text-[length:var(--text-step-sm)]">
+                    <span className="font-piece text-[var(--text-accent)]">{opening.nameCn}</span>
+                    <span className="text-[var(--text-muted)]">
+                      Độ khó: {opening.difficultyToMaster}
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+                  {opening.description}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[length:var(--text-step-sm)] font-semibold">
+                  <Link
+                    href={`/khai-cuoc/${opening.id}`}
+                    className="min-h-[44px] inline-flex items-center text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                  >
+                    Xem phân tích thế trận
+                  </Link>
+                  <Link
+                    href={`/?opening=${opening.id}`}
+                    className="min-h-[44px] inline-flex items-center text-[var(--text-primary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                  >
+                    Luyện với AI
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section
+          id="cat-tactical"
+          aria-labelledby="cat-tactical-heading"
+          className="space-y-6 pt-2"
+        >
+          <div className="space-y-1.5 max-w-[65ch]">
+            <h2
+              id="cat-tactical-heading"
+              className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
+            >
+              {tacticalCategory.label}
+            </h2>
+            <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)]">
+              {tacticalCategory.description}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-8">
+            {tacticalItems.map((opening) => (
+              <article
+                key={opening.id}
+                className="pt-5 border-t border-[var(--border-default)] flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <h3 className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-primary)]">
                       <Link
                         href={`/khai-cuoc/${opening.id}`}
-                        className="text-[var(--text-accent)] hover:underline"
+                        className="hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
                       >
-                        Xem chi tiết thế trận →
+                        {opening.nameVn}
                       </Link>
-                      <Link
-                        href={`/?opening=${opening.id}`}
-                        className="px-3 py-1.5 rounded-lg bg-[var(--bg-surface-active)] hover:bg-[var(--accent)] text-[var(--text-primary)] hover:text-[var(--text-inverse)] transition-colors"
-                      >
-                        Luyện với AI
-                      </Link>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-          );
-        })}
+                    </h3>
+                    <span className="font-piece text-[length:var(--text-step-sm)] text-[var(--text-accent)] shrink-0">
+                      {opening.nameCn}
+                    </span>
+                  </div>
+
+                  <p className="text-[length:var(--text-step-sm)] text-[var(--text-muted)]">
+                    Độ khó: {opening.difficultyToMaster} · {opening.tagline}
+                  </p>
+                  <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+                    {opening.description}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[length:var(--text-step-sm)] font-semibold">
+                  <Link
+                    href={`/khai-cuoc/${opening.id}`}
+                    className="min-h-[44px] inline-flex items-center text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                  >
+                    Xem phân tích thế trận
+                  </Link>
+                  <Link
+                    href={`/?opening=${opening.id}`}
+                    className="min-h-[44px] inline-flex items-center text-[var(--text-primary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                  >
+                    Luyện với AI
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       </div>
     </SeoPageShell>
   );

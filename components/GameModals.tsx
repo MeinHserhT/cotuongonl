@@ -13,7 +13,7 @@ export interface GameOverModalData {
   eloDelta?: number;
 }
 
-interface GameOverModalProps {
+export interface GameOverModalProps {
   modalData: GameOverModalData | null;
   isOnline?: boolean;
   isSpectator?: boolean;
@@ -49,19 +49,15 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
         onClose={onClose}
         size="sm"
         titleId="game-over-title"
-        panelClassName={`rounded-xl p-6 text-center shadow-2xl border ${
-          isVictory
-            ? 'bg-[var(--bg-surface)] border-[var(--border-strong)]'
-            : isDefeat
-            ? 'bg-[var(--bg-surface)] border-[var(--border-interactive)]'
-            : 'bg-[var(--bg-surface)] border-[var(--border-strong)]'
+        panelClassName={`rounded-xl p-6 text-center shadow-[var(--shadow-surface)] border bg-[var(--bg-surface)] ${
+          isDefeat ? 'border-[var(--border-interactive)]' : 'border-[var(--border-strong)]'
         } text-[var(--text-primary)]`}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Đóng bảng kết quả"
-          className="absolute top-2.5 right-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors z-30"
+          className="ui-ease absolute top-2.5 right-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] z-30"
           title="Đóng bảng kết quả (Xem bàn cờ)"
         >
           <X className="w-4 h-4" aria-hidden="true" />
@@ -89,7 +85,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
 
         <h2
           id="game-over-title"
-          className={`text-2xl font-heading font-bold mb-2 tracking-wide ${
+          className={`text-2xl font-heading font-bold mb-2 tracking-tight ${
             isVictory
               ? 'text-[var(--text-victory)]'
               : isDefeat
@@ -100,17 +96,25 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
           {modalData.title}
         </h2>
 
-        <p className="text-xs text-[var(--text-secondary)] mb-4 leading-relaxed max-w-xs mx-auto">
+        <p className="text-sm text-[var(--text-secondary)] mb-4 leading-relaxed max-w-xs mx-auto">
           {modalData.desc}
         </p>
 
         {!isSpectator && modalData.eloDelta !== undefined && (
-          <div className="mb-5 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-default)] text-xs font-mono tabular-nums font-bold">
-            <span className="text-[var(--text-secondary)]">Điểm Elo:</span>
-            <span className={modalData.eloDelta >= 0 ? 'text-[var(--text-success)]' : 'text-[var(--text-danger)]'}>
-              {modalData.eloDelta >= 0 ? `+${modalData.eloDelta}` : modalData.eloDelta} Elo
+          <p className="mb-5 text-sm tabular-nums font-semibold">
+            <span className="text-[var(--text-secondary)]">Điểm Elo: </span>
+            <span
+              className={
+                modalData.eloDelta > 0
+                  ? 'text-[var(--text-success)]'
+                  : modalData.eloDelta < 0
+                  ? 'text-[var(--text-danger)]'
+                  : 'text-[var(--text-primary)]'
+              }
+            >
+              {modalData.eloDelta > 0 ? `+${modalData.eloDelta}` : modalData.eloDelta} Elo
             </span>
-          </div>
+          </p>
         )}
 
         <div className="flex flex-col gap-2 relative z-20">
@@ -120,9 +124,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="py-2 px-3 rounded-lg bg-[var(--bg-surface-active)] border border-[var(--border-strong)] text-[var(--text-accent)] text-xs font-semibold flex items-center justify-center gap-1.5"
+                  className="py-2 px-3 rounded-lg bg-[var(--bg-surface-active)] border border-[var(--border-strong)] text-[var(--text-accent)] text-[13px] font-semibold flex items-center justify-center gap-1.5"
                 >
-                  <Swords className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <Swords className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Đối thủ muốn đấu lại ván mới</span>
                 </div>
               )}
@@ -130,9 +134,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="py-2 px-3 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-interactive)] text-[var(--text-secondary)] text-xs font-semibold flex items-center justify-center gap-1.5"
+                  className="py-2 px-3 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-interactive)] text-[var(--text-secondary)] text-[13px] font-semibold flex items-center justify-center gap-1.5"
                 >
-                  <span>Đã gửi lời mời đấu lại · Đang chờ đối thủ...</span>
+                  <span>Đã gửi lời mời đấu lại · Đang chờ đối thủ…</span>
                 </div>
               )}
 
@@ -142,18 +146,18 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                     type="button"
                     disabled={myRematchRequested}
                     onClick={onRematch}
-                    className={`flex-1 min-h-[44px] py-2.5 px-3 rounded-lg font-bold text-xs shadow-sm transition-colors flex items-center justify-center gap-1.5 disabled:opacity-70 disabled:cursor-not-allowed ${
+                    className={`ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg font-bold text-sm transition-[color,background-color,border-color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5 disabled:opacity-70 ${
                       myRematchRequested
                         ? 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] border border-[var(--border-interactive)]'
                         : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)]'
                     }`}
                   >
-                    <Swords className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <Swords className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>
                       {rematchRequestedByOpponent
                         ? 'Chấp nhận đấu lại'
                         : myRematchRequested
-                        ? 'Đang chờ đối thủ...'
+                        ? 'Đang chờ đối thủ…'
                         : 'Đấu lại'}
                     </span>
                   </button>
@@ -162,9 +166,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                   <button
                     type="button"
                     onClick={onCreateOnlineRoom}
-                    className="flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-colors flex items-center justify-center gap-1"
+                    className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5"
                   >
-                    <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Tạo phòng mới</span>
                   </button>
                 )}
@@ -174,14 +178,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                 <button
                   type="button"
                   onClick={onNewGame}
-                  className="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-colors"
+                  className="ui-ease flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                 >
                   Chơi với máy
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-colors"
+                  className="ui-ease min-h-[44px] px-4 py-2 rounded-lg bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                 >
                   Xem bàn cờ
                 </button>
@@ -192,14 +196,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
               <button
                 type="button"
                 onClick={onNewGame}
-                className="flex-1 min-h-[44px] py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs shadow-sm transition-colors"
+                className="ui-ease flex-1 min-h-[44px] py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
               >
                 Chơi ván mới
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-colors"
+                className="ui-ease min-h-[44px] px-4 py-2.5 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
               >
                 Xem bàn cờ
               </button>
@@ -213,7 +217,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
 
 GameOverModal.displayName = 'GameOverModal';
 
-interface RulesModalProps {
+export interface RulesModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
@@ -227,20 +231,20 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
       onClose={onClose}
       size="md"
       titleId="rules-modal-title"
-      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl p-5 max-h-[85dvh] overflow-y-auto shadow-2xl text-[var(--text-primary)]"
+      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl p-5 max-h-[85dvh] overflow-y-auto overscroll-contain shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
     >
-      <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-[var(--border-default)]">
+      <div className="flex items-center justify-between mb-3.5 pb-3 border-b border-[var(--border-default)]">
         <h2
           id="rules-modal-title"
-          className="text-base font-heading font-bold text-[var(--text-accent)] tracking-wide"
+          className="text-base sm:text-lg font-heading font-semibold text-[var(--text-primary)] tracking-tight"
         >
-          Hướng Dẫn Luật Cờ
+          Hướng dẫn luật cờ
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Đóng hướng dẫn luật cờ"
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+          className="ui-ease min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -249,20 +253,20 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
       <div
         role="tablist"
         aria-label="Chọn thể loại luật cờ"
-        className="grid grid-cols-2 gap-1.5 p-1 mb-4 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+        className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
       >
         <button
           type="button"
           role="tab"
           aria-selected={rulesTab === 'standard'}
           onClick={() => setRulesTab('standard')}
-          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+          className={`ui-ease min-h-[44px] py-2 px-3 rounded-lg border text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
             rulesTab === 'standard'
-              ? 'bg-[var(--accent)] text-[var(--text-inverse)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+              ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
+              : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
           }`}
         >
-          <Swords className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <Swords className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Cờ Ngửa (Xiangqi)</span>
         </button>
         <button
@@ -270,45 +274,47 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
           role="tab"
           aria-selected={rulesTab === 'jieqi'}
           onClick={() => setRulesTab('jieqi')}
-          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+          className={`ui-ease min-h-[44px] py-2 px-3 rounded-lg border text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
             rulesTab === 'jieqi'
-              ? 'bg-[var(--accent)] text-[var(--text-inverse)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+              ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
+              : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
           }`}
         >
-          <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Cờ Úp (Jieqi)</span>
         </button>
       </div>
 
-      {rulesTab === 'standard' ? (
-        <ul className="text-xs text-[var(--text-primary)] space-y-2.5 leading-relaxed list-disc pl-4">
-          <li><strong>Tướng (帥/將):</strong> Di chuyển 1 ô thẳng hoặc ngang trong Cung (3x3). Hai Tướng không được nhìn thấy nhau trên cùng một cột dọc không có quân cản (Lộ mặt tướng).</li>
-          <li><strong>Sĩ (仕/士):</strong> Di chuyển 1 ô theo đường chéo trong phạm vi Cung (5 điểm cố định).</li>
-          <li><strong>Tượng (相/象):</strong> Đi chéo 2 ô (hình vuông 2x2), bị cản khi có quân nằm ở tâm đường chéo (Mắt tượng). Không được vượt qua sông.</li>
-          <li><strong>Mã (傌/馬):</strong> Đi hình chữ L (1 ô thẳng rồi 1 ô chéo). Bị cản nếu ô liền kề theo hướng bước thẳng có quân đứng (Cản chân mã).</li>
-          <li><strong>Xe (俥/車):</strong> Đi và ăn quân theo đường ngang và dọc không giới hạn số ô nếu không bị cản.</li>
-          <li><strong>Pháo (炮/包):</strong> Đi như Xe khi không ăn quân; khi ăn quân bắt buộc phải nhảy qua đúng một quân làm ngòi (Giá pháo).</li>
-          <li><strong>Tốt/Binh (兵/卒):</strong> Chưa qua sông chỉ tiến 1 ô; sau khi qua sông được tiến 1 ô hoặc đi ngang 1 ô. Không được đi lùi.</li>
-          <li><strong>Hết nước đi (Khốn bí):</strong> Trong Cờ Tướng, bên hết nước đi hợp lệ (dù không bị chiếu) bị xử THUA.</li>
-          <li><strong>Trường chiếu:</strong> Không được chiếu lặp lại cùng thế cờ 3 lần liên tiếp; bên chiếu trường bị xử THUA (nếu cả hai cùng chiếu lặp lại thì hòa).</li>
-        </ul>
-      ) : (
-        <ul className="text-xs text-[var(--text-primary)] space-y-2.5 leading-relaxed list-disc pl-4">
-          <li><strong>Khởi tạo 30 quân úp:</strong> Trừ 2 quân Tướng (帥/將) mở sẵn ở vị trí gốc, toàn bộ 15 quân còn lại của mỗi bên được tráo ngẫu nhiên và đặt úp mặt xuống bàn cờ.</li>
-          <li><strong>Nước đi đầu tiên của quân úp:</strong> Quân chưa lật đi theo đúng luật Cờ Tướng của vị trí xuất phát ban đầu (quân ở ô Sĩ phải đi chéo trong Cung 3×3, ô Tượng đi chéo 2 ô trong sân nhà, ô Xe/Mã/Pháo/Tốt đi đúng luật gốc).</li>
-          <li><strong>Lật mở quân:</strong> Ngay khi quân úp hoàn thành nước đi đầu tiên, mặt thật của quân sẽ được lật ngửa và từ lượt sau đi theo đúng chức năng thật của quân đó.</li>
-          <li><strong>Sĩ đã lật:</strong> Đi chéo 1 ô. Nếu đang ở phần sân nhà thì được đi chéo tự do trong nửa sân nhà nhưng không được sang sông; nếu lật ra ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà (về sân nhà rồi không được sang lại).</li>
-          <li><strong>Tượng đã lật:</strong> Đi chéo 2 ô (vẫn chịu luật cản Mắt tượng). Nếu đang ở phần sân nhà thì không được sang sông; nếu lật ra ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà (về sân nhà rồi không được sang lại).</li>
-          <li><strong>Bảo mật thông tin (Fog of War):</strong> Khi ăn quân úp của đối thủ, chỉ người ăn quân mới thấy quân thật bị ăn trong khay quân; đối phương và khán giả chỉ thấy là quân úp cho đến khi ván đấu kết thúc.</li>
-        </ul>
-      )}
+      <div role="tabpanel">
+        {rulesTab === 'standard' ? (
+          <ul className="text-sm text-[var(--text-primary)] space-y-2.5 leading-relaxed list-disc pl-4">
+            <li><strong>Tướng (帥/將):</strong> Di chuyển 1 ô thẳng hoặc ngang trong Cung (3×3). Hai Tướng không được nhìn thấy nhau trên cùng một cột dọc không có quân cản (Lộ mặt tướng).</li>
+            <li><strong>Sĩ (仕/士):</strong> Di chuyển 1 ô theo đường chéo trong phạm vi Cung (5 điểm cố định).</li>
+            <li><strong>Tượng (相/象):</strong> Đi chéo 2 ô (hình vuông 2×2), bị cản khi có quân nằm ở tâm đường chéo (Mắt tượng). Không được vượt qua sông.</li>
+            <li><strong>Mã (傌/馬):</strong> Đi hình chữ L (1 ô thẳng rồi 1 ô chéo). Bị cản nếu ô liền kề theo hướng bước thẳng có quân đứng (Cản chân mã).</li>
+            <li><strong>Xe (俥/車):</strong> Đi và ăn quân theo đường ngang và dọc không giới hạn số ô nếu không bị cản.</li>
+            <li><strong>Pháo (炮/包):</strong> Đi như Xe khi không ăn quân; khi ăn quân bắt buộc phải nhảy qua đúng một quân làm ngòi (Giá pháo).</li>
+            <li><strong>Tốt/Binh (兵/卒):</strong> Chưa qua sông chỉ tiến 1 ô; sau khi qua sông được tiến 1 ô hoặc đi ngang 1 ô. Không được đi lùi.</li>
+            <li><strong>Hết nước đi (Khốn bí):</strong> Trong Cờ Tướng, bên hết nước đi hợp lệ (dù không bị chiếu) bị xử thua.</li>
+            <li><strong>Trường chiếu:</strong> Không được chiếu lặp lại cùng thế cờ 3 lần liên tiếp; bên chiếu trường bị xử thua (nếu cả hai cùng chiếu lặp lại thì hòa).</li>
+          </ul>
+        ) : (
+          <ul className="text-sm text-[var(--text-primary)] space-y-2.5 leading-relaxed list-disc pl-4">
+            <li><strong>Khởi tạo 30 quân úp:</strong> Trừ 2 quân Tướng (帥/將) mở sẵn ở vị trí gốc, toàn bộ 15 quân còn lại của mỗi bên được tráo ngẫu nhiên và đặt úp mặt xuống bàn cờ.</li>
+            <li><strong>Nước đi đầu tiên của quân úp:</strong> Quân chưa lật đi theo đúng luật Cờ Tướng của vị trí xuất phát ban đầu (quân ở ô Sĩ phải đi chéo trong Cung 3×3, ô Tượng đi chéo 2 ô trong sân nhà, ô Xe/Mã/Pháo/Tốt đi đúng luật gốc).</li>
+            <li><strong>Lật mở quân:</strong> Ngay khi quân úp hoàn thành nước đi đầu tiên, mặt thật của quân sẽ được lật ngửa và từ lượt sau đi theo đúng chức năng thật của quân đó.</li>
+            <li><strong>Sĩ đã lật:</strong> Đi chéo 1 ô. Nếu đang ở phần sân nhà thì được đi chéo tự do trong nửa sân nhà nhưng không được sang sông; nếu lật ra ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà (về sân nhà rồi không được sang lại).</li>
+            <li><strong>Tượng đã lật:</strong> Đi chéo 2 ô (vẫn chịu luật cản Mắt tượng). Nếu đang ở phần sân nhà thì không được sang sông; nếu lật ra ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà (về sân nhà rồi không được sang lại).</li>
+            <li><strong>Bảo mật thông tin (Fog of War):</strong> Khi ăn quân úp của đối thủ, chỉ người ăn quân mới thấy quân thật bị ăn trong khay quân; đối phương và khán giả chỉ thấy là quân úp cho đến khi ván đấu kết thúc.</li>
+          </ul>
+        )}
+      </div>
 
       <div className="mt-5 flex justify-end">
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[44px] px-5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors"
+          className="ui-ease min-h-[44px] px-5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           Đã hiểu
         </button>
@@ -319,7 +325,7 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
 
 RulesModal.displayName = 'RulesModal';
 
-interface ResignModalProps {
+export interface ResignModalProps {
   isOpen: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -332,29 +338,29 @@ export const ResignModal: React.FC<ResignModalProps> = React.memo(({ isOpen, onC
       onClose={onCancel}
       size="sm"
       titleId="resign-modal-title"
-      panelClassName="bg-[var(--bg-surface)] border border-red-500/60 rounded-xl p-6 text-center shadow-2xl text-[var(--text-primary)]"
+      panelClassName="bg-[var(--bg-surface)] border border-[var(--text-danger-strong)] rounded-xl p-6 text-center shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
     >
-      <div className="w-12 h-12 rounded-full bg-red-950/80 border border-red-500/50 flex items-center justify-center text-red-300 mx-auto mb-3">
+      <div className="w-12 h-12 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--text-danger-strong)] flex items-center justify-center text-[var(--text-danger)] mx-auto mb-3">
         <Flag className="w-6 h-6" aria-hidden="true" />
       </div>
-      <h2 id="resign-modal-title" className="text-lg font-bold text-[var(--text-danger)] mb-1.5">
-        Xác Nhận Đầu Hàng
+      <h2 id="resign-modal-title" className="text-lg font-heading font-bold text-[var(--text-danger)] mb-1.5">
+        Xác nhận đầu hàng
       </h2>
-      <p className="text-xs text-[var(--text-secondary)] mb-5 leading-relaxed">
+      <p className="text-sm text-[var(--text-secondary)] mb-5 leading-relaxed">
         Bạn có chắc chắn muốn xin hàng và chịu thua ván đấu này không?
       </p>
       <div className="flex gap-2.5 justify-center">
         <button
           type="button"
           onClick={onConfirm}
-          className="flex-1 py-2.5 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white font-bold text-xs shadow-sm transition-all"
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--text-danger-strong)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-sm transition-[opacity,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           Đầu hàng
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 py-2.5 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-all"
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           Hủy bỏ
         </button>
@@ -365,7 +371,7 @@ export const ResignModal: React.FC<ResignModalProps> = React.memo(({ isOpen, onC
 
 ResignModal.displayName = 'ResignModal';
 
-interface DrawOfferModalProps {
+export interface DrawOfferModalProps {
   isOpen: boolean;
   onAccept: () => void;
   onDecline: () => void;
@@ -378,29 +384,29 @@ export const DrawOfferModal: React.FC<DrawOfferModalProps> = React.memo(({ isOpe
       onClose={onDecline}
       size="sm"
       titleId="draw-offer-title"
-      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl p-6 text-center shadow-2xl text-[var(--text-primary)]"
+      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl p-6 text-center shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
     >
       <div className="w-12 h-12 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-strong)] flex items-center justify-center text-[var(--text-accent)] mx-auto mb-3">
         <Handshake className="w-6 h-6" aria-hidden="true" />
       </div>
-      <h2 id="draw-offer-title" className="text-lg font-bold text-[var(--text-primary)] mb-1.5">
-        Lời Cầu Hòa
+      <h2 id="draw-offer-title" className="text-lg font-heading font-bold text-[var(--text-primary)] mb-1.5">
+        Lời cầu hòa
       </h2>
-      <p className="text-xs text-[var(--text-secondary)] mb-5 leading-relaxed">
+      <p className="text-sm text-[var(--text-secondary)] mb-5 leading-relaxed">
         Đối thủ đề nghị bắt tay hòa ván cờ này. Bạn có đồng ý kết thúc trận đấu với tỷ số hòa không?
       </p>
       <div className="flex gap-2.5 justify-center">
         <button
           type="button"
           onClick={onAccept}
-          className="flex-1 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs shadow-sm transition-all"
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           Đồng ý hòa
         </button>
         <button
           type="button"
           onClick={onDecline}
-          className="flex-1 py-2.5 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-bold text-xs border border-[var(--border-interactive)] transition-all"
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           Từ chối
         </button>

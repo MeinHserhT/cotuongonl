@@ -59,7 +59,6 @@ export const PlayerBlock = React.memo(function PlayerBlock({
   opponentGraceSeconds = 30,
   colorMode = 'dark',
   orientation = 'horizontal',
-  glassSurface = false,
   style,
   className
 }: PlayerBlockProps) {
@@ -72,64 +71,43 @@ export const PlayerBlock = React.memo(function PlayerBlock({
 
   const thinkingRemaining = hasTurnTimer ? turnTimer : timer;
   const thinkingTotal = hasTurnTimer ? moveTimeLimit : timeLimit;
-  const thinkingPct =
-    thinkingTotal > 0 ? Math.max(0, Math.min(100, (thinkingRemaining / thinkingTotal) * 100)) : 100;
+  const thinkingRatio =
+    thinkingTotal > 0 ? Math.max(0, Math.min(1, thinkingRemaining / thinkingTotal)) : 1;
 
   const rank = elo ? getRankTier(elo, isDark) : null;
   const isVertical = orientation === 'vertical';
 
-  const containerThemeClass = glassSurface
-    ? isUrgent15s
-      ? isDark
-        ? 'bg-[#2A1010]/92 border-red-500 ring-1 ring-red-500/70 text-[#EFE6D5] backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.45)]'
-        : 'bg-[#FEF2F2]/92 border-red-700 ring-1 ring-red-600/60 text-[#132226] backdrop-blur-md shadow-[0_10px_24px_rgba(12,48,38,0.16)]'
-      : isDark
-      ? isActive && isCheck
-        ? 'bg-[#261412]/90 border-red-500 text-[#EFE6D5] backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.45)]'
-        : isActive
-        ? isRed
-          ? 'bg-[#1B1510]/85 border-red-500/85 text-[#EFE6D5] backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.06)]'
-          : 'bg-[#1B1510]/85 border-[#D97706] text-[#EFE6D5] backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.06)]'
-        : 'bg-[#1B1510]/78 border-[#4A3A2B]/80 text-[#C9B8A3] backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.34)]'
-      : isActive && isCheck
-      ? 'bg-[#FEF2F2]/92 border-red-700 text-[#132226] backdrop-blur-md shadow-[0_10px_24px_rgba(12,48,38,0.16)]'
-      : isActive
-      ? isRed
-        ? 'bg-white/86 border-red-600 text-[#132226] backdrop-blur-md shadow-[0_10px_26px_rgba(12,48,38,0.14),inset_0_1px_0_rgba(255,255,255,0.65)]'
-        : 'bg-white/86 border-[#0F766E] text-[#132226] backdrop-blur-md shadow-[0_10px_26px_rgba(12,48,38,0.14),inset_0_1px_0_rgba(255,255,255,0.65)]'
-      : 'bg-white/80 border-[#B9D1C9]/85 text-[#4A6368] backdrop-blur-md shadow-[0_8px_22px_rgba(12,48,38,0.12)]'
-    : isUrgent15s
+  const containerThemeClass = isUrgent15s
     ? isDark
-      ? 'bg-[#2A1010] border-red-500 ring-1 ring-red-500/70 text-[#EFE6D5]'
-      : 'bg-[#FEF2F2] border-red-700 ring-1 ring-red-600/60 text-[#132226]'
-    : isDark
-    ? isActive && isCheck
-      ? 'bg-[#261412] border-red-500 text-[#EFE6D5]'
-      : isActive
-      ? isRed
-        ? 'bg-[#1F1812] border-red-500/85 text-[#EFE6D5]'
-        : 'bg-[#1F1812] border-[#D97706] text-[#EFE6D5]'
-      : 'bg-[#1F1812]/90 border-[#36291E] text-[#C9B8A3]'
+      ? 'bg-[#2A1010] border-red-500 ring-1 ring-red-500/70 text-[var(--text-primary)]'
+      : 'bg-[#FEF2F2] border-red-700 ring-1 ring-red-600/60 text-[var(--text-primary)]'
     : isActive && isCheck
-    ? 'bg-[#FEF2F2] border-red-700 text-[#132226]'
+    ? isDark
+      ? 'bg-[#261412] border-red-500 text-[var(--text-primary)]'
+      : 'bg-[#FEF2F2] border-red-700 text-[var(--text-primary)]'
     : isActive
     ? isRed
-      ? 'bg-[#FFFFFF] border-red-600 text-[#132226] shadow-2xs'
-      : 'bg-[#FFFFFF] border-[#0F766E] text-[#132226] shadow-2xs'
-    : 'bg-[#FFFFFF]/90 border-[#D5DFDB] text-[#4A6368]';
+      ? isDark
+        ? 'bg-[var(--bg-surface)] border-red-500/85 text-[var(--text-primary)]'
+        : 'bg-[var(--bg-surface)] border-red-600 text-[var(--text-primary)]'
+      : 'bg-[var(--bg-surface)] border-[var(--border-strong)] text-[var(--text-primary)]'
+    : 'bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-secondary)]';
+
+  const panelTransition =
+    'transition-[color,background-color,border-color] duration-150 ease-[var(--ease-out-smooth)]';
 
   if (isVertical) {
     return (
       <div
         data-pond-solid="true"
         style={style}
-        className={`xq-side-player-block rounded-xl border flex flex-col justify-between transition-colors duration-150 overflow-hidden ${containerThemeClass} ${className || ''}`}
+        className={`xq-side-player-block rounded-xl border flex flex-col justify-between overflow-hidden ${panelTransition} ${containerThemeClass} ${className || ''}`}
       >
         <div className="flex flex-col w-full min-w-0 shrink-0">
           {isInspecting && typeof inspectMoveIndex === 'number' && (
-            <div className="w-full px-2 py-1 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] flex flex-col items-center gap-1 text-[11px] z-20 shrink-0 text-center">
+            <div className="w-full px-2 py-1.5 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] flex flex-col items-center gap-1 text-[13px] z-20 shrink-0 text-center">
               <div className="flex items-center gap-1 font-medium">
-                <Eye className="w-3 h-3 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                <Eye className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
                 <span>
                   Nước <strong className="tabular-nums">{inspectMoveIndex + 1}</strong>
                 </span>
@@ -138,9 +116,9 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                 <button
                   type="button"
                   onClick={onExitInspect}
-                  className="w-full min-h-[44px] px-1.5 py-1 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[11px] transition-colors truncate"
+                  className="w-full min-h-[44px] px-1.5 py-1 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[13px] ui-ease transition-[color,background-color,transform] duration-150 ease-[var(--ease-out-smooth)] truncate"
                 >
-                  Về hiện tại
+                  Hiện tại
                 </button>
               )}
             </div>
@@ -149,13 +127,13 @@ export const PlayerBlock = React.memo(function PlayerBlock({
           {opponentDisconnected && (
             <div
               role="alert"
-              className={`w-full px-2 py-1 border-b flex items-center justify-center text-[11px] z-20 shrink-0 text-center ${
+              className={`w-full px-2 py-1.5 border-b flex items-center justify-center text-[13px] z-20 shrink-0 text-center ${
                 isDark
-                  ? 'bg-red-950/85 border-red-500/40 text-red-200'
+                  ? 'bg-[#2C1414] border-red-400/50 text-[#FCA5A5]'
                   : 'bg-[#FEF2F2] border-red-300 text-[#991B1B]'
               }`}
             >
-              <span className="font-medium flex flex-col items-center gap-0.5">
+              <span className="font-medium flex flex-col items-center gap-0.5 leading-snug">
                 <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   Mất kết nối (<span className="tabular-nums">{opponentGraceSeconds}s</span>)
@@ -164,9 +142,9 @@ export const PlayerBlock = React.memo(function PlayerBlock({
             </div>
           )}
 
-          <div className="w-full px-2.5 py-2 flex flex-col items-center text-center gap-1.5 min-w-0">
+          <div className="w-full px-2 py-2 flex flex-col items-center text-center gap-1.5 min-w-0">
             <div
-              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-bold text-sm sm:text-base border shrink-0 transition-colors ${
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-bold text-sm sm:text-base border shrink-0 ${panelTransition} ${
                 isRed
                   ? 'bg-[#FDF6E9] border-red-700/70 text-[#991B1B]'
                   : 'bg-[#F4F1EA] border-[#36291E] text-[#132226]'
@@ -191,39 +169,39 @@ export const PlayerBlock = React.memo(function PlayerBlock({
             </div>
 
             <div className="flex flex-col items-center min-w-0 w-full gap-0.5">
-              <h3
-                className="text-xs font-semibold truncate leading-tight max-w-[108px] text-[var(--text-primary)]"
+              <div
+                className="text-[13px] font-semibold truncate leading-snug max-w-full text-[var(--text-primary)]"
                 title={title}
               >
                 {title}
-              </h3>
+              </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0 text-[11px] leading-tight w-full text-[var(--text-secondary)]">
+              <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0 text-[13px] leading-snug w-full text-[var(--text-secondary)]">
                 {badgeLabel && badgeLabel !== title && (
                   <span className="truncate max-w-full">{badgeLabel}</span>
                 )}
                 {rank && elo ? (
                   <span className="tabular-nums font-semibold text-[var(--text-accent)]">
-                    {elo} Elo
+                    {elo}
                   </span>
                 ) : null}
               </div>
 
-              <div className="flex items-center justify-center text-[11px] mt-0.5 w-full">
+              <div className="flex items-center justify-center text-[13px] mt-0.5 w-full">
                 {isAiThinking ? (
                   <span
                     role="status"
                     aria-live="polite"
-                    className="inline-flex items-center gap-1 font-semibold text-[var(--text-accent)] text-center leading-tight"
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--text-accent)] text-center leading-snug"
                   >
-                    <Loader2 className="w-3 h-3 animate-spin shrink-0" aria-hidden="true" />
-                    <span>Máy đang tính...</span>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                    <span className="truncate">Đang tính...</span>
                   </span>
                 ) : isActive ? (
                   isCheck ? (
-                    <span className="inline-flex items-center gap-1 font-bold text-[var(--text-danger)] text-center leading-tight">
-                      <ShieldAlert className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>Chiếu tướng!</span>
+                    <span className="inline-flex items-center gap-1 font-bold text-[var(--text-danger)] text-center leading-snug">
+                      <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Chiếu!</span>
                     </span>
                   ) : (
                     <span
@@ -248,9 +226,9 @@ export const PlayerBlock = React.memo(function PlayerBlock({
           </div>
         </div>
 
-        <div className="flex-1 w-full min-h-0 border-t border-[var(--border-default)] bg-[var(--bg-surface-subtle)]/50 px-1.5 py-2 flex flex-col items-center justify-start overflow-hidden">
+        <div className="flex-1 w-full min-h-0 border-t border-[var(--border-default)] bg-[var(--bg-surface-subtle)] px-1.5 py-2 flex flex-col items-center justify-start overflow-hidden">
           {capturedPieces.length > 0 && (
-            <div className="w-full px-1 pb-1.5 flex items-center justify-end text-[11px] leading-none shrink-0">
+            <div className="w-full px-1 pb-1.5 flex items-center justify-end text-[13px] leading-none shrink-0">
               <span className="tabular-nums font-bold text-[var(--text-accent)]">
                 +{capturedPieces.length}
               </span>
@@ -274,8 +252,8 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                         title={`Quân úp bí ẩn (${isRedPiece ? 'Đỏ' : 'Đen'})`}
                       >
                         <div
-                          className={`w-[23px] h-[23px] sm:w-[25px] sm:h-[25px] rounded-full flex items-center justify-center select-none font-piece font-bold text-[11px] border-[1.5px] shadow-2xs ${
-                            isLatest ? 'ring-2 ring-[#F59E0B]' : ''
+                          className={`w-[23px] h-[23px] sm:w-[25px] sm:h-[25px] rounded-full flex items-center justify-center select-none font-piece font-bold text-[11px] border-[1.5px] ${
+                            isLatest ? 'ring-2 ring-[var(--border-focus)]' : ''
                           } ${
                             isRedPiece
                               ? 'bg-[#7F1D1D] text-[#FDE68A] border-[#F59E0B]'
@@ -301,8 +279,8 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                       title={`${piece.nameVn} (Ăn ở nước #${index + 1})`}
                     >
                       <div
-                        className={`w-[23px] h-[23px] sm:w-[25px] sm:h-[25px] rounded-full flex items-center justify-center select-none font-serif font-black text-[10.5px] sm:text-[11.5px] border-[1.5px] shadow-2xs ${
-                          isLatest ? 'ring-2 ring-[#F59E0B]' : ''
+                        className={`w-[23px] h-[23px] sm:w-[25px] sm:h-[25px] rounded-full flex items-center justify-center select-none font-serif font-black text-[11px] sm:text-[12px] border-[1.5px] ${
+                          isLatest ? 'ring-2 ring-[var(--border-focus)]' : ''
                         } ${
                           isRedPiece
                             ? isZen
@@ -338,27 +316,27 @@ export const PlayerBlock = React.memo(function PlayerBlock({
         </div>
 
         <div
-          className={`w-full p-1.5 sm:p-2 border-t flex flex-col gap-1.5 font-mono tabular-nums shrink-0 transition-colors ${
+          className={`w-full p-1.5 sm:p-2 border-t flex flex-col gap-1.5 tabular-nums shrink-0 ${panelTransition} ${
             isUrgent15s
               ? isDark
-                ? 'border-red-500/80 bg-red-950/60'
-                : 'border-red-400 bg-red-100/80'
+                ? 'border-red-500/80 bg-[#2C1414]'
+                : 'border-red-400 bg-[#FEE2E2]'
               : 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)]'
           }`}
         >
           <div
-            className={`relative w-full rounded-lg border px-2 py-1.5 flex flex-col items-center justify-center overflow-hidden transition-colors duration-150 ${
+            className={`relative w-full rounded-lg border px-1.5 py-1.5 flex flex-col items-center justify-center overflow-hidden ${panelTransition} ${
               isUrgent15s
                 ? 'bg-[#B91C1C] border-amber-300 text-white'
                 : isActive
                 ? isDark
                   ? isRed
-                    ? 'bg-[#1B120E] border-red-500/80 text-[#EFE6D5]'
-                    : 'bg-[#1B140E] border-[#D97706] text-[#EFE6D5]'
+                    ? 'bg-[var(--bg-canvas)] border-red-500/80 text-[var(--text-primary)]'
+                    : 'bg-[var(--bg-canvas)] border-[var(--border-strong)] text-[var(--text-primary)]'
                   : isRed
-                  ? 'bg-white border-red-600 text-[#132226] shadow-2xs'
-                  : 'bg-white border-[#0F766E] text-[#132226] shadow-2xs'
-                : 'bg-[var(--bg-surface)]/80 border-[var(--border-default)] text-[var(--text-muted)]'
+                  ? 'bg-[var(--bg-surface)] border-red-600 text-[var(--text-primary)]'
+                  : 'bg-[var(--bg-surface)] border-[var(--border-strong)] text-[var(--text-primary)]'
+                : 'bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-secondary)]'
             }`}
             title={
               !isTimerRunning
@@ -368,31 +346,31 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                 : 'Thời gian suy nghĩ'
             }
           >
-            <div className="flex items-center justify-center gap-1 text-[11px] font-sans font-medium leading-none mb-0.5">
+            <div className="flex items-center justify-center gap-1 text-[13px] font-medium leading-none mb-1">
               {isUrgent15s ? (
                 <>
-                  <Flame className="w-3 h-3 text-white shrink-0" aria-hidden="true" />
-                  <span className="text-white font-bold">Sắp hết giờ</span>
+                  <Flame className="w-3.5 h-3.5 text-white shrink-0" aria-hidden="true" />
+                  <span className="text-white font-bold">≤15s</span>
                 </>
               ) : (
                 <>
                   <Timer
                     aria-hidden="true"
-                    className={`w-3 h-3 shrink-0 ${
+                    className={`w-3.5 h-3.5 shrink-0 ${
                       isActive
                         ? isRed
                           ? 'text-[var(--text-danger)]'
                           : 'text-[var(--text-accent)]'
-                        : 'opacity-70'
+                        : 'text-[var(--text-muted)]'
                     }`}
                   />
-                  <span>{hasTurnTimer ? 'Nước đi' : 'Suy nghĩ'}</span>
+                  <span className="truncate">{hasTurnTimer ? 'Nước đi' : 'Đồng hồ'}</span>
                 </>
               )}
             </div>
 
             <div
-              className={`font-mono tabular-nums font-bold leading-none tracking-tight ${
+              className={`tabular-nums font-bold leading-none tracking-tight ${
                 isUrgent15s
                   ? 'text-lg sm:text-xl text-white'
                   : isActive
@@ -416,10 +394,10 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                 }`}
               >
                 <div
-                  className={`h-full transition-all duration-300 rounded-full ${
+                  className={`h-full w-full origin-left transition-transform duration-300 ease-[var(--ease-out-smooth)] rounded-full ${
                     isUrgent15s ? 'bg-white' : isRed ? 'bg-red-600' : 'bg-[var(--accent)]'
                   }`}
-                  style={{ width: `${thinkingPct}%` }}
+                  style={{ transform: `scaleX(${thinkingRatio})` }}
                 />
               </div>
             )}
@@ -427,15 +405,15 @@ export const PlayerBlock = React.memo(function PlayerBlock({
 
           {hasTurnTimer && (
             <div
-              className={`w-full inline-flex items-center justify-between gap-1 text-[11px] font-semibold px-2 py-0.5 rounded border transition-colors ${
+              className={`w-full inline-flex items-center justify-between gap-1 text-[13px] font-semibold px-2 py-1 rounded-lg border ${panelTransition} ${
                 isMainTimerUrgent
                   ? 'bg-[#B91C1C] border-amber-300 text-white'
                   : 'bg-[var(--bg-surface)] border-[var(--border-default)] text-[var(--text-secondary)]'
               }`}
               title="Tổng thời gian trận đấu"
             >
-              <Clock className="w-3 h-3 shrink-0 opacity-75" aria-hidden="true" />
-              <span>{timeLimit > 0 ? formatSec(timer) : '∞'}</span>
+              <Clock className="w-3.5 h-3.5 shrink-0 opacity-80" aria-hidden="true" />
+              <span className="tabular-nums">{timeLimit > 0 ? formatSec(timer) : '∞'}</span>
             </div>
           )}
         </div>
@@ -447,13 +425,13 @@ export const PlayerBlock = React.memo(function PlayerBlock({
     <div
       data-pond-solid="true"
       style={style}
-      className={`relative w-full rounded-xl border flex flex-col transition-colors duration-150 min-h-[48px] overflow-hidden ${containerThemeClass} ${className || ''}`}
+      className={`relative w-full rounded-xl border flex flex-col min-h-[52px] overflow-hidden ${panelTransition} ${containerThemeClass} ${className || ''}`}
     >
       {isInspecting && typeof inspectMoveIndex === 'number' && (
-        <div className="w-full px-3 py-1 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] flex items-center justify-between text-xs z-20 shrink-0">
-          <div className="flex items-center gap-1.5 font-medium">
-            <Eye className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-            <span>
+        <div className="w-full px-3 py-1.5 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] flex items-center justify-between gap-2 text-[13px] z-20 shrink-0">
+          <div className="flex items-center gap-1.5 font-medium min-w-0">
+            <Eye className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+            <span className="truncate">
               Đang xem lại nước thứ <strong className="tabular-nums">{inspectMoveIndex + 1}</strong>
             </span>
           </div>
@@ -461,9 +439,9 @@ export const PlayerBlock = React.memo(function PlayerBlock({
             <button
               type="button"
               onClick={onExitInspect}
-              className="min-h-[44px] px-3 py-1.5 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors whitespace-nowrap"
+              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[13px] ui-ease transition-[color,background-color,transform] duration-150 ease-[var(--ease-out-smooth)] whitespace-nowrap shrink-0"
             >
-              Về nước hiện tại
+              Về hiện tại
             </button>
           )}
         </div>
@@ -472,14 +450,14 @@ export const PlayerBlock = React.memo(function PlayerBlock({
       {opponentDisconnected && (
         <div
           role="alert"
-          className={`w-full px-3 py-1 border-b flex items-center justify-between text-xs z-20 shrink-0 ${
+          className={`w-full px-3 py-1.5 border-b flex items-center justify-between text-[13px] z-20 shrink-0 ${
             isDark
-              ? 'bg-red-950/85 border-red-500/40 text-red-200'
+              ? 'bg-[#2C1414] border-red-400/50 text-[#FCA5A5]'
               : 'bg-[#FEF2F2] border-red-300 text-[#991B1B]'
           }`}
         >
-          <span className="font-medium text-xs flex items-center gap-1.5">
-            <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="font-medium flex items-center gap-1.5">
+            <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>
               Đối thủ mất kết nối · Chờ kết nối lại (<span className="tabular-nums">{opponentGraceSeconds}s</span>)
             </span>
@@ -487,10 +465,10 @@ export const PlayerBlock = React.memo(function PlayerBlock({
         </div>
       )}
 
-      <div className="w-full px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2 sm:gap-2.5 min-w-0">
+      <div className="w-full px-2.5 sm:px-3 py-2 flex items-center justify-between gap-2 sm:gap-2.5 min-w-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <div
-            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm border shrink-0 transition-colors ${
+            className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm border shrink-0 ${panelTransition} ${
               isRed
                 ? 'bg-[#FDF6E9] border-red-700/70 text-[#991B1B]'
                 : 'bg-[#F4F1EA] border-[#36291E] text-[#132226]'
@@ -515,15 +493,15 @@ export const PlayerBlock = React.memo(function PlayerBlock({
           </div>
 
           <div className="flex flex-col min-w-0">
-            <div className="flex items-baseline gap-1 min-w-0 truncate">
-              <h3
-                className="text-xs sm:text-sm font-semibold truncate text-[var(--text-primary)]"
+            <div className="flex items-baseline gap-1 min-w-0">
+              <div
+                className="text-[13px] sm:text-sm font-semibold truncate text-[var(--text-primary)]"
                 title={title}
               >
                 {title}
-              </h3>
+              </div>
 
-              <div className="flex items-center gap-1 text-[11px] truncate shrink-0 text-[var(--text-secondary)]">
+              <div className="flex items-center gap-1 text-[13px] truncate shrink-0 text-[var(--text-secondary)]">
                 {badgeLabel && badgeLabel !== title && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -541,26 +519,26 @@ export const PlayerBlock = React.memo(function PlayerBlock({
               </div>
             </div>
 
-            <div className="flex items-center gap-1 text-[11px] leading-tight mt-0.5 min-w-0">
+            <div className="flex items-center gap-1 text-[13px] leading-snug mt-0.5 min-w-0">
               {isAiThinking ? (
                 <span
                   role="status"
                   aria-live="polite"
                   className="inline-flex items-center gap-1 font-semibold text-[var(--text-accent)] truncate"
                 >
-                  <Loader2 className="w-3 h-3 animate-spin shrink-0" aria-hidden="true" />
-                  <span>Máy đang tính nước...</span>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                  <span>Máy đang tính...</span>
                 </span>
               ) : isActive ? (
                 isCheck ? (
                   <span className="inline-flex items-center gap-1 font-bold text-[var(--text-danger)] truncate">
-                    <ShieldAlert className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Chiếu tướng!</span>
                   </span>
                 ) : isUrgent15s ? (
                   <span className="inline-flex items-center gap-1 font-bold text-[var(--text-danger)] truncate">
-                    <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span>Còn {thinkingRemaining}s!</span>
+                    <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="tabular-nums">Còn {thinkingRemaining}s!</span>
                   </span>
                 ) : (
                   <span
@@ -580,20 +558,20 @@ export const PlayerBlock = React.memo(function PlayerBlock({
           </div>
         </div>
 
-        <div className="shrink-0 flex items-center gap-1.5 font-mono tabular-nums">
+        <div className="shrink-0 flex items-center gap-1.5 tabular-nums">
           <div
-            className={`relative min-w-[78px] sm:min-w-[92px] px-2.5 py-1 rounded-lg border flex flex-col items-center justify-center overflow-hidden transition-colors duration-150 shrink-0 ${
+            className={`relative min-w-[80px] sm:min-w-[96px] px-2.5 py-1 rounded-lg border flex flex-col items-center justify-center overflow-hidden shrink-0 ${panelTransition} ${
               isUrgent15s
                 ? 'bg-[#B91C1C] border-amber-300 text-white'
                 : isActive
                 ? isDark
                   ? isRed
-                    ? 'bg-[#120E0A] border-red-500/80 text-[#EFE6D5]'
-                    : 'bg-[#120E0A] border-[#D97706] text-[#EFE6D5]'
+                    ? 'bg-[var(--bg-canvas)] border-red-500/80 text-[var(--text-primary)]'
+                    : 'bg-[var(--bg-canvas)] border-[var(--border-strong)] text-[var(--text-primary)]'
                   : isRed
-                  ? 'bg-[#EEF2F0] border-red-600 text-[#132226]'
-                  : 'bg-[#EEF2F0] border-[#0F766E] text-[#132226]'
-                : 'bg-[var(--bg-surface-subtle)] border-[var(--border-default)] text-[var(--text-muted)]'
+                  ? 'bg-[var(--bg-surface-subtle)] border-red-600 text-[var(--text-primary)]'
+                  : 'bg-[var(--bg-surface-subtle)] border-[var(--border-strong)] text-[var(--text-primary)]'
+                : 'bg-[var(--bg-surface-subtle)] border-[var(--border-default)] text-[var(--text-secondary)]'
             }`}
             title={
               !isTimerRunning
@@ -603,34 +581,34 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                 : 'Thời gian suy nghĩ'
             }
           >
-            <div className="flex items-center gap-1 text-[11px] font-sans font-medium leading-none mb-0.5">
+            <div className="flex items-center gap-1 text-[13px] font-medium leading-none mb-0.5">
               {isUrgent15s ? (
                 <>
-                  <Flame className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-white shrink-0" aria-hidden="true" />
+                  <Flame className="w-3 h-3 text-white shrink-0" aria-hidden="true" />
                   <span className="text-white font-bold">≤15s</span>
                 </>
               ) : (
                 <>
                   <Timer
                     aria-hidden="true"
-                    className={`w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0 ${
+                    className={`w-3 h-3 shrink-0 ${
                       isActive
                         ? isRed
                           ? 'text-[var(--text-danger)]'
                           : 'text-[var(--text-accent)]'
-                        : 'opacity-70'
+                        : 'text-[var(--text-muted)]'
                     }`}
                   />
-                  <span>{hasTurnTimer ? 'Nước đi' : 'Suy nghĩ'}</span>
+                  <span>{hasTurnTimer ? 'Lượt' : 'Giờ'}</span>
                 </>
               )}
             </div>
 
             <div
-              className={`font-mono tabular-nums font-bold leading-none tracking-tight ${
+              className={`tabular-nums font-bold leading-none tracking-tight ${
                 isUrgent15s
                   ? 'text-sm sm:text-base text-white'
-                  : 'text-xs sm:text-sm'
+                  : 'text-sm sm:text-base'
               }`}
             >
               {hasTurnTimer
@@ -649,10 +627,10 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                 }`}
               >
                 <div
-                  className={`h-full transition-all duration-300 rounded-full ${
+                  className={`h-full w-full origin-left transition-transform duration-300 ease-[var(--ease-out-smooth)] rounded-full ${
                     isUrgent15s ? 'bg-white' : isRed ? 'bg-red-600' : 'bg-[var(--accent)]'
                   }`}
-                  style={{ width: `${thinkingPct}%` }}
+                  style={{ transform: `scaleX(${thinkingRatio})` }}
                 />
               </div>
             )}
@@ -660,18 +638,18 @@ export const PlayerBlock = React.memo(function PlayerBlock({
 
           {hasTurnTimer && (
             <div
-              className={`inline-flex flex-col items-center justify-center px-2 py-1 rounded-lg border transition-colors shrink-0 ${
+              className={`inline-flex flex-col items-center justify-center px-2 py-1 rounded-lg border shrink-0 ${panelTransition} ${
                 isMainTimerUrgent
                   ? 'bg-[#B91C1C] border-amber-300 text-white'
                   : 'bg-[var(--bg-surface-subtle)] border-[var(--border-default)] text-[var(--text-secondary)]'
               }`}
               title="Tổng thời gian trận đấu"
             >
-              <span className="text-[11px] font-sans font-medium leading-none mb-0.5">
-                Tổng giờ
+              <span className="text-[13px] font-medium leading-none mb-0.5">
+                Tổng
               </span>
-              <div className="inline-flex items-center gap-1 text-xs font-bold leading-none">
-                <Clock className="w-2.5 h-2.5 shrink-0 opacity-75" aria-hidden="true" />
+              <div className="inline-flex items-center gap-1 text-[13px] font-bold leading-none tabular-nums">
+                <Clock className="w-3 h-3 shrink-0 opacity-80" aria-hidden="true" />
                 <span>{timeLimit > 0 ? formatSec(timer) : '∞'}</span>
               </div>
             </div>
@@ -681,6 +659,3 @@ export const PlayerBlock = React.memo(function PlayerBlock({
     </div>
   );
 });
-
-
-

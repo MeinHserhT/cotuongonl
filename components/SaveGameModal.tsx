@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { X, Bookmark, Check, AlertCircle } from 'lucide-react';
 import { ModalShell } from './ui/ModalShell';
 
-interface SaveGameModalProps {
+export interface SaveGameModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (name: string) => Promise<void>;
@@ -40,11 +40,13 @@ export function SaveGameModal({
   const [name, setName] = useState(defaultName);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorNonce, setErrorNonce] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       setError('Vui lòng nhập tên ván cờ.');
+      setErrorNonce((n) => n + 1);
       return;
     }
     setLoading(true);
@@ -54,6 +56,7 @@ export function SaveGameModal({
       onClose();
     } catch (err: unknown) {
       setError(toSafeSaveErrorMessage(err));
+      setErrorNonce((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -66,44 +69,45 @@ export function SaveGameModal({
       disableClose={loading}
       size="sm"
       titleId="save-game-title"
-      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl shadow-2xl p-5 text-[var(--text-primary)]"
+      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl shadow-[var(--shadow-surface)] p-5 text-[var(--text-primary)]"
     >
-      <div className="flex items-center justify-between pb-3 border-b border-[var(--border-default)]">
+      <div className="flex items-center justify-between pb-3 border-b border-[var(--border-default)] gap-2">
         <h2
           id="save-game-title"
-          className="flex items-center gap-2 text-[var(--text-accent)] font-bold text-sm"
+          className="flex items-center gap-2 font-heading text-base font-semibold text-[var(--text-primary)]"
         >
-          <Bookmark className="w-4 h-4 text-[var(--text-accent)]" aria-hidden="true" />
-          <span>Lưu Ván Cờ Vào Đám Mây</span>
+          <Bookmark className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+          <span>Lưu ván cờ lên đám mây</span>
         </h2>
         <button
           type="button"
           onClick={onClose}
           disabled={loading}
           aria-label="Đóng cửa sổ lưu ván cờ"
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+          className="ui-ease min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] shrink-0"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+      <form onSubmit={handleSubmit} aria-busy={loading} className="mt-4 space-y-3.5">
         {error && (
           <div
+            key={errorNonce}
             role="alert"
-            className="p-2.5 rounded-lg bg-red-950/90 border border-red-500/60 text-red-100 text-xs flex items-center gap-2"
+            className="xq-shake p-3 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--text-danger-strong)] text-[var(--text-primary)] text-[13px] flex items-start gap-2"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-300" aria-hidden="true" />
-            <span>{error}</span>
+            <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-danger)] mt-0.5" aria-hidden="true" />
+            <span className="leading-relaxed">{error}</span>
           </div>
         )}
 
         <div>
           <label
             htmlFor="save-game-name"
-            className="block text-xs font-semibold text-[var(--text-secondary)] mb-1"
+            className="block text-[13px] font-semibold text-[var(--text-secondary)] mb-1.5"
           >
-            Đặt tên ván cờ:
+            Tên ván cờ
           </label>
           <input
             id="save-game-name"
@@ -111,8 +115,9 @@ export function SaveGameModal({
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Ví dụ: Khai cuộc Thuận Pháo hiệp 1..."
-            className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border border-[var(--border-interactive)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)]"
+            aria-invalid={Boolean(error)}
+            placeholder="Ví dụ: Khai cuộc Thuận Pháo ván 1"
+            className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border border-[var(--border-interactive)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
           />
         </div>
 
@@ -121,21 +126,21 @@ export function SaveGameModal({
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]"
+            className="ui-ease min-h-[44px] px-4 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-sm font-semibold text-[var(--text-primary)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] disabled:opacity-60"
           >
             Hủy
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-bold transition-colors flex items-center gap-1.5 disabled:opacity-60"
+            className="ui-ease min-h-[44px] px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-sm font-bold transition-[background-color,color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center gap-1.5 disabled:opacity-60"
           >
             {loading ? (
-              <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+              <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />
             ) : (
-              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              <Check className="w-4 h-4" aria-hidden="true" />
             )}
-            <span>Lưu Ván</span>
+            <span>{loading ? 'Đang lưu…' : 'Lưu ván'}</span>
           </button>
         </div>
       </form>
