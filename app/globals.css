@@ -532,36 +532,26 @@ textarea {
 
 @keyframes board-shake-capture {
   0% { transform: translate3d(0, 0, 0); }
-  15% { transform: translate3d(-2px, 1.2px, 0); }
-  30% { transform: translate3d(2.2px, -1px, 0); }
-  45% { transform: translate3d(-1.5px, 0.7px, 0); }
-  60% { transform: translate3d(0.9px, -0.4px, 0); }
-  75% { transform: translate3d(-0.5px, 0.2px, 0); }
-  90% { transform: translate3d(0.2px, -0.1px, 0); }
+  40% { transform: translate3d(0, 0.5px, 0); }
   100% { transform: translate3d(0, 0, 0); }
 }
 
 .animate-shake-gentle,
 .shake-capture {
-  animation: board-shake-capture 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both !important;
+  animation: board-shake-capture 120ms var(--ease-out-smooth) both !important;
   will-change: transform;
 }
 
 @keyframes board-shake-checkmate {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  10% { transform: translate3d(-4px, 2.8px, 0) scale(1.004); }
-  22% { transform: translate3d(3.8px, -2.4px, 0); }
-  35% { transform: translate3d(-3px, 1.8px, 0); }
-  48% { transform: translate3d(2.2px, -1.2px, 0); }
-  62% { transform: translate3d(-1.5px, 0.8px, 0); }
-  76% { transform: translate3d(1px, -0.5px, 0); }
-  90% { transform: translate3d(-0.4px, 0.2px, 0); }
-  100% { transform: translate3d(0, 0, 0) scale(1); }
+  0% { transform: translate3d(0, 0, 0); }
+  30% { transform: translate3d(-1.2px, 0, 0); }
+  65% { transform: translate3d(0.8px, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
 }
 
 .animate-shake-intense,
 .shake-checkmate {
-  animation: board-shake-checkmate 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) both !important;
+  animation: board-shake-checkmate 200ms var(--ease-out-smooth) both !important;
   will-change: transform;
 }
 
