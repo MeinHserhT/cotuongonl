@@ -1,11 +1,13 @@
 import type { GameVariant, PieceColor } from '../../lib/xiangqi-types';
-import type { ChatMessage } from '../../lib/multiplayer-types';
+import type { ChatMessage, MatchReactionEvent } from '../../lib/multiplayer-types';
+import { getReactionById } from '../../lib/game-reactions';
 import {
   MAX_CHAT_MESSAGES,
   MAX_CHAT_TEXT_LENGTH,
+  REACTION_COOLDOWN_MS,
   generateChatId
 } from '../security';
-import type { InternalPlayer, InternalRoom } from './room-types';
+import { getPlayerByToken, type InternalPlayer, type InternalRoom } from './room-types';
 
 export function pushRoomChat(room: InternalRoom, msg: ChatMessage): void {
   room.chatMessages.push(msg);
@@ -115,4 +117,50 @@ export function createPlayerChatMessage(
     timestamp: Date.now(),
     isQuick
   };
+}
+
+export interface PlayerReactionPayload {
+  reaction: MatchReactionEvent;
+  chatMessage: ChatMessage;
+}
+
+export function createPlayerReaction(
+  room: InternalRoom,
+  sessionToken: string,
+  reactionId: string,
+  now: number = Date.now()
+): PlayerReactionPayload | null {
+  const player = getPlayerByToken(room, sessionToken);
+  if (!player) return null;
+
+  const reactionDef = getReactionById(reactionId);
+  if (!reactionDef) return null;
+
+  if (
+    typeof player.lastReactionAt === 'number' &&
+    now - player.lastReactionAt < REACTION_COOLDOWN_MS
+  ) {
+    return null;
+  }
+  player.lastReactionAt = now;
+
+  const reaction: MatchReactionEvent = {
+    id: generateChatId('react'),
+    reactionId: reactionDef.id,
+    senderName: player.name,
+    senderColor: player.color,
+    timestamp: now
+  };
+
+  const chatMessage: ChatMessage = {
+    id: generateChatId('chat'),
+    senderName: player.name,
+    senderColor: player.color,
+    text: `${reactionDef.emoji} ${reactionDef.shortText}`,
+    isSpectator: false,
+    timestamp: now,
+    isQuick: true
+  };
+
+  return { reaction, chatMessage };
 }

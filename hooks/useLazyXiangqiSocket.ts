@@ -147,6 +147,13 @@ export function useLazyXiangqiSocket(enabled: boolean) {
     [invokeOrQueue]
   );
 
+  const sendReaction = useCallback(
+    (reactionId: string) => {
+      invokeOrQueue((live) => live.sendReaction(reactionId));
+    },
+    [invokeOrQueue]
+  );
+
   const offerDraw = useCallback(() => {
     if (liveRef.current) {
       liveRef.current.offerDraw();
@@ -194,6 +201,7 @@ export function useLazyXiangqiSocket(enabled: boolean) {
       publicRooms: liveState?.publicRooms ?? EMPTY_PUBLIC_ROOMS,
       leaderboard: liveState?.leaderboard ?? EMPTY_LEADERBOARD,
       chatMessages: liveState?.chatMessages ?? EMPTY_CHAT_MESSAGES,
+      latestReaction: liveState?.latestReaction ?? null,
       isLoadingRooms: liveState?.isLoadingRooms ?? isBootstrapping,
       isLoadingLeaderboard: liveState?.isLoadingLeaderboard ?? isBootstrapping,
       errorMessage: liveState?.errorMessage ?? null,
@@ -207,6 +215,7 @@ export function useLazyXiangqiSocket(enabled: boolean) {
       leaveRoom,
       makeMove,
       sendChat,
+      sendReaction,
       offerDraw,
       respondDraw,
       resign,
@@ -224,6 +233,7 @@ export function useLazyXiangqiSocket(enabled: boolean) {
       leaveRoom,
       makeMove,
       sendChat,
+      sendReaction,
       offerDraw,
       respondDraw,
       resign,

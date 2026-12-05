@@ -8,9 +8,19 @@ interface StartedBufferRecord {
   gainValue: number | null;
 }
 
+interface StartedOscillatorRecord {
+  type: OscillatorType;
+  startFreq: number | null;
+  endFreq: number | null;
+  peakGain: number | null;
+  startTime: number | undefined;
+  stopTime: number | undefined;
+}
+
 interface MockAudioStats {
   bufferStarts: StartedBufferRecord[];
   oscillatorStarts: number;
+  oscillators: StartedOscillatorRecord[];
   resumeCalls: number;
   decodeCalls: number;
   htmlPlayCalls: number;
@@ -24,6 +34,7 @@ function createStats(): MockAudioStats {
   return {
     bufferStarts: [],
     oscillatorStarts: 0,
+    oscillators: [],
     resumeCalls: 0,
     decodeCalls: 0,
     htmlPlayCalls: 0,
@@ -129,26 +140,64 @@ function createMockAudioContext(
       Q: { setValueAtTime: () => {} },
       connect: () => {}
     }),
-    createGain: () => ({
-      gain: {
-        value: 1,
-        setValueAtTime: () => {},
-        exponentialRampToValueAtTime: () => {}
-      },
-      connect: () => {}
-    }),
-    createOscillator: () => ({
-      type: 'sine',
-      frequency: {
-        setValueAtTime: () => {},
-        exponentialRampToValueAtTime: () => {}
-      },
-      connect: () => {},
-      start: () => {
-        stats.oscillatorStarts += 1;
-      },
-      stop: () => {}
-    })
+    createGain: () => {
+      const gainNode = {
+        peakGain: null as number | null,
+        gain: {
+          value: 1,
+          setValueAtTime: (val: number) => {
+            if (gainNode.peakGain === null) {
+              gainNode.peakGain = val;
+            }
+          },
+          exponentialRampToValueAtTime: () => {}
+        },
+        connect: () => {}
+      };
+      return gainNode;
+    },
+    createOscillator: () => {
+      const record: StartedOscillatorRecord = {
+        type: 'sine',
+        startFreq: null,
+        endFreq: null,
+        peakGain: null,
+        startTime: undefined,
+        stopTime: undefined
+      };
+      let connectedGain: { peakGain: number | null } | null = null;
+      const osc = {
+        get type(): OscillatorType {
+          return record.type;
+        },
+        set type(next: OscillatorType) {
+          record.type = next;
+        },
+        frequency: {
+          setValueAtTime: (val: number) => {
+            record.startFreq = val;
+          },
+          exponentialRampToValueAtTime: (val: number) => {
+            record.endFreq = val;
+          }
+        },
+        connect: (target: unknown) => {
+          if (target && typeof target === 'object' && 'peakGain' in target) {
+            connectedGain = target as { peakGain: number | null };
+          }
+        },
+        start: (when?: number) => {
+          stats.oscillatorStarts += 1;
+          record.startTime = when;
+          record.peakGain = connectedGain ? connectedGain.peakGain : null;
+          stats.oscillators.push(record);
+        },
+        stop: (when?: number) => {
+          record.stopTime = when;
+        }
+      };
+      return osc;
+    }
   };
   return ctx as unknown as AudioContext;
 }
@@ -555,4 +604,59 @@ test('T10: suspended ctx recovers via fresh Audio instance when cached HTMLAudio
       globalThis.Audio = origAudio;
     }
   }
+});
+
+test('T11: playReaction synthesizes taunt and beg cues, debounces within 150ms, and respects muted state', async () => {
+  const stats = createStats();
+  const engine = new AudioEngine();
+  engine.ctx = createMockAudioContext('running', stats, { currentTime: 2.0 });
+
+  engine.playReaction('taunt');
+  assert.equal(stats.oscillators.length, 2, 'taunt should synthesize a 2-note rising double-pop chime');
+  assert.equal(stats.oscillators[0].type, 'triangle');
+  assert.equal(stats.oscillators[0].peakGain, 0.14);
+  assert.ok(
+    (stats.oscillators[0].endFreq ?? 0) > (stats.oscillators[0].startFreq ?? 0),
+    'taunt note 1 should rise in pitch'
+  );
+  assert.ok(
+    (stats.oscillators[1].startFreq ?? 0) > (stats.oscillators[0].startFreq ?? 0),
+    'taunt note 2 should rise above note 1'
+  );
+  assert.ok(
+    Math.abs(((stats.oscillators[1].stopTime ?? 0) - 2.0) - 0.12) < 0.02,
+    'taunt cue duration should be around 120ms'
+  );
+
+  // Immediate follow-up within 150ms should be debounced.
+  engine.playReaction('beg');
+  assert.equal(stats.oscillators.length, 2, 'playReaction must debounce within 150ms');
+
+  await new Promise((r) => setTimeout(r, 170));
+
+  engine.playReaction('beg');
+  assert.equal(stats.oscillators.length, 4, 'beg should synthesize a 2-note descending soft chime after debounce');
+  const begNote1 = stats.oscillators[2];
+  const begNote2 = stats.oscillators[3];
+  assert.equal(begNote1.type, 'sine');
+  assert.equal(begNote1.peakGain, 0.13);
+  assert.ok(
+    (begNote1.endFreq ?? 0) < (begNote1.startFreq ?? 0),
+    'beg note 1 should descend softly'
+  );
+  assert.ok(
+    (begNote2.startFreq ?? 0) < (begNote1.startFreq ?? 0),
+    'beg note 2 should descend below note 1'
+  );
+  assert.ok(
+    Math.abs(((begNote2.stopTime ?? 0) - 2.0) - 0.14) < 0.02,
+    'beg cue duration should be around 140ms'
+  );
+
+  // Muted engine stays completely silent.
+  await new Promise((r) => setTimeout(r, 170));
+  engine.setMuted(true);
+  engine.playReaction('taunt');
+  engine.playReaction('beg');
+  assert.equal(stats.oscillators.length, 4, 'muted engine must not play reaction sounds');
 });

@@ -1,8 +1,9 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { REACTION_COOLDOWN_MS, isValidReactionId } from '../lib/game-reactions';
 import { CLIENT_ID_REGEX, type ClientMessage } from '../lib/multiplayer-types';
 import type { GameVariant } from '../lib/xiangqi-types';
 
-export { CLIENT_ID_REGEX };
+export { CLIENT_ID_REGEX, REACTION_COOLDOWN_MS };
 
 export const REMOTE_IP_HEADER = 'x-xiangqi-remote-ip';
 export const MAX_HTTP_BODY_BYTES = 16384;
@@ -706,6 +707,19 @@ export function validateClientMessage(raw: unknown): ClientMessageValidationResu
           type: 'CHAT_SEND',
           text: trimmedText,
           ...(isQuick !== undefined ? { isQuick } : {})
+        }
+      };
+    }
+
+    case 'REACTION_SEND': {
+      if (typeof raw.reactionId !== 'string' || !isValidReactionId(raw.reactionId)) {
+        return { ok: false, error: 'Biểu cảm không hợp lệ.' };
+      }
+      return {
+        ok: true,
+        message: {
+          type: 'REACTION_SEND',
+          reactionId: raw.reactionId
         }
       };
     }

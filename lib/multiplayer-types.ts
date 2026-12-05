@@ -31,6 +31,14 @@ export interface ChatMessage {
   isQuick?: boolean;
 }
 
+export interface MatchReactionEvent {
+  id: string;
+  reactionId: string;
+  senderName: string;
+  senderColor: PieceColor;
+  timestamp: number;
+}
+
 export interface PublicRoomSummary {
   roomCode: string;
   hostName: string;
@@ -101,6 +109,7 @@ export type ClientMessage =
   | { type: 'RESIGN' }
   | { type: 'REMATCH_REQUEST' }
   | { type: 'CHAT_SEND'; text: string; isQuick?: boolean }
+  | { type: 'REACTION_SEND'; reactionId: string }
   | { type: 'LEADERBOARD_GET' }
   | { type: 'PING' };
 
@@ -131,6 +140,7 @@ export type ServerMessage =
     }
   | { type: 'CLOCK_TICK'; redTimer: number; blackTimer: number; turnTimer?: number }
   | { type: 'CHAT_BROADCAST'; message: ChatMessage }
+  | { type: 'REACTION_BROADCAST'; reaction: MatchReactionEvent }
   | { type: 'DRAW_OFFERED'; fromColor: PieceColor }
   | { type: 'DRAW_DECLINED' }
   | { type: 'GAME_OVER'; winner: PieceColor | 'draw'; reason: string; redEloDelta?: number; blackEloDelta?: number }

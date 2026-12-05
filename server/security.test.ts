@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { GAME_REACTIONS } from '../lib/game-reactions';
 import {
   DEFAULT_PLAYER_ELO,
   MAX_CHAT_TEXT_LENGTH,
@@ -9,6 +10,7 @@ import {
   MAX_PLAYER_TOKEN_LENGTH,
   MAX_ROOM_CODE_LENGTH,
   MIN_PLAYER_ELO,
+  REACTION_COOLDOWN_MS,
   REMOTE_IP_HEADER,
   RateLimiter,
   clampElo,
@@ -336,6 +338,31 @@ test('validateClientMessage validates every supported message type and rejects m
     validateClientMessage({ type: 'CHAT_SEND', text: 'a'.repeat(MAX_CHAT_TEXT_LENGTH + 1) }).ok,
     false
   );
+
+  // REACTION_SEND
+  assert.equal(REACTION_COOLDOWN_MS, 1500);
+  for (const reaction of GAME_REACTIONS) {
+    assert.deepEqual(validateClientMessage({ type: 'REACTION_SEND', reactionId: reaction.id }), {
+      ok: true,
+      message: { type: 'REACTION_SEND', reactionId: reaction.id }
+    });
+  }
+  for (const badReactionId of [
+    undefined,
+    null,
+    '',
+    ' ',
+    'taunt-fast ',
+    'TAUNT-FAST',
+    'invalid-id',
+    123,
+    {}
+  ]) {
+    assert.equal(
+      validateClientMessage({ type: 'REACTION_SEND', reactionId: badReactionId }).ok,
+      false
+    );
+  }
 
   // DRAW_RESPOND
   assert.deepEqual(validateClientMessage({ type: 'DRAW_RESPOND', accept: true }), {
