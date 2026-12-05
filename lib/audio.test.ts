@@ -5,8 +5,7 @@ import { AudioEngine } from './audio';
 interface StartedBufferRecord {
   when: number | undefined;
   buffer: unknown;
-  stopped: boolean;
-  disconnected: boolean;
+  gainValue: number | null;
 }
 
 interface MockAudioStats {
@@ -17,6 +16,8 @@ interface MockAudioStats {
   htmlPlayCalls: number;
   htmlPauseCalls: number;
   htmlCloneCalls: number;
+  lastHtmlMuted: boolean | null;
+  lastHtmlVolume: number | null;
 }
 
 function createStats(): MockAudioStats {
@@ -27,7 +28,9 @@ function createStats(): MockAudioStats {
     decodeCalls: 0,
     htmlPlayCalls: 0,
     htmlPauseCalls: 0,
-    htmlCloneCalls: 0
+    htmlCloneCalls: 0,
+    lastHtmlMuted: null,
+    lastHtmlVolume: null
   };
 }
 
@@ -38,11 +41,13 @@ function createMockAudioContext(
     currentTime?: number;
     resumeDelayMs?: number;
     resumeSucceeds?: boolean;
+    decodeDelayMs?: number;
     decodedBuffer?: AudioBuffer;
   }
 ) {
   const resumeSucceeds = opts?.resumeSucceeds ?? true;
   const resumeDelayMs = opts?.resumeDelayMs ?? 0;
+  const decodeDelayMs = opts?.decodeDelayMs ?? 0;
   const decodedBuffer = opts?.decodedBuffer ?? ({ length: 11520, duration: 0.261 } as AudioBuffer);
 
   const ctx = {
@@ -76,41 +81,45 @@ function createMockAudioContext(
       stats.decodeCalls += 1;
       // Simulate real browser behavior by zeroing the passed buffer so tests verify .slice(0) isolation.
       new Uint8Array(buf).fill(0);
-      if (onSuccess) {
-        queueMicrotask(() => onSuccess(decodedBuffer));
-        return Promise.resolve(decodedBuffer);
-      }
-      if (onError && !decodedBuffer) {
-        queueMicrotask(() => onError(new Error('decode failed')));
-      }
-      return Promise.resolve(decodedBuffer);
+      return new Promise<AudioBuffer>((resolve, reject) => {
+        const finish = () => {
+          if (!decodedBuffer) {
+            onError?.(new Error('decode failed'));
+            reject(new Error('decode failed'));
+            return;
+          }
+          onSuccess?.(decodedBuffer);
+          resolve(decodedBuffer);
+        };
+        if (decodeDelayMs > 0) {
+          setTimeout(finish, decodeDelayMs);
+        } else {
+          queueMicrotask(finish);
+        }
+      });
     },
     createBuffer: (_channels: number, length: number) => ({
       length,
       getChannelData: () => new Float32Array(length)
     }),
     createBufferSource: () => {
-      const record: StartedBufferRecord = {
-        when: undefined,
-        buffer: null,
-        stopped: false,
-        disconnected: false
-      };
+      let connectedGain: { gain: { value: number } } | null = null;
       const src = {
         buffer: null as unknown,
-        onended: null as (() => void) | null,
-        connect: () => {},
-        disconnect: () => {
-          record.disconnected = true;
+        connect: (target: unknown) => {
+          if (target && typeof target === 'object' && 'gain' in target) {
+            connectedGain = target as { gain: { value: number } };
+          }
         },
+        disconnect: () => {},
         start: (when?: number) => {
-          record.when = when;
-          record.buffer = src.buffer;
-          stats.bufferStarts.push(record);
+          stats.bufferStarts.push({
+            when,
+            buffer: src.buffer,
+            gainValue: connectedGain ? connectedGain.gain.value : null
+          });
         },
-        stop: () => {
-          record.stopped = true;
-        }
+        stop: () => {}
       };
       return src;
     },
@@ -122,6 +131,7 @@ function createMockAudioContext(
     }),
     createGain: () => ({
       gain: {
+        value: 1,
         setValueAtTime: () => {},
         exponentialRampToValueAtTime: () => {}
       },
@@ -147,6 +157,7 @@ function createMockAudioElement(
   stats: MockAudioStats,
   opts?: {
     paused?: boolean;
+    muted?: boolean;
     readyState?: number;
     rejectPlay?: boolean;
   }
@@ -154,12 +165,14 @@ function createMockAudioElement(
   const rejectPlay = opts?.rejectPlay ?? false;
   const el: Record<string, unknown> = {
     paused: opts?.paused ?? true,
-    muted: false,
+    muted: opts?.muted ?? false,
     currentTime: 0,
     volume: 1,
     error: null,
     play: () => {
       stats.htmlPlayCalls += 1;
+      stats.lastHtmlMuted = Boolean(el.muted);
+      stats.lastHtmlVolume = Number(el.volume);
       if (rejectPlay) {
         return Promise.reject(new Error('NotAllowedError'));
       }
@@ -183,169 +196,122 @@ function createMockAudioElement(
   return el as unknown as HTMLAudioElement;
 }
 
-test('T1: scheduleMoveImpact schedules Web Audio at exact ctx.currentTime + delay without double-playing on landing', () => {
+test('T1: synchronous playMove and playCapture start immediately at source.start(0) with running ctx and buffers', () => {
   const stats = createStats();
   const engine = new AudioEngine();
   const moveBuf = { length: 11520, duration: 0.261 } as AudioBuffer;
   const captureBuf = { length: 10368, duration: 0.235 } as AudioBuffer;
-  engine.ctx = createMockAudioContext('running', stats, { currentTime: 2.0 });
+  engine.ctx = createMockAudioContext('running', stats);
   engine.moveBuffer = moveBuf;
   engine.captureBuffer = captureBuf;
 
-  const moveHandle = engine.scheduleMoveImpact('move', 200);
-  const moveStarts = stats.bufferStarts.filter((s) => s.buffer === moveBuf);
-  assert.equal(moveStarts.length, 1, 'move buffer should be scheduled synchronously inside gesture');
-  assert.ok(
-    moveStarts[0].when !== undefined && Math.abs(moveStarts[0].when - 2.2) < 0.02,
-    `expected scheduled start near 2.2s, got ${moveStarts[0].when}`
-  );
-  assert.equal(moveHandle.isSettled(), true);
-
-  // Landing callback should not trigger a duplicate move sound.
-  moveHandle.flushOnLanding();
-  assert.equal(
-    stats.bufferStarts.filter((s) => s.buffer === moveBuf).length,
-    1,
-    'flushOnLanding must not double-play a scheduled move sound'
-  );
-
-  const captureHandle = engine.scheduleMoveImpact('capture', 250);
-  const captureStarts = stats.bufferStarts.filter((s) => s.buffer === captureBuf);
-  assert.equal(captureStarts.length, 1, 'capture buffer should be scheduled synchronously');
-  assert.ok(
-    captureStarts[0].when !== undefined && Math.abs(captureStarts[0].when - 2.25) < 0.02,
-    `expected capture scheduled near 2.25s, got ${captureStarts[0].when}`
-  );
-  captureHandle.flushOnLanding();
-  assert.equal(stats.bufferStarts.filter((s) => s.buffer === captureBuf).length, 1);
-});
-
-test('T2: cancel() and setMuted(true) stop a scheduled move sound before landing', () => {
-  const stats = createStats();
-  const engine = new AudioEngine();
-  const moveBuf = { length: 11520, duration: 0.261 } as AudioBuffer;
-  engine.ctx = createMockAudioContext('running', stats, { currentTime: 1.0 });
-  engine.moveBuffer = moveBuf;
-
-  const handle1 = engine.scheduleMoveImpact('move', 250);
-  const firstRecord = stats.bufferStarts.find((s) => s.buffer === moveBuf);
-  assert.ok(firstRecord, 'first move should be scheduled');
-  handle1.cancel();
-  assert.equal(firstRecord.stopped, true, 'cancel() must stop scheduled AudioBufferSourceNode');
-  assert.equal(firstRecord.disconnected, true, 'cancel() must disconnect scheduled source');
-
-  // Schedule a second move and mute mid-flight.
-  engine.scheduleMoveImpact('move', 250);
-  const secondRecord = stats.bufferStarts.filter((s) => s.buffer === moveBuf)[1];
-  assert.ok(secondRecord, 'second move should be scheduled');
-  engine.setMuted(true);
-  assert.equal(secondRecord.stopped, true, 'setMuted(true) must cancel active scheduled sound');
-});
-
-test('T3: slow gesture-blessed ctx.resume() (>60ms) still plays moveBuffer even when HTMLAudio rejects', async () => {
-  const stats = createStats();
-  const engine = new AudioEngine();
-  const moveBuf = { length: 11520, duration: 0.261 } as AudioBuffer;
-  engine.ctx = createMockAudioContext('suspended', stats, {
-    currentTime: 0.5,
-    resumeDelayMs: 140,
-    resumeSucceeds: true
-  });
-  engine.moveBuffer = moveBuf;
-  engine.moveAudioEl = createMockAudioElement(stats, {
-    paused: true,
-    readyState: 4,
-    rejectPlay: true
-  });
-
-  // Player clicks move with 80ms animation while AudioContext resume takes 140ms.
-  const handle = engine.scheduleMoveImpact('move', 80);
-  await new Promise((r) => setTimeout(r, 90));
-  handle.flushOnLanding();
-
-  // Wait for the slow resume (140ms) to finish.
-  await new Promise((r) => setTimeout(r, 110));
-
-  const realMoveStarts = stats.bufferStarts.filter((s) => s.buffer === moveBuf);
-  assert.equal(
-    realMoveStarts.length,
-    1,
-    'gesture-blessed resume should play moveBuffer once hardware wakes instead of going silent'
-  );
-});
-
-test('T4: AI/non-gesture playMove() with slow ctx.resume() (>60ms) + rejected HTMLAudio still plays after resume', async () => {
-  const stats = createStats();
-  const engine = new AudioEngine();
-  const moveBuf = { length: 11520, duration: 0.261 } as AudioBuffer;
-  engine.ctx = createMockAudioContext('suspended', stats, {
-    resumeDelayMs: 110,
-    resumeSucceeds: true
-  });
-  engine.moveBuffer = moveBuf;
-  engine.moveAudioEl = createMockAudioElement(stats, {
-    paused: true,
-    readyState: 4,
-    rejectPlay: true
-  });
-
   engine.playMove();
-  await new Promise((r) => setTimeout(r, 180));
+  engine.playCapture();
 
-  const realMoveStarts = stats.bufferStarts.filter((s) => s.buffer === moveBuf);
-  assert.equal(stats.resumeCalls >= 1, true, 'should attempt ctx.resume()');
-  assert.equal(
-    realMoveStarts.length,
-    1,
-    'rejected HTMLAudio fallback must not mark playback settled before resume resolves'
-  );
+  assert.equal(stats.bufferStarts.length, 2, 'both move and capture should start synchronously');
+  assert.equal(stats.bufferStarts[0].buffer, moveBuf);
+  assert.equal(stats.bufferStarts[0].when, 0, 'move buffer must start immediately via source.start(0)');
+  assert.equal(stats.bufferStarts[0].gainValue, 0.95);
+
+  assert.equal(stats.bufferStarts[1].buffer, captureBuf);
+  assert.equal(stats.bufferStarts[1].when, 0, 'capture buffer must start immediately via source.start(0)');
+  assert.equal(stats.bufferStarts[1].gainValue, 1.0);
+  assert.equal(stats.htmlPlayCalls, 0);
+  assert.equal(stats.oscillatorStarts, 0);
 });
 
-test('T5: cold-load decode race falls back immediately to synth instead of stalling on readyState 0 HTMLAudio', async () => {
-  const stats = createStats();
-  const engine = new AudioEngine();
-  engine.ctx = createMockAudioContext('running', stats);
-  engine.moveBuffer = null;
-  engine.moveAudioEl = createMockAudioElement(stats, {
-    paused: true,
-    readyState: 0,
-    rejectPlay: false
-  });
+test('T2: running ctx with slow decode falls back to synth without stalling on readyState 0 HTMLAudio, while fast decode plays buffer', async () => {
+  const origWindow = (globalThis as Record<string, unknown>).window;
+  const origFetch = globalThis.fetch;
 
-  // Unlock runs inside scheduleMoveImpact; simulate readyState 0 element not buffered yet.
-  const handle = engine.scheduleMoveImpact('move', 40);
-  const playsAfterUnlock = stats.htmlPlayCalls;
-  handle.flushOnLanding();
-  await new Promise((r) => setTimeout(r, 20));
+  const decodedMove = { length: 11520, duration: 0.261 } as AudioBuffer;
+  (globalThis as Record<string, unknown>).window = {};
+  globalThis.fetch = (async () => {
+    const payload = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+    return {
+      ok: true,
+      arrayBuffer: async () => payload.buffer
+    } as Response;
+  }) as typeof fetch;
 
-  assert.equal(
-    stats.htmlPlayCalls,
-    playsAfterUnlock,
-    'should not stall on readyState 0 HTMLAudioElement at landing when Web Audio ctx is running'
-  );
-  assert.equal(stats.oscillatorStarts, 1, 'should immediately play crisp Web Audio wood synth tone');
+  try {
+    // Slow decode (>40ms) with unbuffered HTMLAudio should fall back to crisp synth quickly.
+    const slowStats = createStats();
+    const slowEngine = new AudioEngine();
+    slowEngine.ctx = createMockAudioContext('running', slowStats, {
+      decodeDelayMs: 90,
+      decodedBuffer: decodedMove
+    });
+    slowEngine.moveAudioEl = createMockAudioElement(slowStats, { paused: true, readyState: 0 });
+    slowEngine.prefetchAssets();
+    await new Promise((r) => setTimeout(r, 15));
+
+    slowEngine.playMove();
+    await new Promise((r) => setTimeout(r, 60));
+
+    assert.equal(slowStats.htmlPlayCalls, 0, 'must not stall on readyState 0 HTMLAudio');
+    assert.equal(slowStats.oscillatorStarts, 1, 'slow decode should play crisp synth fallback');
+
+    // Wait for slow decode to finish so we also confirm zero double-play afterward.
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(
+      slowStats.bufferStarts.filter((s) => s.buffer === decodedMove).length,
+      0,
+      'late decode must not double-play after synth fallback fired'
+    );
+
+    // Fast decode (<40ms) with unbuffered HTMLAudio should play decoded buffer directly.
+    const fastStats = createStats();
+    const fastEngine = new AudioEngine();
+    fastEngine.ctx = createMockAudioContext('running', fastStats, {
+      decodeDelayMs: 5,
+      decodedBuffer: decodedMove
+    });
+    fastEngine.moveAudioEl = createMockAudioElement(fastStats, { paused: true, readyState: 0 });
+    fastEngine.prefetchAssets();
+    await new Promise((r) => setTimeout(r, 15));
+
+    fastEngine.playMove();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const fastMoveStarts = fastStats.bufferStarts.filter((s) => s.buffer === decodedMove);
+    assert.equal(fastMoveStarts.length, 1, 'fast decode should play decoded move buffer');
+    assert.equal(fastMoveStarts[0].when, 0);
+    assert.equal(fastStats.oscillatorStarts, 0);
+  } finally {
+    if (origWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      (globalThis as Record<string, unknown>).window = origWindow;
+    }
+    globalThis.fetch = origFetch;
+  }
 });
 
-test('T6: playMove/playCapture fall back to synth when HTMLAudio rejects, and clone HTMLAudio when already playing', async () => {
+test('T3: running ctx with missing buffer uses buffered HTMLAudio (unmuted, cloning when busy) and falls back to synth on reject', async () => {
   const stats = createStats();
   const engine = new AudioEngine();
   engine.ctx = createMockAudioContext('running', stats);
   engine.moveBuffer = null;
   engine.captureBuffer = null;
-  engine.moveAudioEl = createMockAudioElement(stats, { paused: true, rejectPlay: true });
-  engine.captureAudioEl = createMockAudioElement(stats, { paused: true, rejectPlay: true });
+  engine.moveAudioEl = createMockAudioElement(stats, { paused: true, muted: true, readyState: 4, rejectPlay: true });
+  engine.captureAudioEl = createMockAudioElement(stats, { paused: true, muted: true, readyState: 4, rejectPlay: true });
 
   engine.playMove();
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(stats.htmlPlayCalls, 1);
+  assert.equal(stats.lastHtmlMuted, false, 'HTMLAudio must be unmuted before play()');
+  assert.equal(stats.lastHtmlVolume, 0.95);
   assert.equal(stats.oscillatorStarts, 1, 'synth move tone should fire when HTMLAudio rejects');
 
   engine.playCapture();
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(stats.htmlPlayCalls, 2);
+  assert.equal(stats.lastHtmlMuted, false);
+  assert.equal(stats.lastHtmlVolume, 1.0);
   assert.equal(stats.oscillatorStarts, 2, 'synth capture tone should fire when HTMLAudio rejects');
 
-  // Cloning path when previous HTMLAudio is still playing (paused === false).
+  // Cloning path when HTMLAudio is currently playing (paused === false).
   const stats2 = createStats();
   const engine2 = new AudioEngine();
   engine2.ctx = createMockAudioContext('running', stats2);
@@ -360,9 +326,74 @@ test('T6: playMove/playCapture fall back to synth when HTMLAudio rejects, and cl
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(stats2.htmlCloneCalls, 1, 'should clone non-paused audio element to avoid AbortError');
   assert.equal(stats2.htmlPlayCalls, 1, 'cloned audio element should play');
+  assert.equal(stats2.oscillatorStarts, 0);
 });
 
-test('T7: prefetchAssets caches raw bytes and slices a copy so re-decoding after closed AudioContext needs no refetch', async () => {
+test('T4: suspended ctx plays buffered HTMLAudio synchronously in gesture without double-playing after ctx.resume()', async () => {
+  const stats = createStats();
+  const engine = new AudioEngine();
+  const moveBuf = { length: 11520, duration: 0.261 } as AudioBuffer;
+  engine.ctx = createMockAudioContext('suspended', stats, {
+    resumeDelayMs: 25,
+    resumeSucceeds: true
+  });
+  engine.moveBuffer = moveBuf;
+  engine.moveAudioEl = createMockAudioElement(stats, {
+    paused: true,
+    muted: true,
+    readyState: 4,
+    rejectPlay: false
+  });
+
+  engine.playMove();
+  assert.equal(stats.htmlPlayCalls, 1, 'HTMLAudio.play() must fire synchronously inside gesture');
+  assert.equal(stats.lastHtmlMuted, false, 'HTMLAudio must force muted=false');
+  assert.equal(stats.lastHtmlVolume, 0.95);
+
+  // Wait for ctx.resume() to resolve; must NOT double-play Web Audio buffer.
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(engine.ctx.state, 'running', 'ctx should still wake up for subsequent moves');
+  assert.equal(
+    stats.bufferStarts.filter((s) => s.buffer === moveBuf).length,
+    0,
+    'must not double-play Web Audio buffer after HTMLAudio succeeded'
+  );
+  assert.equal(stats.oscillatorStarts, 0);
+});
+
+test('T5: suspended ctx with rejected HTMLAudio plays decoded buffer once ctx.resume() completes', async () => {
+  const stats = createStats();
+  const engine = new AudioEngine();
+  const moveBuf = { length: 11520, duration: 0.261 } as AudioBuffer;
+  const captureBuf = { length: 10368, duration: 0.235 } as AudioBuffer;
+  engine.ctx = createMockAudioContext('suspended', stats, {
+    resumeDelayMs: 110,
+    resumeSucceeds: true
+  });
+  engine.moveBuffer = moveBuf;
+  engine.captureBuffer = captureBuf;
+  engine.moveAudioEl = createMockAudioElement(stats, {
+    paused: true,
+    readyState: 4,
+    rejectPlay: true
+  });
+
+  engine.playMove();
+  await new Promise((r) => setTimeout(r, 170));
+
+  const moveStarts = stats.bufferStarts.filter((s) => s.buffer === moveBuf);
+  assert.equal(stats.resumeCalls >= 1, true, 'should call ctx.resume()');
+  assert.equal(moveStarts.length, 1, 'rejected HTMLAudio must fall back to resumed Web Audio playback');
+  assert.equal(moveStarts[0].when, 0);
+
+  // Subsequent AI/player capture now runs directly on running ctx.
+  engine.playCapture();
+  const captureStarts = stats.bufferStarts.filter((s) => s.buffer === captureBuf);
+  assert.equal(captureStarts.length, 1);
+  assert.equal(captureStarts[0].when, 0);
+});
+
+test('T6: prefetchAssets caches raw bytes and slices a copy so re-decoding after closed AudioContext needs no refetch', async () => {
   const origWindow = (globalThis as Record<string, unknown>).window;
   const origFetch = globalThis.fetch;
   const stats = createStats();
@@ -398,14 +429,12 @@ test('T7: prefetchAssets caches raw bytes and slices a copy so re-decoding after
     assert.equal(fetchMoveCount, 1);
     assert.equal(fetchCaptureCount, 1);
 
-    // First user gesture decodes from cached RAM bytes without refetching.
     await engine.unlock();
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(createdCtxCount, 1);
     assert.equal(engine.moveBuffer, decodedMove);
     assert.equal(fetchMoveCount, 1, 'should decode move.mp3 from prefetched RAM cache');
 
-    // Simulate AudioContext closing; re-init should slice cached bytes again with zero new fetches.
     (engine.ctx as unknown as { state: AudioContextState }).state = 'closed';
     await engine.init();
     await new Promise((r) => setTimeout(r, 20));
@@ -423,35 +452,69 @@ test('T7: prefetchAssets caches raw bytes and slices a copy so re-decoding after
   }
 });
 
-test('T8: unlock() primes paused HTMLAudioElement safely without interrupting active playback', async () => {
+test('T7: debounce prevents rapid double-triggers within 60ms/80ms while permitting subsequent turns', async () => {
+  const stats = createStats();
+  const engine = new AudioEngine();
+  const moveBuf = { length: 11520 } as AudioBuffer;
+  const captureBuf = { length: 10368 } as AudioBuffer;
+  engine.ctx = createMockAudioContext('running', stats);
+  engine.moveBuffer = moveBuf;
+  engine.captureBuffer = captureBuf;
+
+  engine.playMove();
+  engine.playMove();
+  assert.equal(stats.bufferStarts.filter((s) => s.buffer === moveBuf).length, 1);
+
+  engine.playCapture();
+  engine.playCapture();
+  assert.equal(stats.bufferStarts.filter((s) => s.buffer === captureBuf).length, 1);
+
+  await new Promise((r) => setTimeout(r, 95));
+
+  engine.playMove();
+  engine.playCapture();
+  assert.equal(stats.bufferStarts.filter((s) => s.buffer === moveBuf).length, 2);
+  assert.equal(stats.bufferStarts.filter((s) => s.buffer === captureBuf).length, 2);
+});
+
+test('T8: unlock() is a no-op when ctx is already running and never touches HTMLAudioElement', async () => {
   const stats = createStats();
   const engine = new AudioEngine();
   engine.ctx = createMockAudioContext('running', stats);
-  const moveEl = createMockAudioElement(stats, { paused: true, readyState: 4 });
-  const captureEl = createMockAudioElement(stats, { paused: false, readyState: 4 });
-  engine.moveAudioEl = moveEl;
-  engine.captureAudioEl = captureEl;
+  engine.moveAudioEl = createMockAudioElement(stats, { paused: true, readyState: 4 });
+  engine.captureAudioEl = createMockAudioElement(stats, { paused: true, readyState: 4 });
 
   await engine.unlock();
-  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(stats.bufferStarts.length, 0, 'running ctx must not trigger silent unlock buffer');
+  assert.equal(stats.htmlPlayCalls, 0, 'unlock must never touch HTMLAudioElement');
+  assert.equal(stats.htmlPauseCalls, 0);
 
-  assert.equal(stats.htmlPlayCalls, 1, 'only paused element should be primed');
-  assert.equal(stats.htmlPauseCalls, 1, 'primed element should immediately pause');
-  assert.equal(moveEl.muted, false, 'primed element must restore muted=false');
-  assert.equal(moveEl.volume, 1, 'primed element must restore volume=1');
+  // Suspended ctx plays 1-sample silent wake buffer once without touching HTMLAudioElement.
+  const suspendedStats = createStats();
+  const suspendedEngine = new AudioEngine();
+  suspendedEngine.ctx = createMockAudioContext('suspended', suspendedStats);
+  suspendedEngine.moveAudioEl = createMockAudioElement(suspendedStats, { paused: true, readyState: 4 });
+  suspendedEngine.captureAudioEl = createMockAudioElement(suspendedStats, { paused: true, readyState: 4 });
+
+  await suspendedEngine.unlock();
+  assert.equal(suspendedStats.resumeCalls, 1);
+  assert.equal(suspendedStats.bufferStarts.length, 1, 'suspended ctx should play 1-sample wake buffer');
+  assert.equal((suspendedStats.bufferStarts[0].buffer as { length: number }).length, 1);
+  assert.equal(suspendedStats.htmlPlayCalls, 0, 'unlock must never call play() on HTMLAudioElement');
 });
 
-test('T9: muted AudioEngine plays nothing across all playback methods including scheduleMoveImpact', async () => {
+test('T9: setMuted(true) pauses playing HTMLAudioElement and silences all playback methods', async () => {
   const stats = createStats();
   const engine = new AudioEngine();
-  engine.setMuted(true);
   engine.ctx = createMockAudioContext('running', stats);
   engine.moveBuffer = { length: 11520 } as AudioBuffer;
   engine.captureBuffer = { length: 10368 } as AudioBuffer;
-  engine.moveAudioEl = createMockAudioElement(stats, { paused: true, readyState: 4 });
+  engine.moveAudioEl = createMockAudioElement(stats, { paused: false, readyState: 4 });
+  engine.captureAudioEl = createMockAudioElement(stats, { paused: false, readyState: 4 });
 
-  const handle = engine.scheduleMoveImpact('move', 150);
-  handle.flushOnLanding();
+  engine.setMuted(true);
+  assert.equal(stats.htmlPauseCalls, 2, 'setMuted(true) should pause playing HTMLAudioElements');
+
   engine.playSelect();
   engine.playMove();
   engine.playCapture();
@@ -461,4 +524,35 @@ test('T9: muted AudioEngine plays nothing across all playback methods including 
   assert.equal(stats.bufferStarts.length, 0);
   assert.equal(stats.oscillatorStarts, 0);
   assert.equal(stats.htmlPlayCalls, 0);
+});
+
+test('T10: suspended ctx recovers via fresh Audio instance when cached HTMLAudioElement has a post-playback MediaError', async () => {
+  const origAudio = globalThis.Audio;
+  const stats = createStats();
+  let constructedCount = 0;
+
+  (globalThis as unknown as { Audio: unknown }).Audio = function MockAudioCtor() {
+    constructedCount += 1;
+    return createMockAudioElement(stats, { paused: true, readyState: 4, rejectPlay: false });
+  };
+
+  try {
+    const engine = new AudioEngine();
+    engine.ctx = createMockAudioContext('suspended', stats, { resumeSucceeds: false });
+    const erroredEl = createMockAudioElement(stats, { paused: true, readyState: 2 });
+    (erroredEl as unknown as { error: { code: number } }).error = { code: 3 };
+    engine.moveAudioEl = erroredEl;
+
+    engine.playMove();
+    await new Promise((r) => setTimeout(r, 20));
+
+    assert.equal(constructedCount, 1, 'should instantiate a fresh Audio element to recover from MediaError');
+    assert.equal(stats.htmlPlayCalls, 1, 'fresh Audio element should play synchronously');
+  } finally {
+    if (origAudio === undefined) {
+      delete (globalThis as unknown as { Audio?: unknown }).Audio;
+    } else {
+      globalThis.Audio = origAudio;
+    }
+  }
 });

@@ -77,14 +77,14 @@ export function CannonJumpAnimation({
     );
 
     let animId: number;
-    const startTime = performance.now();
-    const flightDuration = Math.max(160, Math.min(300, trajectory.dist * 0.85)) + 50;
+    let animStart: number | null = null;
+    const flightDuration = Math.round(Math.max(210, Math.min(310, 185 + trajectory.dist * 0.28)));
     const explosionDuration = 200;
     const totalDuration = flightDuration + explosionDuration;
 
     let hasImpacted = false;
     let hasSpawnedMuzzle = false;
-    let lastTime = startTime;
+    let lastTime = performance.now();
     const particles: Particle[] = [];
 
     const getPos = (r: number, c: number, width: number, height: number) => {
@@ -137,7 +137,11 @@ export function CannonJumpAnimation({
     };
 
     const render = (now: number) => {
-      const elapsed = now - startTime;
+      if (animStart === null) {
+        animStart = now;
+        lastTime = now;
+      }
+      const elapsed = Math.max(0, now - animStart);
       const dtScale = Math.min(2.5, Math.max(0.1, (now - lastTime) / 16.667));
       lastTime = now;
       const width = canvas.width;
@@ -154,7 +158,8 @@ export function CannonJumpAnimation({
       }
 
       const rawT = Math.min(1.0, elapsed / flightDuration);
-      const pt = trajectory.getPoint(rawT);
+      const easedT = rawT >= 1 ? 1 : 1 - (1 - rawT) ** 3;
+      const pt = trajectory.getPoint(easedT);
 
       const projX = (pt.pctX / 100) * width;
       const projY = (pt.pctY / 100) * height;

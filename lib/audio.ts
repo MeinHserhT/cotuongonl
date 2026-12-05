@@ -1,21 +1,7 @@
 export type MoveSoundKind = 'move' | 'capture';
 
-export interface ScheduledSoundHandle {
-  /** Ensures the impact sound plays (or is already scheduled/played) when the piece lands. */
-  flushOnLanding: () => void;
-  /** Cancels a scheduled or pending impact sound (e.g., on reset, unmount, or mute). */
-  cancel: () => void;
-  /** True once a sound has been scheduled on Web Audio, played, or cancelled. */
-  isSettled: () => boolean;
-}
-
-const NOOP_SCHEDULED_HANDLE: ScheduledSoundHandle = {
-  flushOnLanding: () => {},
-  cancel: () => {},
-  isSettled: () => true
-};
-
 const STALE_RESUME_CUTOFF_MS = 1200;
+const DECODE_FAST_WAIT_MS = 40;
 
 export class AudioEngine {
   ctx: AudioContext | null = null;
@@ -37,11 +23,6 @@ export class AudioEngine {
   private rawCaptureFetchPromise: Promise<ArrayBuffer | null> | null = null;
   private moveDecodePromise: Promise<AudioBuffer | null> | null = null;
   private captureDecodePromise: Promise<AudioBuffer | null> | null = null;
-  private primedMoveEl = false;
-  private primedCaptureEl = false;
-  private primingMoveEl = false;
-  private primingCaptureEl = false;
-  private activeScheduledHandles = new Set<ScheduledSoundHandle>();
 
   constructor(existingCtx?: AudioContext | null) {
     if (existingCtx) {
@@ -71,12 +52,7 @@ export class AudioEngine {
   setMuted(nextMuted: boolean) {
     this.muted = nextMuted;
     if (nextMuted) {
-      const handles = Array.from(this.activeScheduledHandles);
-      this.activeScheduledHandles.clear();
-      for (const handle of handles) {
-        handle.cancel();
-      }
-      if (this.moveAudioEl && !this.primingMoveEl && !this.moveAudioEl.paused) {
+      if (this.moveAudioEl && !this.moveAudioEl.paused) {
         try {
           if (typeof this.moveAudioEl.pause === 'function') {
             this.moveAudioEl.pause();
@@ -85,7 +61,7 @@ export class AudioEngine {
           // Ignore pause errors
         }
       }
-      if (this.captureAudioEl && !this.primingCaptureEl && !this.captureAudioEl.paused) {
+      if (this.captureAudioEl && !this.captureAudioEl.paused) {
         try {
           if (typeof this.captureAudioEl.pause === 'function') {
             this.captureAudioEl.pause();
@@ -138,82 +114,16 @@ export class AudioEngine {
     return resumePromise;
   }
 
-  private primeHtmlAudioElement(kind: MoveSoundKind) {
-    const el = kind === 'capture' ? this.captureAudioEl : this.moveAudioEl;
-    if (!el || el.error) return;
-    const isPrimed = kind === 'capture' ? this.primedCaptureEl : this.primedMoveEl;
-    const isPriming = kind === 'capture' ? this.primingCaptureEl : this.primingMoveEl;
-    if (isPrimed || isPriming || !el.paused) return;
-
-    if (kind === 'capture') this.primingCaptureEl = true;
-    else this.primingMoveEl = true;
-
-    const prevMuted = el.muted;
-    const prevVolume = el.volume;
-    try {
-      el.muted = true;
-      el.volume = 0;
-      const playPromise = el.play();
-      if (playPromise && typeof playPromise.then === 'function') {
-        void playPromise.then(
-          () => {
-            const stillPriming = kind === 'capture' ? this.primingCaptureEl : this.primingMoveEl;
-            if (stillPriming) {
-              try {
-                if (typeof el.pause === 'function') el.pause();
-                if (typeof el.readyState === 'number' && el.readyState > 0) {
-                  el.currentTime = 0;
-                }
-              } catch {
-                // Ignore seek/pause errors during unlock priming
-              }
-              el.muted = prevMuted;
-              el.volume = prevVolume;
-            }
-            if (kind === 'capture') {
-              this.primingCaptureEl = false;
-              this.primedCaptureEl = true;
-            } else {
-              this.primingMoveEl = false;
-              this.primedMoveEl = true;
-            }
-          },
-          () => {
-            const stillPriming = kind === 'capture' ? this.primingCaptureEl : this.primingMoveEl;
-            if (stillPriming) {
-              el.muted = prevMuted;
-              el.volume = prevVolume;
-            }
-            if (kind === 'capture') this.primingCaptureEl = false;
-            else this.primingMoveEl = false;
-          }
-        );
-      } else {
-        if (typeof el.pause === 'function') el.pause();
-        el.muted = prevMuted;
-        el.volume = prevVolume;
-        if (kind === 'capture') {
-          this.primingCaptureEl = false;
-          this.primedCaptureEl = true;
-        } else {
-          this.primingMoveEl = false;
-          this.primedMoveEl = true;
-        }
-      }
-    } catch {
-      el.muted = prevMuted;
-      el.volume = prevVolume;
-      if (kind === 'capture') this.primingCaptureEl = false;
-      else this.primingMoveEl = false;
-    }
-  }
-
   unlock(): Promise<void> {
-    const wasNotRunning = !this.ctx || this.ctx.state !== 'running';
+    if (this.ctx && this.ctx.state === 'running') {
+      this.loadAudioBuffers();
+      return Promise.resolve();
+    }
+
     const resumePromise = this.init();
-    if (this.ctx && (wasNotRunning || !this.hasPlayedSilentUnlock)) {
+    if (this.ctx && !this.hasPlayedSilentUnlock) {
       try {
-        // Playing a 1-sample silent buffer inside a user gesture reliably wakes audio hardware on iOS/WebKit.
+        // Playing a 1-sample silent buffer inside a user gesture wakes audio hardware on iOS/WebKit.
         const silentBuf = this.ctx.createBuffer(1, 1, 22050);
         const src = this.ctx.createBufferSource();
         src.buffer = silentBuf;
@@ -231,10 +141,6 @@ export class AudioEngine {
       } catch {
         // Ignore if browser rejects buffer start before resume completes
       }
-    }
-    if (!this.muted) {
-      this.primeHtmlAudioElement('move');
-      this.primeHtmlAudioElement('capture');
     }
     return resumePromise;
   }
@@ -386,33 +292,21 @@ export class AudioEngine {
     }
   }
 
-  private playBufferAt(
-    buffer: AudioBuffer,
-    gainValue: number,
-    whenCtxTime?: number
-  ): AudioBufferSourceNode | null {
-    if (!this.ctx || this.ctx.state !== 'running') return null;
+  private playBufferNow(buffer: AudioBuffer, gainValue: number): boolean {
+    if (!this.ctx || this.ctx.state !== 'running') return false;
     try {
-      const startAt =
-        whenCtxTime !== undefined
-          ? Math.max(this.ctx.currentTime, whenCtxTime)
-          : this.ctx.currentTime;
       const source = this.ctx.createBufferSource();
       source.buffer = buffer;
       const gainNode = this.ctx.createGain();
-      gainNode.gain.setValueAtTime(gainValue, startAt);
+      gainNode.gain.value = gainValue;
       source.connect(gainNode);
       gainNode.connect(this.ctx.destination);
-      source.start(startAt);
-      return source;
+      source.start(0);
+      return true;
     } catch (e) {
       console.warn('WebAudio buffer playback failed, falling back:', e);
-      return null;
+      return false;
     }
-  }
-
-  private playBufferNow(buffer: AudioBuffer, gainValue: number): boolean {
-    return this.playBufferAt(buffer, gainValue) !== null;
   }
 
   private playSynthMove(ctx: AudioContext) {
@@ -451,15 +345,10 @@ export class AudioEngine {
     const baseEl = kind === 'capture' ? this.captureAudioEl : this.moveAudioEl;
     const src = kind === 'capture' ? '/sounds/capture.mp3' : '/sounds/move.mp3';
     const volume = kind === 'capture' ? 1.0 : 0.95;
-    const wasPriming = kind === 'capture' ? this.primingCaptureEl : this.primingMoveEl;
-
-    if (kind === 'capture') this.primingCaptureEl = false;
-    else this.primingMoveEl = false;
 
     if (baseEl && !baseEl.error) {
       try {
-        const audioEl =
-          baseEl.paused || wasPriming ? baseEl : (baseEl.cloneNode(true) as HTMLAudioElement);
+        const audioEl = baseEl.paused ? baseEl : (baseEl.cloneNode(true) as HTMLAudioElement);
         if (audioEl === baseEl && (typeof audioEl.readyState !== 'number' || audioEl.readyState > 0)) {
           try {
             audioEl.currentTime = 0;
@@ -521,279 +410,87 @@ export class AudioEngine {
     });
   }
 
-  private playMissingBufferFallback(kind: MoveSoundKind) {
-    if (this.muted) return;
-    const baseEl = kind === 'capture' ? this.captureAudioEl : this.moveAudioEl;
-    if (this.ctx && this.ctx.state === 'running' && !this.isHtmlAudioBuffered(baseEl)) {
-      this.playSynthFallback(kind);
+  private playWhenRunning(kind: MoveSoundKind, gainValue: number, allowHtmlAudio: boolean) {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+
+    const buffer = kind === 'capture' ? this.captureBuffer : this.moveBuffer;
+    if (buffer && this.playBufferNow(buffer, gainValue)) {
       return;
     }
-    this.playHtmlAudioFallback(kind);
-  }
 
-  /**
-   * Schedules a player move/capture impact sound synchronously inside the user click gesture.
-   * Uses Web Audio clock scheduling when ready, chains onto the gesture-blessed resume/decode
-   * promises when waking up, and falls back to crisp synth on landing if assets are still loading.
-   */
-  scheduleMoveImpact(kind: MoveSoundKind, delayMs: number): ScheduledSoundHandle {
-    if (this.muted) return NOOP_SCHEDULED_HANDLE;
-
-    const resumePromise = this.unlock();
-    const clampedDelayMs = Math.max(0, delayMs);
-    const landingAtMs = this.nowMs() + clampedDelayMs;
-    const gainValue = kind === 'capture' ? 1.0 : 0.95;
-    const getBuffer = () => (kind === 'capture' ? this.captureBuffer : this.moveBuffer);
-
-    let state: 'pending' | 'scheduled' | 'played' | 'cancelled' = 'pending';
-    let scheduledSource: AudioBufferSourceNode | null = null;
-
-    const stampDebounce = () => {
-      const t = this.nowMs();
-      if (kind === 'capture') this.lastCaptureTime = t;
-      else this.lastMoveTime = t;
-    };
-
-    const cleanup = () => {
-      this.activeScheduledHandles.delete(handle);
-    };
-
-    const scheduleWithRunningCtx = (buf: AudioBuffer): 'scheduled' | 'played' | null => {
-      if (state !== 'pending' || this.muted || !this.ctx || this.ctx.state !== 'running') {
-        return null;
-      }
-      const remainingSec = Math.max(0, (landingAtMs - this.nowMs()) / 1000);
-      const source = this.playBufferAt(buf, gainValue, this.ctx.currentTime + remainingSec);
-      if (!source) return null;
-      scheduledSource = source;
-      const nextState: 'scheduled' | 'played' = remainingSec > 0 ? 'scheduled' : 'played';
-      state = nextState;
-      stampDebounce();
-      if (nextState === 'played') {
-        scheduledSource = null;
-        cleanup();
-      } else if ('onended' in source) {
-        source.onended = () => {
-          if (scheduledSource === source) {
-            scheduledSource = null;
-          }
-          if (state === 'scheduled') {
-            state = 'played';
-          }
-          cleanup();
-        };
-      }
-      return nextState;
-    };
-
-    const playSynthNow = (): boolean => {
-      if (state !== 'pending' || this.muted || !this.ctx || this.ctx.state !== 'running') {
-        return false;
-      }
-      if (kind === 'capture') this.playSynthCapture(this.ctx);
-      else this.playSynthMove(this.ctx);
-      state = 'played';
-      stampDebounce();
-      cleanup();
-      return true;
-    };
-
-    const handle: ScheduledSoundHandle = {
-      flushOnLanding: () => {
-        if (state !== 'pending') {
-          if (state === 'scheduled') {
-            state = 'played';
-            scheduledSource = null;
-            cleanup();
-          }
-          return;
-        }
-        if (this.muted) {
-          state = 'cancelled';
-          cleanup();
-          return;
-        }
-
-        if (this.ctx && this.ctx.state === 'running') {
-          const buf = getBuffer();
-          if (buf && scheduleWithRunningCtx(buf) !== null) return;
-          const baseEl = kind === 'capture' ? this.captureAudioEl : this.moveAudioEl;
-          if (this.isHtmlAudioBuffered(baseEl)) {
-            void this.tryPlayHtmlAudio(kind).then((ok) => {
-              if (ok) {
-                if (state === 'pending') {
-                  state = 'played';
-                  stampDebounce();
-                  cleanup();
-                }
-              } else {
-                playSynthNow();
-              }
-            });
-            return;
-          }
-          playSynthNow();
-          return;
-        }
-
-        // AudioContext is still suspended/interrupted (or unavailable). Only settle if HTMLAudio
-        // actually succeeds so a rejected NotAllowedError never cancels the gesture-blessed resume.
-        const baseEl = kind === 'capture' ? this.captureAudioEl : this.moveAudioEl;
-        if (!this.ctx || this.isHtmlAudioBuffered(baseEl)) {
-          void this.tryPlayHtmlAudio(kind).then((ok) => {
-            if (ok && state === 'pending') {
-              state = 'played';
-              stampDebounce();
-              cleanup();
-            }
-          });
-        }
-      },
-      cancel: () => {
-        if (state === 'cancelled') return;
-        state = 'cancelled';
-        if (scheduledSource) {
-          try {
-            scheduledSource.stop();
-          } catch {
-            // Ignore if already stopped
-          }
-          try {
-            scheduledSource.disconnect();
-          } catch {
-            // Ignore disconnect errors
-          }
-          scheduledSource = null;
-        }
-        cleanup();
-      },
-      isSettled: () => state !== 'pending'
-    };
-
-    if (this.ctx && this.ctx.state === 'running') {
-      const buf = getBuffer();
-      const outcome = buf ? scheduleWithRunningCtx(buf) : null;
-      if (outcome !== null) {
-        if (outcome === 'scheduled') {
-          this.activeScheduledHandles.add(handle);
-        }
-        return handle;
-      }
-      this.activeScheduledHandles.add(handle);
-      void this.ensureBufferDecoded(kind).then((decoded) => {
-        if (state !== 'pending' || this.muted) return;
-        if (decoded) {
-          scheduleWithRunningCtx(decoded);
+    const baseEl = kind === 'capture' ? this.captureAudioEl : this.moveAudioEl;
+    if (allowHtmlAudio && this.isHtmlAudioBuffered(baseEl)) {
+      void this.tryPlayHtmlAudio(kind).then((ok) => {
+        if (!ok) {
+          this.playSynthFallback(kind);
         }
       });
-      return handle;
+      return;
     }
 
-    if (this.ctx && (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')) {
-      this.activeScheduledHandles.add(handle);
+    const hasPendingDecode =
+      typeof window !== 'undefined' &&
+      Boolean(
+        kind === 'capture'
+          ? this.captureDecodePromise || this.rawCaptureBytes
+          : this.moveDecodePromise || this.rawMoveBytes
+      );
+
+    if (hasPendingDecode) {
       const decodePromise = this.ensureBufferDecoded(kind);
-      void resumePromise.then(async () => {
-        if (state !== 'pending' || this.muted) return;
-        if (this.nowMs() - landingAtMs > STALE_RESUME_CUTOFF_MS) {
-          cleanup();
+      let resolved = false;
+      const waitTimer = setTimeout(() => {
+        if (resolved) return;
+        resolved = true;
+        this.playSynthFallback(kind);
+      }, DECODE_FAST_WAIT_MS);
+      void decodePromise.then((decoded) => {
+        if (resolved) return;
+        resolved = true;
+        clearTimeout(waitTimer);
+        if (this.muted) return;
+        if (decoded && this.ctx && this.ctx.state === 'running' && this.playBufferNow(decoded, gainValue)) {
           return;
         }
-        if (!this.ctx || this.ctx.state !== 'running') return;
-        let buf = getBuffer();
-        if (!buf) {
-          const remainingMs = landingAtMs - this.nowMs();
-          const waitMs = Math.max(40, Math.min(200, remainingMs));
-          buf = await Promise.race([
-            decodePromise,
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), waitMs))
-          ]);
-        }
-        if (state !== 'pending' || this.muted) return;
-        if (buf && scheduleWithRunningCtx(buf)) return;
-        playSynthNow();
+        this.playSynthFallback(kind);
       });
-      return handle;
+      return;
     }
 
-    this.activeScheduledHandles.add(handle);
-    return handle;
+    this.playSynthFallback(kind);
   }
 
   private playSample(kind: MoveSoundKind) {
     const resumePromise = this.init();
-
     const gainValue = kind === 'capture' ? 1.0 : 0.95;
-    const getBuffer = () => (kind === 'capture' ? this.captureBuffer : this.moveBuffer);
 
     if (this.ctx) {
       if (this.ctx.state === 'running') {
-        const buffer = getBuffer();
-        if (buffer && this.playBufferNow(buffer, gainValue)) {
-          return;
-        }
-        const canAwaitDecode =
-          typeof window !== 'undefined' &&
-          (Boolean(kind === 'capture' ? this.captureDecodePromise || this.rawCaptureBytes : this.moveDecodePromise || this.rawMoveBytes));
-        if (canAwaitDecode) {
-          const decodePromise = this.ensureBufferDecoded(kind);
-          let resolved = false;
-          const waitTimer = setTimeout(() => {
-            if (resolved) return;
-            resolved = true;
-            this.playMissingBufferFallback(kind);
-          }, 80);
-          void decodePromise.then((decoded) => {
-            if (resolved) return;
-            resolved = true;
-            clearTimeout(waitTimer);
-            if (this.muted) return;
-            if (decoded && this.ctx && this.ctx.state === 'running' && this.playBufferNow(decoded, gainValue)) {
-              return;
-            }
-            this.playMissingBufferFallback(kind);
-          });
-          return;
-        }
-        this.playMissingBufferFallback(kind);
+        this.playWhenRunning(kind, gainValue, true);
         return;
       }
 
       if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
-        // AudioContext.resume() can stay pending indefinitely when suspended outside a user gesture
-        // (e.g., AI/opponent moves, strict autoplay). Try primed HTMLAudio quickly, but ONLY mark
-        // played if HTMLAudio actually succeeds so a slow valid resume still plays cleanly.
-        let played = false;
+        // Inside a user gesture, HTMLAudio plays immediately even while AudioContext is resuming.
+        // Also recover cleanly if a prior playback left an EOF MediaError on the cached element.
+        // Only fall back to the resumePromise chain when HTMLAudio is unbuffered or rejected,
+        // guaranteeing zero silent moves and zero double plays.
+        const baseEl = kind === 'capture' ? this.captureAudioEl : this.moveAudioEl;
+        const canTryHtml =
+          this.isHtmlAudioBuffered(baseEl) ||
+          (Boolean(baseEl?.error) && typeof Audio !== 'undefined');
+        const htmlPlayPromise = canTryHtml
+          ? this.tryPlayHtmlAudio(kind)
+          : Promise.resolve(false);
         const requestedAt = this.nowMs();
-        const fallbackTimer = setTimeout(() => {
-          if (played || this.muted) return;
-          const baseEl = kind === 'capture' ? this.captureAudioEl : this.moveAudioEl;
-          if (!this.isHtmlAudioBuffered(baseEl)) return;
-          void this.tryPlayHtmlAudio(kind).then((ok) => {
-            if (ok) {
-              played = true;
-            }
-          });
-        }, 60);
 
-        void resumePromise.then(() => {
-          clearTimeout(fallbackTimer);
-          if (played || this.muted) return;
-          if (this.nowMs() - requestedAt > STALE_RESUME_CUTOFF_MS) return;
-          if (this.ctx && this.ctx.state === 'running') {
-            const buffer = getBuffer();
-            if (buffer && this.playBufferNow(buffer, gainValue)) {
-              played = true;
-              return;
-            }
-            played = true;
-            this.playMissingBufferFallback(kind);
-            return;
-          }
-          void this.tryPlayHtmlAudio(kind).then((ok) => {
-            if (ok) {
-              played = true;
-            } else {
-              this.playSynthFallback(kind);
+        void htmlPlayPromise.then((htmlPlayed) => {
+          if (htmlPlayed || this.muted) return;
+          void resumePromise.then(() => {
+            if (this.muted) return;
+            if (this.nowMs() - requestedAt > STALE_RESUME_CUTOFF_MS) return;
+            if (this.ctx && this.ctx.state === 'running') {
+              this.playWhenRunning(kind, gainValue, false);
             }
           });
         });

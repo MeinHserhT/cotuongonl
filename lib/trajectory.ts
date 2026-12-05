@@ -99,12 +99,13 @@ export function computeCurveTrajectory(
     hPeak,
     pathD,
     getPoint: (t: number) => {
+      const clampedT = Math.max(0, Math.min(1, t));
       // Parabolic 3D lift curve (0 at start, 1.0 at apex, 0 at landing)
-      const lift = 4 * t * (1 - t);
+      const lift = 4 * clampedT * (1 - clampedT);
 
       // Ground plane coordinates (flat on board)
-      const groundX = startX + dx * t;
-      const groundY = startY + dy * t;
+      const groundX = startX + dx * clampedT;
+      const groundY = startY + dy * clampedT;
 
       // 3D Arc coordinates: curves laterally and lifts upward (-Y)
       const curX = groundX + normalX * lateralBow * lift;
@@ -152,7 +153,8 @@ export function computeStraightTrajectory(
   const dist = Math.sqrt(dx * dx + dy * dy);
   const midX = (startX + endX) / 2;
   const midY = (startY + endY) / 2;
-  const pathD = `M ${startX} ${startY} L ${endX} ${endY}`;
+  const hPeak = 10;
+  const pathD = `M ${startX} ${startY} Q ${midX} ${midY - hPeak} ${endX} ${endY}`;
 
   return {
     startX,
@@ -162,22 +164,26 @@ export function computeStraightTrajectory(
     midX,
     midY,
     ctrlX: midX,
-    ctrlY: midY,
+    ctrlY: midY - hPeak,
     dist,
-    hPeak: 0,
+    hPeak,
     pathD,
     getPoint: (t: number) => {
-      const curX = startX + dx * t;
-      const curY = startY + dy * t;
+      const clampedT = Math.max(0, Math.min(1, t));
+      const lift = 4 * clampedT * (1 - clampedT);
+      const groundX = startX + dx * clampedT;
+      const groundY = startY + dy * clampedT;
+      const curX = groundX;
+      const curY = groundY - hPeak * lift;
       return {
         pctX: (curX / 450) * 100,
         pctY: (curY / 500) * 100,
-        groundPctX: (curX / 450) * 100,
-        groundPctY: (curY / 500) * 100,
-        lift: 0,
-        scale: 1,
-        shadowBlur: 3,
-        shadowOffsetY: 4
+        groundPctX: (groundX / 450) * 100,
+        groundPctY: (groundY / 500) * 100,
+        lift,
+        scale: 1.0 + 0.08 * lift,
+        shadowBlur: 3 + 5 * lift,
+        shadowOffsetY: 4 + 6 * lift
       };
     }
   };

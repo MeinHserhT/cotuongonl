@@ -149,7 +149,7 @@ export function useXiangqiGame(
     horseKickAnim,
     setHorseKickAnim,
     pendingMoveTimeoutRef,
-    pendingMoveSoundRef,
+    onAnimationCompleteRef,
     pendingOnlineMoveSoundRef,
     latestAuthoritativeBoardRef,
     isOnlineAnimatingRef,
@@ -280,6 +280,16 @@ export function useXiangqiGame(
         return;
       }
 
+      // Trigger local player move/capture sound synchronously inside the click gesture
+      // using the exact same immediate playback path as AI moves.
+      if (isLocalPlayerMove) {
+        if (isCapture) {
+          audioEngineRef.current?.playCapture();
+        } else {
+          audioEngineRef.current?.playMove();
+        }
+      }
+
       const computed = computeLocalMoveResult({
         variant,
         jieqiRules,
@@ -314,38 +324,33 @@ export function useXiangqiGame(
         enablePieceAnimations
       );
 
-      setSelectedSquare(null);
-      setValidMoves([]);
-      setAnimatingPiece({
+      if (pendingMoveTimeoutRef.current) {
+        clearTimeout(pendingMoveTimeoutRef.current);
+        pendingMoveTimeoutRef.current = null;
+      }
+      onAnimationCompleteRef.current = null;
+
+      const nextAnim = {
         move: m,
         pieceCode: currentPiece,
         targetPiece,
         trajectory,
         startTime: performance.now(),
         duration
-      });
+      };
 
-      if (pendingMoveTimeoutRef.current) {
-        clearTimeout(pendingMoveTimeoutRef.current);
-      }
-      pendingMoveSoundRef.current?.cancel();
-      pendingMoveSoundRef.current = null;
-
-      // Schedule local player move audio synchronously inside the click gesture so strict
-      // autoplay policies (Safari/iOS/Firefox) never block the delayed landing impact sound.
-      const scheduledSound = isLocalPlayerMove
-        ? (audioEngineRef.current?.scheduleMoveImpact(
-            isCapture ? 'capture' : 'move',
-            duration
-          ) ?? null)
-        : null;
-      pendingMoveSoundRef.current = scheduledSound;
-
-      pendingMoveTimeoutRef.current = setTimeout(() => {
-        pendingMoveTimeoutRef.current = null;
-        if (pendingMoveSoundRef.current === scheduledSound) {
-          pendingMoveSoundRef.current = null;
+      let committed = false;
+      const commitMove = () => {
+        if (committed) return;
+        committed = true;
+        if (pendingMoveTimeoutRef.current) {
+          clearTimeout(pendingMoveTimeoutRef.current);
+          pendingMoveTimeoutRef.current = null;
         }
+        if (onAnimationCompleteRef.current?.target === nextAnim) {
+          onAnimationCompleteRef.current = null;
+        }
+
         setBoard(computed.newBoard);
         setHiddenBoard(computed.newHiddenBoard);
         setLastMove(m);
@@ -368,10 +373,6 @@ export function useXiangqiGame(
           createUndoSnapshot(computed.newBoard, computed.newHiddenBoard, nextCapturedRecords)
         ]);
 
-        if (scheduledSound) {
-          scheduledSound.flushOnLanding();
-        }
-
         playMoveImpactFeedback({
           isCapture,
           nextInCheck: computed.nextInCheck,
@@ -380,7 +381,7 @@ export function useXiangqiGame(
           triggerBoardShake,
           onCaptureLanding: () => scheduleCaptureLanding(m.toR, m.toC),
           onBoardImpact: onBoardImpactRef.current,
-          skipImpactAudio: scheduledSound !== null
+          skipImpactAudio: isLocalPlayerMove
         });
 
         const record: MoveRecord = {
@@ -432,7 +433,14 @@ export function useXiangqiGame(
         if (autoFlip && gameMode === 'pvp') {
           setIsFlipped((prev) => !prev);
         }
-      }, duration);
+      };
+
+      onAnimationCompleteRef.current = { target: nextAnim, fn: commitMove };
+      pendingMoveTimeoutRef.current = setTimeout(commitMove, duration + 140);
+
+      setSelectedSquare(null);
+      setValidMoves([]);
+      setAnimatingPiece(nextAnim);
     },
     [
       board,
@@ -440,7 +448,7 @@ export function useXiangqiGame(
       capturedRecords,
       animatingPiece,
       pendingMoveTimeoutRef,
-      pendingMoveSoundRef,
+      onAnimationCompleteRef,
       setAnimatingPiece,
       applySpecialCaptureAnims,
       scheduleRevealHighlight,
@@ -474,9 +482,12 @@ export function useXiangqiGame(
       // Flush any prior in-flight online animation so sourceBoard matches the server state
       // without dropping the interrupted move's impact sound.
       let sourceBoard: (string | null)[][];
-      if (pendingMoveTimeoutRef.current) {
-        clearTimeout(pendingMoveTimeoutRef.current);
-        pendingMoveTimeoutRef.current = null;
+      if (pendingMoveTimeoutRef.current || onAnimationCompleteRef.current) {
+        if (pendingMoveTimeoutRef.current) {
+          clearTimeout(pendingMoveTimeoutRef.current);
+          pendingMoveTimeoutRef.current = null;
+        }
+        onAnimationCompleteRef.current = null;
         const interruptedSound = pendingOnlineMoveSoundRef.current;
         pendingOnlineMoveSoundRef.current = null;
         if (interruptedSound && lastOnlineSoundKeyRef.current !== interruptedSound.key) {
@@ -534,21 +545,26 @@ export function useXiangqiGame(
         animEnabled
       );
 
-      isOnlineAnimatingRef.current = true;
-      setSelectedSquare(null);
-      setValidMoves([]);
-      setAnimatingPiece({
+      const nextAnim = {
         move: m,
         pieceCode: movingPiece,
         targetPiece,
         trajectory,
         startTime: performance.now(),
         duration
-      });
+      };
 
-      pendingOnlineMoveSoundRef.current = { key: onlineMoveSoundKey, isCapture };
-      pendingMoveTimeoutRef.current = setTimeout(() => {
-        pendingMoveTimeoutRef.current = null;
+      let committed = false;
+      const commitOnlineMove = () => {
+        if (committed) return;
+        committed = true;
+        if (pendingMoveTimeoutRef.current) {
+          clearTimeout(pendingMoveTimeoutRef.current);
+          pendingMoveTimeoutRef.current = null;
+        }
+        if (onAnimationCompleteRef.current?.target === nextAnim) {
+          onAnimationCompleteRef.current = null;
+        }
         pendingOnlineMoveSoundRef.current = null;
         isOnlineAnimatingRef.current = false;
 
@@ -582,10 +598,20 @@ export function useXiangqiGame(
           onCaptureLanding: () => scheduleCaptureLanding(m.toR, m.toC),
           onBoardImpact: onBoardImpactRef.current
         });
-      }, duration);
+      };
+
+      isOnlineAnimatingRef.current = true;
+      pendingOnlineMoveSoundRef.current = { key: onlineMoveSoundKey, isCapture };
+      onAnimationCompleteRef.current = { target: nextAnim, fn: commitOnlineMove };
+      pendingMoveTimeoutRef.current = setTimeout(commitOnlineMove, duration + 140);
+
+      setSelectedSquare(null);
+      setValidMoves([]);
+      setAnimatingPiece(nextAnim);
     },
     [
       pendingMoveTimeoutRef,
+      onAnimationCompleteRef,
       pendingOnlineMoveSoundRef,
       latestAuthoritativeBoardRef,
       isOnlineAnimatingRef,
@@ -627,6 +653,8 @@ export function useXiangqiGame(
 
   useEffect(() => {
     if (
+      animatingPiece ||
+      pendingMoveTimeoutRef.current ||
       !canTriggerAiTurn({
         isPaused,
         isGameOver,
@@ -661,9 +689,7 @@ export function useXiangqiGame(
       } catch (e) {
         console.error('AI Move calculation error:', e);
       } finally {
-        if (!isCancelled) {
-          setIsAiThinking(false);
-        }
+        setIsAiThinking(false);
       }
     }, thinkDelay);
 
@@ -682,6 +708,8 @@ export function useXiangqiGame(
     isGameOver,
     inspectMoveIndex,
     moveHistory.length,
+    animatingPiece,
+    pendingMoveTimeoutRef,
     executeMove
   ]);
 
