@@ -654,11 +654,14 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
             const isHiddenAnim = animatingPiece.pieceCode === 'r_u' || animatingPiece.pieceCode === 'b_u';
             const initPt = animatingPiece.trajectory.getPoint(0);
 
+            const animKey = `${animatingPiece.move.fromR}-${animatingPiece.move.fromC}-${animatingPiece.move.toR}-${animatingPiece.move.toC}-${animatingPiece.startTime}`;
+
             if (isHiddenAnim) {
               return (
                 <div
+                  key={animKey}
                   ref={animatingPieceRef}
-                  className={`piece absolute z-50 pointer-events-none w-[9.6%] h-[8.64%] rounded-full flex items-center justify-center select-none border-2 ${
+                  className={`piece-flying absolute z-50 pointer-events-none w-[9.6%] h-[8.64%] rounded-full flex items-center justify-center select-none border-2 ${
                     isRed
                       ? 'bg-[#7F1D1D] border-[#F59E0B] text-[#FDE68A]'
                       : 'bg-[#1E293B] border-[#94A3B8] text-[#E2E8F0]'
@@ -684,8 +687,9 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
 
             return (
               <div
+                key={animKey}
                 ref={animatingPieceRef}
-                className={`piece absolute z-50 pointer-events-none w-[9.6%] h-[8.64%] rounded-full flex items-center justify-center select-none border-2 ${
+                className={`piece-flying absolute z-50 pointer-events-none w-[9.6%] h-[8.64%] rounded-full flex items-center justify-center select-none border-2 ${
                   isAnimKing ? 'piece-king' : ''
                 } ${pieceBorderClass} ${isRed ? redPieceTextClass : 'text-[#0F172A]'}`}
                 style={{
