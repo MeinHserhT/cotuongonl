@@ -29,69 +29,71 @@ export const DayNightSwitch: React.FC<DayNightSwitchProps> = ({
 
   return (
     <div className={`daynight-switch-wrapper ${className}`}>
-      <span className="daynight-shadow">
-        <button
-          type="button"
-          onClick={onToggle}
-          className={`daynight-switch ${isDark ? 'is-active' : ''}`}
-          style={{ '--font-size': fontSizes[size] } as React.CSSProperties}
-          aria-label={isDark ? 'Chuyển sang chế độ Sáng (Ngày)' : 'Chuyển sang chế độ Tối (Đêm)'}
-          title={showNativeTitle ? (isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối') : undefined}
-        >
-          {/* Day clouds */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="switch__cloud --2"
-            src="/switch/cloud-1.svg"
-            width={87}
-            height={48}
-            decoding="async"
-            alt=""
-            aria-hidden="true"
-          />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="switch__cloud --1"
-            src="/switch/cloud-2.svg"
-            width={77}
-            height={65}
-            decoding="async"
-            alt=""
-            aria-hidden="true"
-          />
-
-          {/* Celestial body (Sun in Day, Moon in Night) */}
-          <div className="switch__inner">
-            <div className="switch-globe">
-              {/* Moon texture with craters */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                className="switch-globe__moon"
-                src="/switch/moon_1.png"
-                width={28}
-                height={28}
-                decoding="async"
-                alt=""
-                aria-hidden="true"
-              />
-              {/* Crescent shadow mask */}
-              <div className="switch-globe__circle" />
-            </div>
-
-            {/* Night starry sky */}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isDark}
+        data-no-press="true"
+        onClick={onToggle}
+        className="daynight-hit-target ui-ease"
+        aria-label={isDark ? 'Chuyển sang chế độ Sáng (Ngày)' : 'Chuyển sang chế độ Tối (Đêm)'}
+        title={showNativeTitle ? (isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối') : undefined}
+      >
+        <span className="daynight-shadow">
+          <span
+            className={`daynight-switch ui-ease ${isDark ? 'is-active' : ''}`}
+            style={{ '--font-size': fontSizes[size] } as React.CSSProperties}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              className="switch__stars"
-              src="/switch/stars.svg"
-              width={146}
-              height={84}
+              className="switch__cloud ui-ease --2"
+              src="/switch/cloud-1.svg"
+              width={87}
+              height={48}
               decoding="async"
               alt=""
               aria-hidden="true"
             />
-          </div>
-        </button>
-      </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className="switch__cloud ui-ease --1"
+              src="/switch/cloud-2.svg"
+              width={77}
+              height={65}
+              decoding="async"
+              alt=""
+              aria-hidden="true"
+            />
+
+            <span className="switch__inner ui-ease">
+              <span className="switch-globe ui-ease">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  className="switch-globe__moon ui-ease"
+                  src="/switch/moon_1.png"
+                  width={28}
+                  height={28}
+                  decoding="async"
+                  alt=""
+                  aria-hidden="true"
+                />
+                <span className="switch-globe__circle ui-ease" />
+              </span>
+
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                className="switch__stars ui-ease"
+                src="/switch/stars.svg"
+                width={146}
+                height={84}
+                decoding="async"
+                alt=""
+                aria-hidden="true"
+              />
+            </span>
+          </span>
+        </span>
+      </button>
     </div>
   );
 };

@@ -1,22 +1,22 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 const OPEN_DELAY_MS = 500;
 const SKIP_DELAY_WINDOW_MS = 300;
 
-// Shared across all tooltips: once one has been shown, moving to a neighbour
-// within the window opens it immediately and without the entry animation.
+// Shared across all tooltips so moving to a neighbour opens immediately without entry lag.
 let lastClosedAt = 0;
 let openCount = 0;
 
-interface TooltipProps {
+export interface TooltipProps {
   label: string;
   children: React.ReactNode;
   align?: 'center' | 'end';
 }
 
 export function Tooltip({ label, children, align = 'center' }: TooltipProps) {
+  const tooltipId = useId();
   const [open, setOpen] = useState(false);
   const [instant, setInstant] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -52,6 +52,7 @@ export function Tooltip({ label, children, align = 'center' }: TooltipProps) {
     isOpenRef.current = false;
     openCount = Math.max(0, openCount - 1);
     lastClosedAt = Date.now();
+    setInstant(false);
     setOpen(false);
   };
 
@@ -82,17 +83,18 @@ export function Tooltip({ label, children, align = 'center' }: TooltipProps) {
       }}
     >
       {children}
-      {open && (
-        <span
-          aria-hidden="true"
-          data-instant={instant}
-          className={`xq-tooltip pointer-events-none absolute top-full mt-2 z-50 whitespace-nowrap rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] px-2 py-1 text-[11px] font-semibold text-[var(--text-primary)] shadow-lg ${
-            align === 'end' ? 'right-0' : 'left-1/2 -translate-x-1/2'
-          }`}
-        >
-          {label}
-        </span>
-      )}
+      <span
+        id={tooltipId}
+        role="tooltip"
+        aria-hidden={!open}
+        data-open={open ? 'true' : 'false'}
+        data-instant={instant ? 'true' : 'false'}
+        className={`xq-tooltip ui-ease pointer-events-none absolute top-full mt-2 z-50 whitespace-nowrap rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] px-2.5 py-1 text-[13px] leading-snug font-semibold text-[var(--text-primary)] shadow-lg ${
+          align === 'end' ? 'right-0 origin-top-right' : 'left-1/2 -translate-x-1/2 origin-top'
+        }`}
+      >
+        {label}
+      </span>
     </span>
   );
 }

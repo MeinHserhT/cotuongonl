@@ -345,13 +345,13 @@ export function ModalShell({
     : 'xq-modal-panel';
 
   const defaultPanelShape = isDrawer
-    ? `${panelAnimClass} relative h-full w-full ${SIZE_CLASSES[size]} z-10 overflow-hidden`
-    : `${panelAnimClass} relative w-full ${SIZE_CLASSES[size]} z-10 overflow-hidden`;
+    ? `${panelAnimClass} ui-ease relative h-full w-full ${SIZE_CLASSES[size]} z-10 overflow-hidden`
+    : `${panelAnimClass} ui-ease relative w-full ${SIZE_CLASSES[size]} z-10 overflow-hidden`;
 
   return (
     <div
       ref={backdropRef}
-      className={`${immediateVisible ? '' : 'xq-modal-backdrop '}fixed inset-0 z-50 flex ${containerLayout} bg-black/65 ${backdropClassName}`}
+      className={`${immediateVisible ? '' : 'xq-modal-backdrop '}ui-ease fixed inset-0 z-50 flex ${containerLayout} bg-black/65 ${backdropClassName}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !disableClose) {
           onClose();
@@ -369,7 +369,7 @@ export function ModalShell({
         aria-label={titleId ? undefined : ariaLabel}
         tabIndex={-1}
         style={panelStyle}
-        className={`${defaultPanelShape} outline-none ${isDrawer ? 'touch-pan-y' : ''} ${panelClassName}`}
+        className={`${defaultPanelShape} focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] focus-visible:outline-offset-[-2px] ${isDrawer ? 'touch-pan-y' : ''} ${panelClassName}`}
         onPointerDown={isDrawer ? handleDrawerPointerDown : undefined}
         onPointerMove={isDrawer ? handleDrawerPointerMove : undefined}
         onPointerUp={isDrawer ? handleDrawerPointerEnd : undefined}
