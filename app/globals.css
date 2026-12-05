@@ -1267,7 +1267,7 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
   animation: xq-pop 220ms var(--ease-out-smooth) both;
 }
 
-/* Static loading placeholder shaped like the content it replaces (no perpetual pulse, per DESIGN.md) */
+/* Static loading placeholder shaped like the content it replaces (no perpetual pulse) */
 .xq-skeleton {
   background-color: var(--bg-surface-active);
   border-radius: 4px;
