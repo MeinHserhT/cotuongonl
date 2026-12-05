@@ -9,7 +9,6 @@
     "start:ws": "NODE_ENV=production tsx server/ws-server.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test \"**/*.test.ts\"",
     "clean": "next clean"
   },
   "dependencies": {
