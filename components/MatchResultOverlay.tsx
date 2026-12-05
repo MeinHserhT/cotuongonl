@@ -544,16 +544,16 @@ export function MatchResultOverlay({ type }: MatchResultOverlayProps) {
             }
           }}
           aria-label={isPlaying ? 'Tạm dừng hiệu ứng kết quả' : 'Phát lại hiệu ứng kết quả'}
-          className="fixed bottom-4 right-4 z-[60] pointer-events-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[var(--bg-surface)]/95 border border-[var(--border-interactive)] text-[var(--text-primary)] text-xs font-semibold shadow-lg hover:bg-[var(--bg-surface-active)] transition-colors"
+          className="fixed bottom-4 right-4 z-[60] pointer-events-auto inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-primary)] text-[13px] font-semibold shadow-[var(--shadow-surface)] hover:bg-[var(--bg-surface-active)] ui-ease transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
         >
           {isPlaying ? (
             <>
-              <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+              <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Dừng hiệu ứng</span>
             </>
           ) : (
             <>
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Phát lại hiệu ứng</span>
             </>
           )}

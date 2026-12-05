@@ -2,15 +2,14 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 
-interface AnimatedHeightProps {
+export interface AnimatedHeightProps {
   children: React.ReactNode;
   className?: string;
 }
 
 /**
- * Animates its height whenever the content's natural (auto) height changes,
- * e.g. when an error message appears or a form gains fields.
- * Keep padding on the inner content so focus rings aren't clipped by overflow: hidden.
+ * Animates height smoothly whenever the inner content's natural height changes.
+ * Keep padding on inner content so focus rings are not clipped by overflow: hidden.
  */
 export function AnimatedHeight({ children, className = '' }: AnimatedHeightProps) {
   const innerRef = useRef<HTMLDivElement>(null);
@@ -29,7 +28,7 @@ export function AnimatedHeight({ children, className = '' }: AnimatedHeightProps
   }, []);
 
   return (
-    <div className={`xq-animated-height ${className}`} style={{ height }}>
+    <div className={`xq-animated-height ui-ease ${className}`} style={{ height }}>
       <div ref={innerRef}>{children}</div>
     </div>
   );

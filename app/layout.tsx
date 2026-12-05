@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Be_Vietnam_Pro, Newsreader, JetBrains_Mono } from 'next/font/google';
+import { Be_Vietnam_Pro, Newsreader } from 'next/font/google';
 import './globals.css';
 
 import {
@@ -24,14 +24,6 @@ const newsreader = Newsreader({
   display: 'swap',
   preload: false,
   variable: '--font-newsreader',
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['vietnamese', 'latin'],
-  weight: ['600', '700'],
-  display: 'swap',
-  preload: false,
-  variable: '--font-jetbrains',
 });
 
 export const viewport: Viewport = {
@@ -154,7 +146,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
   return (
     <html
       lang="vi"
-      className={`${beVietnamPro.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
+      className={`${beVietnamPro.variable} ${newsreader.variable}`}
       suppressHydrationWarning
     >
       <head>

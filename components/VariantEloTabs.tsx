@@ -64,50 +64,63 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div
+      role="radiogroup"
+      aria-label="Chọn thể loại cờ"
+      className="grid grid-cols-2 gap-2"
+    >
       {cards.map((card) => {
         const Icon = card.icon;
         const isActive = selectedVariant === card.id;
+        const progress = Math.min(100, Math.max(0, card.rank.progressPercent));
 
         if (displayMode === 'ranked') {
           return (
             <button
               key={card.id}
               type="button"
-              aria-pressed={isActive}
+              role="radio"
+              aria-checked={isActive}
               onClick={() => onSelect(card.id)}
-              className={`min-h-[44px] p-3 rounded-xl border text-left transition-colors ${
+              className={`ui-ease min-h-[44px] p-3 rounded-xl border text-left transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
                 isActive
                   ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] ring-1 ring-[var(--border-strong)]'
                   : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)]'
               }`}
             >
-              <div className="flex items-center justify-between mb-1.5 gap-1">
-                <span className="text-xs font-bold flex items-center gap-1.5 text-[var(--text-accent)]">
-                  <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <div className="flex items-center justify-between mb-1.5 gap-1.5">
+                <span className="text-[13px] font-bold flex items-center gap-1.5 text-[var(--text-accent)] whitespace-nowrap">
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{card.label}</span>
                 </span>
-                <span className="text-xs font-medium text-[var(--text-secondary)] truncate">
+                <span className="text-[13px] font-medium text-[var(--text-secondary)] truncate">
                   {card.rank.tier}
                 </span>
               </div>
 
-              <div className="flex items-baseline gap-1 mb-2">
+              <div className="flex items-baseline gap-1.5 mb-2">
                 <span className="text-2xl font-bold tabular-nums leading-none text-[var(--text-primary)]">
                   {card.elo}
                 </span>
-                <span className="text-xs text-[var(--text-muted)]">Elo</span>
+                <span className="text-[13px] text-[var(--text-muted)]">Elo</span>
               </div>
 
               <div className="space-y-1">
-                <div className="flex justify-between text-xs text-[var(--text-muted)] tabular-nums">
-                  <span>Hạng tiếp theo</span>
+                <div className="flex justify-between text-[13px] text-[var(--text-muted)] tabular-nums gap-1">
+                  <span className="truncate">Mốc tiếp</span>
                   <span>{card.rank.nextThreshold}</span>
                 </div>
-                <div className="h-1.5 rounded-full overflow-hidden bg-[var(--bg-surface)]">
+                <div
+                  role="progressbar"
+                  aria-valuenow={progress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={`Tiến độ lên hạng ${card.label}`}
+                  className="h-1.5 rounded-full overflow-hidden bg-[var(--bg-surface)]"
+                >
                   <div
-                    className="h-full bg-[var(--accent)] rounded-full transition-all duration-300"
-                    style={{ width: `${card.rank.progressPercent}%` }}
+                    className="h-full w-full origin-left bg-[var(--accent)] rounded-full ui-ease transition-[transform] duration-[var(--dur-slow)] ease-[var(--ease-out-smooth)]"
+                    style={{ transform: `scaleX(${progress / 100})` }}
                   />
                 </div>
               </div>
@@ -129,16 +142,17 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
             <button
               key={card.id}
               type="button"
-              aria-pressed={isActive}
+              role="radio"
+              aria-checked={isActive}
               onClick={() => onSelect(card.id)}
-              className={`min-h-[44px] p-2.5 rounded-lg border text-left transition-colors flex flex-col gap-1 ${
+              className={`ui-ease min-h-[44px] p-2.5 rounded-lg border text-left transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex flex-col gap-1 ${
                 isActive
                   ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-primary)]'
                   : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >
               <div className="w-full flex items-center justify-between gap-1">
-                <span className="text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+                <span className="text-[13px] font-semibold flex items-center gap-1.5 whitespace-nowrap">
                   <Icon
                     aria-hidden="true"
                     className={`w-3.5 h-3.5 shrink-0 ${
@@ -147,17 +161,17 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
                   />
                   <span>{card.label}</span>
                 </span>
-                <span className="text-xs font-medium truncate text-[var(--text-secondary)]">
+                <span className="text-[13px] font-medium truncate text-[var(--text-secondary)]">
                   {card.rank.tier}
                 </span>
               </div>
 
               <div className="flex items-baseline gap-1 pt-0.5 tabular-nums">
                 <span className="text-lg font-bold leading-none text-[var(--text-primary)]">{card.elo}</span>
-                <span className="text-xs text-[var(--text-muted)]">Elo</span>
+                <span className="text-[13px] text-[var(--text-muted)]">Elo</span>
               </div>
 
-              <div className="text-xs tabular-nums truncate text-[var(--text-muted)]">
+              <div className="text-[13px] tabular-nums truncate text-[var(--text-muted)]">
                 {s.games > 0 ? `${s.games} ván · thắng ${s.winRate}%` : 'Chưa có ván nào'}
               </div>
             </button>
@@ -168,21 +182,22 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
           <button
             key={card.id}
             type="button"
-            aria-pressed={isActive}
+            role="radio"
+            aria-checked={isActive}
             onClick={() => onSelect(card.id)}
-            className={`min-h-[44px] p-3 rounded-xl border text-left transition-colors ${
+            className={`ui-ease min-h-[44px] p-3 rounded-xl border text-left transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
               isActive
-                ? 'border-[var(--border-strong)] bg-[var(--bg-surface-subtle)]'
-                : 'border-[var(--border-interactive)] bg-transparent hover:bg-[var(--bg-surface-active)]'
+                ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)]'
+                : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)]'
             }`}
           >
             <div className="flex items-center justify-between mb-1">
               <span
-                className={`text-xs font-bold flex items-center gap-1.5 ${
+                className={`text-[13px] font-bold flex items-center gap-1.5 ${
                   isActive ? 'text-[var(--text-accent)]' : 'text-[var(--text-secondary)]'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{card.label}</span>
               </span>
             </div>
@@ -190,9 +205,9 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
               <span className="text-2xl font-bold tabular-nums leading-none text-[var(--text-primary)]">
                 {card.elo}
               </span>
-              <span className="text-xs text-[var(--text-muted)]">Elo</span>
+              <span className="text-[13px] text-[var(--text-muted)]">Elo</span>
             </div>
-            <span className="text-xs font-medium mt-1 block truncate text-[var(--text-secondary)]">
+            <span className="text-[13px] font-medium mt-1 block truncate text-[var(--text-secondary)]">
               {card.rank.tier}
             </span>
           </button>

@@ -5,7 +5,7 @@ import {
   X,
   Volume2,
   VolumeX,
-  Zap,
+  Swords,
   Sun,
   Moon,
   HelpCircle,
@@ -20,7 +20,7 @@ import { AggressiveToggle } from '@/components/ui/AggressiveToggle';
 import { DayNightSwitch } from '@/components/ui/DayNightSwitch';
 import { ModalShell } from './ui/ModalShell';
 
-interface SettingsMenuModalProps {
+export interface SettingsMenuModalProps {
   isOpen: boolean;
   onClose: () => void;
   isMuted: boolean;
@@ -93,7 +93,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
       size="sm"
       align="top"
       titleId="settings-menu-title"
-      panelClassName="max-w-[340px] sm:max-w-[368px] rounded-xl shadow-2xl border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col"
+      panelClassName="max-w-[356px] sm:max-w-[384px] rounded-xl shadow-[var(--shadow-surface)] border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] flex flex-col"
     >
       <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
         <h2 id="settings-menu-title" className="font-heading font-semibold text-base tracking-tight">
@@ -102,7 +102,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+          className="ui-ease min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
           aria-label="Đóng cài đặt"
         >
           <X className="w-4 h-4" aria-hidden="true" />
@@ -110,24 +110,23 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
       </div>
 
       <div className="px-4 py-1 divide-y divide-[var(--border-default)] max-h-[80dvh] overflow-y-auto overscroll-contain">
-        {/* Section 1: Hiển thị & Bàn cờ */}
         <section className="py-3.5 space-y-3" aria-labelledby="settings-section-display">
           <h3
             id="settings-section-display"
-            className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+            className="text-[13px] font-semibold text-[var(--text-secondary)]"
           >
-            Hiển thị &amp; Bàn cờ
+            Hiển thị &amp; bàn cờ
           </h3>
 
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-3 min-h-[36px]">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-3 min-h-[44px]">
               <div className="flex items-center gap-2.5 min-w-0">
                 {isDark ? (
                   <Moon className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
                 ) : (
                   <Sun className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
                 )}
-                <span className="text-xs font-medium text-[var(--text-primary)]">Giao diện tối</span>
+                <span className="text-sm font-medium text-[var(--text-primary)]">Giao diện tối</span>
               </div>
               <DayNightSwitch
                 isDark={isDark}
@@ -137,10 +136,10 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
             </div>
 
             {onToggleKoiPond && (
-              <div className="flex items-center justify-between gap-3 min-h-[36px]">
+              <div className="flex items-center justify-between gap-3 min-h-[44px]">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Fish className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
-                  <span className="text-xs font-medium text-[var(--text-primary)]">Nền hồ cá Koi</span>
+                  <span className="text-sm font-medium text-[var(--text-primary)]">Nền hồ cá Koi</span>
                 </div>
                 <AggressiveToggle
                   checked={enableKoiPond}
@@ -154,31 +153,42 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
           </div>
 
           <div className="pt-1 space-y-2">
-            <span className="block text-xs font-medium text-[var(--text-secondary)]">
+            <span
+              id="settings-board-theme-label"
+              className="block text-[13px] font-medium text-[var(--text-secondary)]"
+            >
               Mặt bàn cờ
             </span>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div
+              role="radiogroup"
+              aria-labelledby="settings-board-theme-label"
+              className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+            >
               {BOARD_THEME_OPTIONS.map((opt) => {
                 const isSelected = boardTheme === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    aria-pressed={isSelected}
+                    role="radio"
+                    aria-checked={isSelected}
                     onClick={() => onSelectBoardTheme(opt.id)}
-                    className={`min-h-[44px] py-2 px-2.5 rounded-lg border flex items-center justify-between gap-1.5 text-xs transition-colors whitespace-nowrap ${
+                    className={`ui-ease min-h-[44px] py-2 px-2.5 rounded-lg border flex items-center justify-between gap-1.5 text-[13px] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] whitespace-nowrap ${
                       isSelected
                         ? 'bg-[var(--bg-surface-active)] border-[var(--border-strong)] text-[var(--text-primary)] font-semibold'
-                        : 'bg-[var(--bg-surface-subtle)] border-[var(--border-interactive)] text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+                        : 'bg-transparent border-transparent text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <span className={`w-3 h-3 rounded-full border shrink-0 ${opt.swatchClass}`} />
+                      <span
+                        aria-hidden="true"
+                        className={`w-3.5 h-3.5 rounded-full border shrink-0 ${opt.swatchClass}`}
+                      />
                       <span className="truncate">{opt.label}</span>
                     </span>
                     {isSelected && (
-                      <Check className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                      <Check className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
                     )}
                   </button>
                 );
@@ -187,24 +197,23 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
           </div>
         </section>
 
-        {/* Section 2: Âm thanh & Trải nghiệm */}
-        <section className="py-3.5 space-y-2.5" aria-labelledby="settings-section-experience">
+        <section className="py-3.5 space-y-2" aria-labelledby="settings-section-experience">
           <h3
             id="settings-section-experience"
-            className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+            className="text-[13px] font-semibold text-[var(--text-secondary)]"
           >
-            Âm thanh &amp; Trải nghiệm
+            Âm thanh &amp; trải nghiệm
           </h3>
 
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-3 min-h-[36px]">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-3 min-h-[44px]">
               <div className="flex items-center gap-2.5 min-w-0">
                 {isMuted ? (
                   <VolumeX className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
                 ) : (
                   <Volume2 className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
                 )}
-                <span className="text-xs font-medium text-[var(--text-primary)]">Âm thanh</span>
+                <span className="text-sm font-medium text-[var(--text-primary)]">Âm thanh</span>
               </div>
               <AggressiveToggle
                 checked={!isMuted}
@@ -215,10 +224,10 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
               />
             </div>
 
-            <div className="flex items-center justify-between gap-3 min-h-[36px]">
+            <div className="flex items-center justify-between gap-3 min-h-[44px]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Zap className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
-                <span className="text-xs font-medium text-[var(--text-primary)]">Hiệu ứng ăn cờ</span>
+                <Swords className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+                <span className="text-sm font-medium text-[var(--text-primary)]">Hiệu ứng ăn cờ</span>
               </div>
               <AggressiveToggle
                 checked={enablePieceAnimations}
@@ -230,10 +239,10 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
             </div>
 
             {onToggleHaptics && (
-              <div className="flex items-center justify-between gap-3 min-h-[36px]">
+              <div className="flex items-center justify-between gap-3 min-h-[44px]">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Smartphone className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
-                  <span className="text-xs font-medium text-[var(--text-primary)]">Rung phản hồi</span>
+                  <span className="text-sm font-medium text-[var(--text-primary)]">Rung phản hồi</span>
                 </div>
                 <AggressiveToggle
                   checked={enableHaptics}
@@ -246,10 +255,10 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
             )}
 
             {onToggleWakeLock && (
-              <div className="flex items-center justify-between gap-3 min-h-[36px]">
+              <div className="flex items-center justify-between gap-3 min-h-[44px]">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Sun className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
-                  <span className="text-xs font-medium text-[var(--text-primary)]">Giữ sáng màn hình</span>
+                  <span className="text-sm font-medium text-[var(--text-primary)]">Giữ sáng màn hình</span>
                 </div>
                 <AggressiveToggle
                   checked={enableWakeLock}
@@ -263,12 +272,11 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
           </div>
         </section>
 
-        {/* Section 3: Tài liệu */}
         {(onOpenOpeningBook || onOpenRules) && (
           <section className="py-3.5 space-y-1.5" aria-labelledby="settings-section-docs">
             <h3
               id="settings-section-docs"
-              className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1"
+              className="text-[13px] font-semibold text-[var(--text-secondary)] mb-1"
             >
               Tài liệu
             </h3>
@@ -281,13 +289,13 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                     onClose();
                     onOpenOpeningBook();
                   }}
-                  className="w-[calc(100%+1.25rem)] -mx-2.5 min-h-[44px] px-2.5 py-2.5 rounded-lg flex items-center justify-between text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+                  className="ui-ease w-[calc(100%+1.25rem)] -mx-2.5 min-h-[44px] px-2.5 py-2.5 rounded-lg flex items-center justify-between text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                 >
                   <span className="flex items-center gap-2.5">
                     <BookOpen className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
                     <span>Cẩm nang khai cuộc</span>
                   </span>
-                  <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                  <ChevronRight className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
                 </button>
               )}
 
@@ -298,13 +306,13 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                     onClose();
                     onOpenRules();
                   }}
-                  className="w-[calc(100%+1.25rem)] -mx-2.5 min-h-[44px] px-2.5 py-2.5 rounded-lg flex items-center justify-between text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+                  className="ui-ease w-[calc(100%+1.25rem)] -mx-2.5 min-h-[44px] px-2.5 py-2.5 rounded-lg flex items-center justify-between text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                 >
                   <span className="flex items-center gap-2.5">
                     <HelpCircle className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
                     <span>Luật chơi</span>
                   </span>
-                  <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                  <ChevronRight className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
                 </button>
               )}
             </div>

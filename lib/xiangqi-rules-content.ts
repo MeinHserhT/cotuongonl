@@ -67,6 +67,12 @@ export const STANDARD_SPECIAL_RULES: RuleItem[] = [
   },
 ];
 
+export interface RuleComparisonRow {
+  criterion: string;
+  standard: string;
+  jieqi: string;
+}
+
 export const JIEQI_RULES: RuleItem[] = [
   {
     title: 'Khởi tạo 30 quân úp ngẫu nhiên',
@@ -76,7 +82,7 @@ export const JIEQI_RULES: RuleItem[] = [
   {
     title: 'Nước đi đầu tiên đúng luật Cờ Tướng',
     summary:
-      'Quân úp chưa lật bắt buộc đi nước đầu tiên theo đúng luật Cờ Tướng của vị trí xuất phát — quân úp ở ô Sĩ phải đi chéo trong Cung 3×3, ô Tượng đi chéo 2 ô trong sân nhà, ô Xe/Mã/Pháo/Tốt đi đúng luật gốc.',
+      'Quân úp chưa lật bắt buộc đi nước đầu tiên theo đúng luật Cờ Tướng của vị trí xuất phát: quân úp ở ô Sĩ phải đi chéo trong Cung 3×3, ô Tượng đi chéo 2 ô trong sân nhà, còn ô Xe, Mã, Pháo và Tốt đi đúng luật gốc.',
   },
   {
     title: 'Lật mở ngay sau nước đi đầu',
@@ -100,6 +106,34 @@ export const JIEQI_RULES: RuleItem[] = [
   },
 ];
 
+export const JIEQI_COMPARISON_ROWS: RuleComparisonRow[] = [
+  {
+    criterion: 'Khởi đầu ván cờ',
+    standard: 'Cả 32 quân mở mặt sẵn tại vị trí chuẩn trên bàn cờ.',
+    jieqi: 'Chỉ 2 quân Tướng mở sẵn; 30 quân còn lại xáo trộn ngẫu nhiên và úp kín.',
+  },
+  {
+    criterion: 'Nước đi đầu tiên',
+    standard: 'Mỗi quân đi ngay theo chức năng cố định từ lượt đầu.',
+    jieqi: 'Quân úp đi theo luật vị trí xuất phát, rồi lật mặt thật ngay sau nước đi đầu.',
+  },
+  {
+    criterion: 'Phạm vi Sĩ và Tượng',
+    standard: 'Sĩ luôn ở trong Cung 3×3; Tượng không vượt sông.',
+    jieqi: 'Sĩ và Tượng mở ở sân nhà không qua sông; mở ở sân đối phương đi chéo tự do và có thể lùi về sân nhà.',
+  },
+  {
+    criterion: 'Thông tin quân bị ăn',
+    standard: 'Hai người chơi và khán giả đều nhìn thấy rõ mọi quân đã ăn.',
+    jieqi: 'Quân úp bị ăn chỉ lộ mặt thật với người ăn cho đến khi kết thúc ván.',
+  },
+  {
+    criterion: 'Xếp hạng Elo',
+    standard: 'Tính điểm Elo và bảng xếp hạng riêng cho thể loại Cờ Ngửa.',
+    jieqi: 'Tách biệt hoàn toàn điểm Elo và bảng xếp hạng riêng cho Cờ Úp.',
+  },
+];
+
 export type OpeningCategoryId = 'attack' | 'defense' | 'tactical';
 
 export const OPENING_CATEGORIES: Record<
@@ -107,17 +141,17 @@ export const OPENING_CATEGORIES: Record<
   { label: string; description: string; ids: string[] }
 > = {
   attack: {
-    label: 'Khai cuộc Tấn công',
+    label: 'Khai cuộc tấn công',
     description: 'Chủ động đánh trung lộ, đối công trực diện và áp đặt nhịp độ.',
     ids: ['trung-phao', 'thuan-phao', 'nghich-phao', 'thiet-hoat-xa'],
   },
   defense: {
-    label: 'Khai cuộc Phòng thủ & Phản công',
+    label: 'Khai cuộc phòng thủ và phản công',
     description: 'Củng cố trung lộ vững chắc, hóa giải Pháo đầu rồi phản đòn.',
     ids: ['binh-phong-ma', 'phan-cung-ma', 'don-de-ma', 'phi-tuong-cuoc'],
   },
   tactical: {
-    label: 'Khai cuộc Linh hoạt & Biến hóa',
+    label: 'Khai cuộc linh hoạt và biến hóa',
     description: 'Thăm dò ý đồ đối thủ và chuyển hóa trận hình theo thế cờ.',
     ids: ['tien-nhan-chi-lo', 'khoi-ma-cuoc', 'qua-cung-phao', 'si-giac-phao'],
   },

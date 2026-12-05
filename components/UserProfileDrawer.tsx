@@ -29,7 +29,7 @@ import { VariantEloStats } from './ModeVariantSelector';
 import { VariantEloTabs } from './VariantEloTabs';
 import { ModalShell } from './ui/ModalShell';
 
-interface UserProfileDrawerProps {
+export interface UserProfileDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   profile: UserProfileData | null;
@@ -78,7 +78,7 @@ export function UserProfileDrawer({
       const data = await fetchUserMatches(profileUid, 25);
       setMatches(data);
     } catch {
-      setHistoryError('Không thể tải lịch sử trận đấu. Vui lòng thử lại.');
+      setHistoryError('Không thể tải lịch sử trận đấu. Vui lòng kiểm tra kết nối và thử lại.');
     } finally {
       setLoadingMatches(false);
     }
@@ -92,7 +92,7 @@ export function UserProfileDrawer({
       const data = await fetchUserSavedGames(profileUid);
       setSavedGames(data);
     } catch {
-      setSavedError('Không thể tải danh sách ván cờ đã lưu. Vui lòng thử lại.');
+      setSavedError('Không thể tải danh sách ván cờ đã lưu. Vui lòng kiểm tra kết nối và thử lại.');
     } finally {
       setLoadingSaved(false);
     }
@@ -114,7 +114,7 @@ export function UserProfileDrawer({
           if (!ignore) setMatches(data);
         })
         .catch(() => {
-          if (!ignore) setHistoryError('Không thể tải lịch sử trận đấu. Vui lòng thử lại.');
+          if (!ignore) setHistoryError('Không thể tải lịch sử trận đấu. Vui lòng kiểm tra kết nối và thử lại.');
         })
         .finally(() => {
           if (!ignore) setLoadingMatches(false);
@@ -125,7 +125,7 @@ export function UserProfileDrawer({
           if (!ignore) setSavedGames(data);
         })
         .catch(() => {
-          if (!ignore) setSavedError('Không thể tải danh sách ván cờ đã lưu. Vui lòng thử lại.');
+          if (!ignore) setSavedError('Không thể tải danh sách ván cờ đã lưu. Vui lòng kiểm tra kết nối và thử lại.');
         })
         .finally(() => {
           if (!ignore) setLoadingSaved(false);
@@ -155,6 +155,7 @@ export function UserProfileDrawer({
 
   const currentVariantRank = statsVariant === 'jieqi' ? rankJq : rankStd;
   const currentVariantElo = statsVariant === 'jieqi' ? eloJq : eloStd;
+  const rankProgress = Math.min(100, Math.max(0, currentVariantRank.progressPercent));
 
   const currentVariantGames = profile
     ? statsVariant === 'jieqi'
@@ -195,6 +196,7 @@ export function UserProfileDrawer({
     : currentVariantGames > 0
     ? Math.round((currentVariantWins / currentVariantGames) * 100)
     : 0;
+  const winRateProgress = Math.min(100, Math.max(0, currentVariantWinRate));
 
   return (
     <ModalShell
@@ -203,21 +205,21 @@ export function UserProfileDrawer({
       variant="drawer"
       size="md"
       titleId="profile-drawer-title"
-      panelClassName="bg-[var(--bg-surface)] border-l border-[var(--border-default)] text-[var(--text-primary)] shadow-2xl flex flex-col"
+      panelClassName="bg-[var(--bg-surface)] border-l border-[var(--border-default)] text-[var(--text-primary)] shadow-[var(--shadow-surface)] flex flex-col"
     >
-      <div className="p-4 sm:p-5 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between">
+      <div className="p-4 sm:p-5 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-full bg-[var(--accent)] flex items-center justify-center font-piece text-2xl text-[var(--text-inverse)] shadow-md shrink-0">
+          <div className="w-11 h-11 rounded-full bg-[var(--accent)] flex items-center justify-center font-piece text-2xl text-[var(--text-inverse)] shrink-0">
             {profile?.displayName?.charAt(0)?.toUpperCase() || '帥'}
           </div>
           <div className="min-w-0">
             <h2
               id="profile-drawer-title"
-              className="font-extrabold text-base truncate text-[var(--text-primary)]"
+              className="font-heading font-bold text-base sm:text-lg truncate text-[var(--text-primary)]"
             >
-              {profile ? profile.displayName || 'Kỳ thủ' : 'Hồ Sơ Kỳ Thủ (Khách)'}
+              {profile ? profile.displayName || 'Kỳ thủ' : 'Hồ sơ kỳ thủ (Khách)'}
             </h2>
-            <div className="flex items-center gap-2 mt-1 text-xs font-mono">
+            <div className="flex items-center gap-2 mt-0.5 text-[13px] tabular-nums">
               <span className="font-semibold text-[var(--text-accent)]">
                 Ngửa {eloStd}
               </span>
@@ -233,9 +235,9 @@ export function UserProfileDrawer({
           type="button"
           onClick={onClose}
           aria-label="Đóng hồ sơ kỳ thủ"
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors shrink-0"
+          className="ui-ease min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] shrink-0"
         >
-          <X className="w-5 h-5" aria-hidden="true" />
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
@@ -243,20 +245,20 @@ export function UserProfileDrawer({
         <div
           role="tablist"
           aria-label="Các mục trong hồ sơ kỳ thủ"
-          className="flex border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] px-3 pt-1"
+          className="flex border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] px-3 pt-1 shrink-0"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'stats'}
             onClick={() => setActiveTab('stats')}
-            className={`flex-1 min-h-[44px] py-2 text-xs font-bold transition-colors border-b-2 flex items-center justify-center gap-1.5 ${
+            className={`ui-ease flex-1 min-h-[44px] py-2 text-[13px] font-semibold transition-[color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] border-b-2 flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === 'stats'
                 ? 'border-[var(--border-strong)] text-[var(--text-accent)]'
                 : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
+            <Trophy className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Thống kê</span>
           </button>
           <button
@@ -264,13 +266,13 @@ export function UserProfileDrawer({
             role="tab"
             aria-selected={activeTab === 'history'}
             onClick={() => setActiveTab('history')}
-            className={`flex-1 min-h-[44px] py-2 text-xs font-bold transition-colors border-b-2 flex items-center justify-center gap-1.5 ${
+            className={`ui-ease flex-1 min-h-[44px] py-2 text-[13px] font-semibold transition-[color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] border-b-2 flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums ${
               activeTab === 'history'
                 ? 'border-[var(--border-strong)] text-[var(--text-accent)]'
                 : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <History className="w-3.5 h-3.5" aria-hidden="true" />
+            <History className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Lịch sử ({matches.length})</span>
           </button>
           <button
@@ -278,19 +280,19 @@ export function UserProfileDrawer({
             role="tab"
             aria-selected={activeTab === 'saved'}
             onClick={() => setActiveTab('saved')}
-            className={`flex-1 min-h-[44px] py-2 text-xs font-bold transition-colors border-b-2 flex items-center justify-center gap-1.5 ${
+            className={`ui-ease flex-1 min-h-[44px] py-2 text-[13px] font-semibold transition-[color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] border-b-2 flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums ${
               activeTab === 'saved'
                 ? 'border-[var(--border-strong)] text-[var(--text-accent)]'
                 : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+            <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Đã lưu ({savedGames.length})</span>
           </button>
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-5">
+      <div role="tabpanel" className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-5">
         {(!profile || activeTab === 'stats') && (
           <div className="space-y-5">
             {!profile && (
@@ -299,8 +301,8 @@ export function UserProfileDrawer({
                   <p className="text-sm font-bold text-[var(--text-primary)]">
                     Đang xem thống kê cục bộ
                   </p>
-                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                    Đăng nhập để đồng bộ điểm Elo Xếp Hạng, lưu lịch sử trận đấu và lưu ván cờ lên đám mây.
+                  <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
+                    Đăng nhập để đồng bộ điểm Elo xếp hạng, lưu lịch sử trận đấu và lưu ván cờ lên đám mây.
                   </p>
                 </div>
                 {onOpenAuthModal && (
@@ -310,7 +312,7 @@ export function UserProfileDrawer({
                       onClose();
                       onOpenAuthModal();
                     }}
-                    className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                    className="ui-ease w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-sm font-bold flex items-center justify-center gap-2 transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                   >
                     <LogIn className="w-4 h-4" aria-hidden="true" />
                     <span>Đăng nhập để đồng bộ</span>
@@ -329,32 +331,39 @@ export function UserProfileDrawer({
             />
 
             <div className="p-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+              <div className="flex items-center justify-between mb-2 gap-2">
+                <span className="text-[13px] font-semibold text-[var(--text-secondary)]">
                   {statsVariant === 'jieqi' ? 'Hạng Cờ Úp' : 'Hạng Cờ Ngửa'}
                 </span>
-                <span className="text-xs font-semibold flex items-center gap-1 text-[var(--text-accent)]">
-                  <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="text-[13px] font-semibold flex items-center gap-1 text-[var(--text-accent)]">
+                  <TrendingUp className="w-4 h-4" aria-hidden="true" />
                   <span>{currentVariantRank.tier}</span>
                 </span>
               </div>
-              <div className="flex items-baseline justify-between">
+              <div className="flex items-baseline justify-between gap-2">
                 <div>
-                  <span className="text-3xl font-bold font-mono tabular-nums text-[var(--text-primary)]">
+                  <span className="text-3xl font-bold tabular-nums text-[var(--text-primary)]">
                     {currentVariantElo}
                   </span>
-                  <span className="text-xs ml-1.5 text-[var(--text-muted)]">Elo</span>
+                  <span className="text-[13px] ml-1.5 text-[var(--text-muted)]">Elo</span>
                 </div>
-                <span className="text-xs font-mono tabular-nums text-[var(--text-secondary)]">
+                <span className="text-[13px] tabular-nums text-[var(--text-secondary)]">
                   Mốc tiếp: {currentVariantRank.nextThreshold}
                 </span>
               </div>
 
               <div className="mt-3">
-                <div className="h-1.5 rounded-full overflow-hidden bg-[var(--bg-surface-active)]">
+                <div
+                  role="progressbar"
+                  aria-valuenow={rankProgress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Tiến độ lên hạng tiếp theo"
+                  className="h-1.5 rounded-full overflow-hidden bg-[var(--bg-surface-active)]"
+                >
                   <div
-                    className="h-full transition-all duration-500 rounded-full bg-[var(--accent)]"
-                    style={{ width: `${currentVariantRank.progressPercent}%` }}
+                    className="h-full w-full origin-left ui-ease transition-[transform] duration-[var(--dur-slow)] ease-[var(--ease-out-smooth)] rounded-full bg-[var(--accent)]"
+                    style={{ transform: `scaleX(${rankProgress / 100})` }}
                   />
                 </div>
               </div>
@@ -362,61 +371,68 @@ export function UserProfileDrawer({
 
             <div className="grid grid-cols-4 divide-x divide-[var(--border-default)] border-y border-[var(--border-default)] py-3 text-center">
               <div>
-                <p className="text-lg font-bold font-mono tabular-nums text-[var(--text-primary)]">{currentVariantGames}</p>
-                <p className="text-xs mt-0.5 text-[var(--text-muted)]">Trận</p>
+                <p className="text-lg font-bold tabular-nums text-[var(--text-primary)]">{currentVariantGames}</p>
+                <p className="text-[13px] mt-0.5 text-[var(--text-muted)]">Trận</p>
               </div>
               <div>
-                <p className="text-lg font-bold font-mono tabular-nums text-[var(--text-accent)]">{currentVariantWins}</p>
-                <p className="text-xs mt-0.5 text-[var(--text-muted)]">Thắng</p>
+                <p className="text-lg font-bold tabular-nums text-[var(--text-accent)]">{currentVariantWins}</p>
+                <p className="text-[13px] mt-0.5 text-[var(--text-muted)]">Thắng</p>
               </div>
               <div>
-                <p className="text-lg font-bold font-mono tabular-nums text-[var(--text-primary)]">{currentVariantLosses}</p>
-                <p className="text-xs mt-0.5 text-[var(--text-muted)]">Thua</p>
+                <p className="text-lg font-bold tabular-nums text-[var(--text-primary)]">{currentVariantLosses}</p>
+                <p className="text-[13px] mt-0.5 text-[var(--text-muted)]">Thua</p>
               </div>
               <div>
-                <p className="text-lg font-bold font-mono tabular-nums text-[var(--text-secondary)]">{currentVariantDraws}</p>
-                <p className="text-xs mt-0.5 text-[var(--text-muted)]">Hòa</p>
+                <p className="text-lg font-bold tabular-nums text-[var(--text-secondary)]">{currentVariantDraws}</p>
+                <p className="text-[13px] mt-0.5 text-[var(--text-muted)]">Hòa</p>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-xs">
+              <div className="flex justify-between items-center text-[13px]">
                 <span className="text-[var(--text-secondary)]">
                   Tỷ lệ thắng ({statsVariant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'})
                 </span>
-                <span className="font-bold font-mono tabular-nums text-[var(--text-primary)]">{currentVariantWinRate}%</span>
+                <span className="font-bold tabular-nums text-[var(--text-primary)]">{currentVariantWinRate}%</span>
               </div>
-              <div className="h-1.5 rounded-full overflow-hidden bg-[var(--bg-surface-active)]">
+              <div
+                role="progressbar"
+                aria-valuenow={winRateProgress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Tỷ lệ thắng"
+                className="h-1.5 rounded-full overflow-hidden bg-[var(--bg-surface-active)]"
+              >
                 <div
-                  className="h-full transition-all duration-500 bg-[var(--accent)]"
-                  style={{ width: `${Math.min(100, Math.max(0, currentVariantWinRate))}%` }}
+                  className="h-full w-full origin-left ui-ease transition-[transform] duration-[var(--dur-slow)] ease-[var(--ease-out-smooth)] bg-[var(--accent)]"
+                  style={{ transform: `scaleX(${winRateProgress / 100})` }}
                 />
               </div>
             </div>
 
             <div className="p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[var(--bg-surface-active)] text-[var(--text-accent)]">
+              <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-[var(--bg-surface-active)] text-[var(--text-accent)]">
                 <Award className="w-4 h-4" aria-hidden="true" />
               </div>
-              <div className="text-xs">
-                <p className="font-bold text-[var(--text-primary)]">Điểm Elo tính riêng biệt</p>
-                <p className="text-xs text-[var(--text-secondary)]">Cờ Ngửa và Cờ Úp ghi nhận điểm số độc lập</p>
+              <div className="text-[13px] space-y-0.5">
+                <p className="font-semibold text-[var(--text-primary)]">Điểm Elo tính riêng biệt</p>
+                <p className="text-[var(--text-secondary)]">Cờ Ngửa và Cờ Úp ghi nhận điểm số độc lập.</p>
               </div>
             </div>
           </div>
         )}
 
         {profile && activeTab === 'history' && (
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between pb-1">
-              <span className="text-xs text-[var(--text-secondary)] font-semibold">Các trận đấu gần đây:</span>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] text-[var(--text-secondary)] font-semibold">Các trận đấu gần đây</span>
               <button
                 type="button"
                 onClick={loadHistory}
                 disabled={loadingMatches}
-                className="text-xs text-[var(--text-accent)] hover:underline font-semibold flex items-center gap-1"
+                className="ui-ease min-h-[44px] px-2 text-[13px] text-[var(--text-accent)] hover:underline font-semibold flex items-center gap-1.5 disabled:opacity-50 transition-[opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingMatches ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <RefreshCw className={`w-4 h-4 ${loadingMatches ? 'animate-spin' : ''}`} aria-hidden="true" />
                 <span>Làm mới</span>
               </button>
             </div>
@@ -424,16 +440,16 @@ export function UserProfileDrawer({
             {historyError && (
               <div
                 role="alert"
-                className="p-3 rounded-xl border border-red-500/60 bg-red-950/85 text-red-100 text-xs flex items-center justify-between gap-2"
+                className="p-3.5 rounded-xl border border-[var(--text-danger-strong)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] text-[13px] flex items-center justify-between gap-3"
               >
-                <div className="flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-red-300" aria-hidden="true" />
-                  <span>{historyError}</span>
+                <div className="flex items-start gap-2 min-w-0">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-danger)] mt-0.5" aria-hidden="true" />
+                  <span className="leading-relaxed">{historyError}</span>
                 </div>
                 <button
                   type="button"
                   onClick={loadHistory}
-                  className="px-2.5 py-1 rounded-lg bg-[#D97706] hover:bg-[#F59E0B] text-[#120E0A] font-bold text-xs shrink-0"
+                  className="ui-ease min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[13px] shrink-0 transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                 >
                   Thử lại
                 </button>
@@ -441,20 +457,52 @@ export function UserProfileDrawer({
             )}
 
             {loadingMatches ? (
-              <div className="py-12 text-center text-[var(--text-muted)] text-xs" role="status" aria-live="polite">
-                <div className="w-6 h-6 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-                <span>Đang tải lịch sử ván cờ...</span>
+              <div className="space-y-2.5" role="status" aria-live="polite">
+                <p className="text-[13px] text-[var(--text-muted)]">Đang tải lịch sử trận đấu…</p>
+                {Array.from({ length: 4 }, (_, i) => (
+                  <div
+                    key={i}
+                    aria-hidden="true"
+                    className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-2.5 flex-1">
+                      <span className="xq-skeleton block w-8 h-8 rounded-lg shrink-0" />
+                      <div className="space-y-2 flex-1">
+                        <span className="xq-skeleton block h-3.5 w-32" />
+                        <span className="xq-skeleton block h-3 w-44" />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5 shrink-0">
+                      <span className="xq-skeleton block h-3.5 w-10 ml-auto" />
+                      <span className="xq-skeleton block h-3 w-14 ml-auto" />
+                    </div>
+                  </div>
+                ))}
               </div>
-            ) : matches.length === 0 ? (
-              <div className="py-12 text-center text-[var(--text-secondary)] text-xs space-y-2">
+            ) : matches.length === 0 && !historyError ? (
+              <div className="py-10 px-4 text-center space-y-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
                 <Swords className="w-8 h-8 text-[var(--text-muted)] mx-auto" aria-hidden="true" />
-                <p className="font-semibold">Chưa có ván đấu nào được ghi lại.</p>
-                <p className="text-xs text-[var(--text-muted)]">Hãy thi đấu với máy hoặc đấu online để lưu thành tích.</p>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
+                    Chưa có ván đấu nào được ghi lại
+                  </p>
+                  <p className="text-[13px] text-[var(--text-secondary)]">
+                    Hoàn thành một ván đấu với máy hoặc trực tuyến để lưu thành tích tại đây.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="ui-ease min-h-[44px] px-4 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-accent)] text-[13px] font-semibold transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                >
+                  Quay lại bàn cờ
+                </button>
               </div>
             ) : (
               matches.map((m) => {
                 const isWin = m.result === 'win';
                 const isLoss = m.result === 'loss';
+                const resultWord = isWin ? 'Thắng' : isLoss ? 'Thua' : 'Hòa';
                 const dateStr = new Date(m.date).toLocaleDateString('vi-VN', {
                   day: '2-digit',
                   month: '2-digit',
@@ -465,38 +513,27 @@ export function UserProfileDrawer({
                 return (
                   <div
                     key={m.id}
-                    className={`p-3 rounded-xl border flex items-center justify-between gap-2.5 transition-all ${
-                      isDark
-                        ? isWin
-                          ? 'bg-emerald-950/30 border-emerald-500/40'
-                          : isLoss
-                          ? 'bg-red-950/30 border-red-500/40'
-                          : 'bg-amber-950/30 border-amber-500/40'
-                        : isWin
-                        ? 'bg-emerald-50 border-emerald-300 shadow-xs'
-                        : isLoss
-                        ? 'bg-red-50 border-red-300 shadow-xs'
-                        : 'bg-amber-50 border-amber-300 shadow-xs'
-                    }`}
+                    className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-2.5"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
+                        aria-hidden="true"
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center text-[13px] font-bold shrink-0 ${
                           isWin
-                            ? 'bg-emerald-600 text-white'
+                            ? 'bg-[var(--text-success)] text-[var(--text-inverse)]'
                             : isLoss
-                            ? 'bg-red-700 text-white'
-                            : 'bg-[#D97706] text-[#120E0A]'
+                            ? 'bg-[var(--text-danger-strong)] text-[var(--text-inverse)]'
+                            : 'bg-[var(--accent)] text-[var(--text-inverse)]'
                         }`}
                       >
                         {isWin ? 'T' : isLoss ? 'B' : 'H'}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold truncate text-[var(--text-primary)]">
-                          vs {m.opponentName}
+                        <p className="text-sm font-semibold truncate text-[var(--text-primary)]">
+                          {resultWord} · vs {m.opponentName}
                         </p>
-                        <div className="flex items-center gap-2 text-xs mt-0.5 text-[var(--text-muted)]">
-                          <span>{m.opponentType === 'ai' ? 'Đấu Máy' : m.opponentType === 'online' ? 'Online' : 'Bạn bè'}</span>
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] mt-0.5 text-[var(--text-muted)] tabular-nums">
+                          <span>{m.opponentType === 'ai' ? 'Đấu máy' : m.opponentType === 'online' ? 'Trực tuyến' : 'Bạn bè'}</span>
                           <span>·</span>
                           <span>{m.movesCount} nước</span>
                           <span>·</span>
@@ -505,19 +542,19 @@ export function UserProfileDrawer({
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
+                    <div className="text-right shrink-0 tabular-nums">
                       <span
-                        className={`text-xs font-bold font-mono tabular-nums ${
+                        className={`text-sm font-bold ${
                           m.eloChange > 0
                             ? 'text-[var(--text-success)]'
                             : m.eloChange < 0
                             ? 'text-[var(--text-danger)]'
-                            : 'text-[var(--text-muted)]'
+                            : 'text-[var(--text-secondary)]'
                         }`}
                       >
                         {m.eloChange > 0 ? `+${m.eloChange}` : m.eloChange}
                       </span>
-                      <p className="text-xs font-mono tabular-nums text-[var(--text-muted)]">Elo: {m.finalElo}</p>
+                      <p className="text-[13px] text-[var(--text-muted)]">Elo {m.finalElo}</p>
                     </div>
                   </div>
                 );
@@ -527,18 +564,18 @@ export function UserProfileDrawer({
         )}
 
         {profile && activeTab === 'saved' && (
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between pb-1">
-              <span className="text-xs font-semibold text-[var(--text-secondary)]">Các ván cờ đã lưu:</span>
-              <div className="flex items-center gap-2">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[13px] font-semibold text-[var(--text-secondary)]">Các ván cờ đã lưu</span>
+              <div className="flex items-center gap-1.5">
                 {onSaveCurrentGame && (
                   <button
                     type="button"
                     onClick={() => onSaveCurrentGame()}
-                    className="text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors border border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold"
+                    className="ui-ease min-h-[44px] text-[13px] px-3 py-2 rounded-lg flex items-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] border border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold hover:bg-[var(--bg-surface-subtle)]"
                     title="Lưu lại thế cờ ván hiện tại"
                   >
-                    <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Lưu ván hiện tại</span>
                   </button>
                 )}
@@ -546,9 +583,9 @@ export function UserProfileDrawer({
                   type="button"
                   onClick={loadSaved}
                   disabled={loadingSaved}
-                  className="text-xs flex items-center gap-1 text-[var(--text-accent)] hover:underline font-semibold"
+                  className="ui-ease min-h-[44px] px-2 text-[13px] flex items-center gap-1 text-[var(--text-accent)] hover:underline font-semibold disabled:opacity-50"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loadingSaved ? 'animate-spin' : ''}`} aria-hidden="true" />
+                  <RefreshCw className={`w-4 h-4 ${loadingSaved ? 'animate-spin' : ''}`} aria-hidden="true" />
                   <span>Làm mới</span>
                 </button>
               </div>
@@ -557,36 +594,71 @@ export function UserProfileDrawer({
             {(savedError || deleteError) && (
               <div
                 role="alert"
-                className="p-3 rounded-xl border border-red-500/60 bg-red-950/85 text-red-100 text-xs flex items-center justify-between gap-2"
+                className="p-3.5 rounded-xl border border-[var(--text-danger-strong)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] text-[13px] flex items-center justify-between gap-3"
               >
-                <div className="flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-red-300" aria-hidden="true" />
-                  <span>{savedError || deleteError}</span>
+                <div className="flex items-start gap-2 min-w-0">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-danger)] mt-0.5" aria-hidden="true" />
+                  <span className="leading-relaxed">{savedError || deleteError}</span>
                 </div>
-                {savedError && (
+                {savedError ? (
                   <button
                     type="button"
                     onClick={loadSaved}
-                    className="px-2.5 py-1 rounded-lg bg-[#D97706] hover:bg-[#F59E0B] text-[#120E0A] font-bold text-xs shrink-0"
+                    className="ui-ease min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[13px] shrink-0 transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                   >
                     Thử lại
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteError(null)}
+                    aria-label="Đóng thông báo lỗi xóa"
+                    className="ui-ease min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] shrink-0"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
                   </button>
                 )}
               </div>
             )}
 
             {loadingSaved ? (
-              <div className="py-12 text-center text-xs text-[var(--text-muted)]" role="status" aria-live="polite">
-                <div className="w-6 h-6 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-                <span>Đang tải danh sách ván cờ...</span>
+              <div className="space-y-2.5" role="status" aria-live="polite">
+                <p className="text-[13px] text-[var(--text-muted)]">Đang tải danh sách ván cờ đã lưu…</p>
+                {Array.from({ length: 3 }, (_, i) => (
+                  <div
+                    key={i}
+                    aria-hidden="true"
+                    className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3"
+                  >
+                    <div className="space-y-2 flex-1">
+                      <span className="xq-skeleton block h-3.5 w-36" />
+                      <span className="xq-skeleton block h-3 w-40" />
+                    </div>
+                    <span className="xq-skeleton block h-11 w-20 rounded-lg shrink-0" />
+                  </div>
+                ))}
               </div>
-            ) : savedGames.length === 0 ? (
-              <div className="py-12 text-center text-xs space-y-2 text-[var(--text-secondary)]">
+            ) : savedGames.length === 0 && !savedError ? (
+              <div className="py-10 px-4 text-center space-y-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
                 <Bookmark className="w-8 h-8 mx-auto text-[var(--text-muted)]" aria-hidden="true" />
-                <p className="font-semibold">Chưa có ván cờ nào được lưu.</p>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Trong khi chơi, bạn có thể bấm &quot;Lưu ván cờ&quot; để tiếp tục sau.
-                </p>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
+                    Chưa có ván cờ nào được lưu
+                  </p>
+                  <p className="text-[13px] text-[var(--text-secondary)]">
+                    Lưu lại thế cờ đang dở để tiếp tục nghiên cứu hoặc thi đấu bất cứ lúc nào.
+                  </p>
+                </div>
+                {onSaveCurrentGame && (
+                  <button
+                    type="button"
+                    onClick={() => onSaveCurrentGame()}
+                    className="ui-ease min-h-[44px] px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-sm font-bold inline-flex items-center gap-1.5 transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                  >
+                    <Bookmark className="w-4 h-4" aria-hidden="true" />
+                    <span>Lưu ván hiện tại</span>
+                  </button>
+                )}
               </div>
             ) : (
               savedGames.map((game) => {
@@ -600,11 +672,11 @@ export function UserProfileDrawer({
                 return (
                   <div
                     key={game.id}
-                    className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] hover:border-[var(--border-strong)] transition-all flex items-center justify-between gap-3"
+                    className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] hover:border-[var(--border-strong)] transition-[border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold truncate text-[var(--text-primary)]">{game.name}</p>
-                      <div className="flex items-center gap-2 text-xs mt-0.5 text-[var(--text-muted)]">
+                      <p className="text-sm font-semibold truncate text-[var(--text-primary)]">{game.name}</p>
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] mt-0.5 text-[var(--text-muted)] tabular-nums">
                         <span>Lượt: Bên {game.turn === 'r' ? 'Đỏ' : 'Đen'}</span>
                         <span>·</span>
                         <span>{dateStr}</span>
@@ -620,14 +692,14 @@ export function UserProfileDrawer({
                               setConfirmDeleteId(null);
                               void handleDeleteSaved(game.id);
                             }}
-                            className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-bold transition-colors"
+                            className="ui-ease min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--text-danger-strong)] hover:opacity-90 text-[var(--text-inverse)] text-[13px] font-bold transition-[opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                           >
                             Xóa?
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-xs font-semibold transition-colors"
+                            className="ui-ease min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-semibold transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                           >
                             Hủy
                           </button>
@@ -641,10 +713,10 @@ export function UserProfileDrawer({
                                 onResumeGame(game);
                                 onClose();
                               }}
-                              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-bold flex items-center gap-1 transition-colors shadow-xs"
+                              className="ui-ease min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold flex items-center gap-1.5 transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                               title="Tiếp tục chơi ván này"
                             >
-                              <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                              <Play className="w-3.5 h-3.5 fill-current translate-x-px" aria-hidden="true" />
                               <span>Tiếp tục</span>
                             </button>
                           )}
@@ -652,7 +724,7 @@ export function UserProfileDrawer({
                             type="button"
                             onClick={() => setConfirmDeleteId(game.id)}
                             aria-label={`Xóa ván cờ ${game.name}`}
-                            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-danger)] hover:bg-[var(--bg-surface-active)] transition-colors"
+                            className="ui-ease min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-danger)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                             title="Xóa ván cờ"
                           >
                             <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -669,9 +741,9 @@ export function UserProfileDrawer({
       </div>
 
       {profile && (
-        <div className="p-4 border-t border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between">
-          <span className="text-xs text-[var(--text-secondary)] font-medium truncate pr-2">
-            {profile.isAnonymous ? 'Tài khoản Khách' : profile.email || 'Kỳ thủ'}
+        <div className="p-4 border-t border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3 shrink-0">
+          <span className="text-[13px] text-[var(--text-secondary)] font-medium truncate">
+            {profile.isAnonymous ? 'Tài khoản khách' : profile.email || 'Kỳ thủ'}
           </span>
           <button
             type="button"
@@ -679,14 +751,10 @@ export function UserProfileDrawer({
               onSignOut();
               onClose();
             }}
-            className={`px-3 py-2 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition-all shrink-0 ${
-              isDark
-                ? 'border-red-500/60 bg-red-950/60 hover:bg-red-900/70 text-red-200'
-                : 'border-red-300 bg-red-50 hover:bg-red-100 text-[#991B1B] shadow-xs'
-            }`}
+            className="ui-ease min-h-[44px] px-3.5 py-2 rounded-lg border border-[var(--text-danger-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-danger)] text-[13px] font-semibold flex items-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] shrink-0"
           >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Đăng Xuất</span>
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+            <span>Đăng xuất</span>
           </button>
         </div>
       )}

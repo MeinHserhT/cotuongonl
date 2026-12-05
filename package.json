@@ -1,5 +1,5 @@
 {
-  "name": "ai-studio-applet",
+  "name": "cotuongonl",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,6 +9,7 @@
     "start:ws": "NODE_ENV=production tsx server/ws-server.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"**/*.test.ts\"",
     "clean": "next clean"
   },
   "dependencies": {

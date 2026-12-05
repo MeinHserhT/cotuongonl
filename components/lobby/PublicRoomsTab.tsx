@@ -4,7 +4,7 @@ import React from 'react';
 import { Eye, RefreshCw, Users } from 'lucide-react';
 import type { PublicRoomSummary } from '@/lib/multiplayer-types';
 
-interface PublicRoomsTabProps {
+export interface PublicRoomsTabProps {
   publicRooms: PublicRoomSummary[];
   isLoadingRooms: boolean;
   isJoining: boolean;
@@ -23,22 +23,22 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] gap-2">
-        <span>Phòng đang mở</span>
+      <div className="flex items-center justify-between text-[13px] text-[var(--text-secondary)] gap-2">
+        <span className="font-semibold text-[var(--text-primary)]">Phòng đang mở</span>
         <button
           type="button"
           onClick={onRefreshRooms}
           disabled={isLoadingRooms}
-          className="min-h-[44px] px-2 flex items-center gap-1 text-[var(--text-accent)] hover:underline font-semibold disabled:opacity-50 shrink-0"
+          className="ui-ease min-h-[44px] px-2 flex items-center gap-1.5 text-[var(--text-accent)] hover:underline font-semibold disabled:opacity-50 shrink-0"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoadingRooms ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <RefreshCw className={`w-4 h-4 ${isLoadingRooms ? 'animate-spin' : ''}`} aria-hidden="true" />
           <span>Làm mới</span>
         </button>
       </div>
 
       {isLoadingRooms ? (
         <div className="space-y-2.5" role="status" aria-live="polite">
-          <span className="sr-only">Đang tải danh sách phòng…</span>
+          <p className="text-[13px] text-[var(--text-muted)]">Đang tải danh sách phòng…</p>
           {Array.from({ length: 3 }, (_, i) => (
             <div
               key={i}
@@ -60,24 +60,24 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
             return (
               <div
                 key={room.roomCode}
-                className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] hover:border-[var(--border-strong)] transition-colors flex items-center justify-between gap-3"
+                className="p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] hover:border-[var(--border-strong)] transition-[border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-between gap-3"
               >
                 <div className="space-y-1 min-w-0">
-                  <div className="flex items-center flex-wrap gap-1.5">
-                    <span className="font-bold text-sm truncate text-[var(--text-primary)]">
+                  <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
+                    <span className="font-semibold text-sm truncate text-[var(--text-primary)]">
                       {room.hostName}
                     </span>
-                    <span className="text-xs tabular-nums text-[var(--text-secondary)]">
+                    <span className="text-[13px] tabular-nums text-[var(--text-secondary)]">
                       {room.hostElo} Elo
                     </span>
                     {room.isRanked && (
-                      <span className="text-[11px] px-1.5 py-0.5 rounded border border-[var(--border-strong)] text-[var(--text-accent)] font-semibold">
-                        Xếp hạng
+                      <span className="text-[13px] font-semibold text-[var(--text-accent)]">
+                        · Xếp hạng
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center flex-wrap gap-2 text-xs text-[var(--text-muted)]">
-                    <span className="tabular-nums">
+                  <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[13px] text-[var(--text-muted)] tabular-nums">
+                    <span>
                       {room.variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'} · 15 phút · 60s/nước
                     </span>
                     <span>·</span>
@@ -99,7 +99,7 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
                       type="button"
                       disabled={isJoining}
                       onClick={() => onJoinPublicRoom(room.roomCode, false)}
-                      className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors shadow-sm disabled:opacity-50"
+                      className="ui-ease min-h-[44px] py-2 px-3.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[13px] transition-[background-color,color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] disabled:opacity-50"
                     >
                       Vào chơi
                     </button>
@@ -109,10 +109,10 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
                     disabled={isJoining}
                     onClick={() => onJoinPublicRoom(room.roomCode, true)}
                     aria-label={`Xem trận đấu của ${room.hostName}`}
-                    className="min-h-[44px] min-w-[44px] py-2 px-2.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
+                    className="ui-ease min-h-[44px] min-w-[44px] py-2 px-3 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-[color,background-color,border-color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] disabled:opacity-50"
                     title="Vào xem trận đấu với tư cách khán giả"
                   >
-                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span className="hidden sm:inline">Xem</span>
                   </button>
                 </div>
@@ -121,22 +121,22 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
           })}
         </div>
       ) : (
-        <div className="py-10 flex flex-col items-center justify-center text-center space-y-3">
-          <div className="w-12 h-12 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] flex items-center justify-center">
+        <div className="py-10 px-4 flex flex-col items-center justify-center text-center space-y-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
+          <div className="w-12 h-12 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] flex items-center justify-center">
             <Users className="w-6 h-6" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <p className="text-sm font-bold text-[var(--text-primary)]">Chưa có phòng nào đang mở</p>
-            <p className="text-xs max-w-xs text-[var(--text-secondary)]">
-              Tạo phòng mới hoặc vào hàng chờ xếp hạng.
+            <p className="text-sm font-semibold text-[var(--text-primary)]">Chưa có phòng nào đang mở</p>
+            <p className="text-[13px] max-w-xs text-[var(--text-secondary)]">
+              Tạo phòng mới để mời bạn bè hoặc chuyển sang tab Xếp hạng để ghép cặp tự động.
             </p>
           </div>
           <button
             type="button"
             onClick={onSwitchToCreate}
-            className="min-h-[44px] py-2 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)] text-xs font-bold transition-colors hover:bg-[var(--bg-surface-subtle)]"
+            className="ui-ease min-h-[44px] py-2 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-accent)] text-sm font-semibold transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] hover:bg-[var(--bg-surface-active)]"
           >
-            Tạo phòng
+            Tạo phòng mới
           </button>
         </div>
       )}

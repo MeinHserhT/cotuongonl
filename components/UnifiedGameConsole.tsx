@@ -13,6 +13,7 @@ import {
 import { MoveRecord, getRankTier } from '@/lib/xiangqi-types';
 import type { ChatMessage } from '@/lib/multiplayer-types';
 import { useSlideDirection } from '@/hooks/useSlideDirection';
+import { ModalShell } from '@/components/ui/ModalShell';
 
 export interface UnifiedGameConsoleProps {
   isOpen: boolean;
@@ -37,6 +38,11 @@ export interface UnifiedGameConsoleProps {
   glassSurface?: boolean;
 }
 
+const QUICK_GREETINGS = [
+  'Chào bạn, chúc ván cờ vui vẻ!',
+  'Nước đi hay quá!'
+] as const;
+
 export function UnifiedGameConsole({
   isOpen,
   activeTab,
@@ -56,8 +62,7 @@ export function UnifiedGameConsole({
   onSendMessage,
   spectatorCount = 0,
   roomCode,
-  colorMode = 'dark',
-  glassSurface = false
+  colorMode = 'dark'
 }: UnifiedGameConsoleProps) {
   const isDark = colorMode !== 'light';
   const resolvedTab: 'moves' | 'chat' = isOnlineGame ? activeTab : 'moves';
@@ -66,6 +71,8 @@ export function UnifiedGameConsole({
   const [chatInput, setChatInput] = useState('');
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const movesEndRef = useRef<HTMLDivElement | null>(null);
+  const movesTabRef = useRef<HTMLButtonElement | null>(null);
+  const chatTabRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (isOpen && resolvedTab === 'chat' && chatMessages.length > 0) {
@@ -105,6 +112,27 @@ export function UnifiedGameConsole({
     setChatInput('');
   };
 
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const nextTab: 'moves' | 'chat' = resolvedTab === 'moves' ? 'chat' : 'moves';
+      onChangeTab(nextTab);
+      if (nextTab === 'chat') {
+        chatTabRef.current?.focus({ preventScroll: true });
+      } else {
+        movesTabRef.current?.focus({ preventScroll: true });
+      }
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      onChangeTab('moves');
+      movesTabRef.current?.focus({ preventScroll: true });
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      onChangeTab('chat');
+      chatTabRef.current?.focus({ preventScroll: true });
+    }
+  };
+
   const canStepPrev = moveHistory.length > 0 && currentIndex > 0;
   const canStepNext =
     moveHistory.length > 0 && inspectMoveIndex !== null && inspectMoveIndex < moveHistory.length - 1;
@@ -123,73 +151,75 @@ export function UnifiedGameConsole({
     }
   };
 
-  const surfaceClass = glassSurface
-    ? isDark
-      ? 'border-[#4A3A2B]/80 bg-[#1B1510]/92 backdrop-blur-md shadow-[0_12px_34px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.06)]'
-      : 'border-[#B9D1C9]/85 bg-white/92 backdrop-blur-md shadow-[0_12px_30px_rgba(12,48,38,0.18),inset_0_1px_0_rgba(255,255,255,0.65)]'
-    : `border-[var(--border-default)] bg-[var(--bg-surface)] ${!isDark ? 'shadow-lg' : 'shadow-2xl'}`;
+  const controlTransition =
+    'ui-ease transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out-smooth)]';
 
   return (
-    <>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      variant="drawer"
+      ariaLabel={resolvedTab === 'chat' ? 'Trò chuyện phòng đấu' : 'Biên bản ván đấu'}
+      backdropClassName="bg-black/50"
+      panelClassName="p-2 sm:p-3 flex flex-col"
+      panelStyle={{ maxWidth: 'min(92vw, 396px)' }}
+    >
       <div
-        aria-hidden="true"
-        onClick={onClose}
-        className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] xq-modal-backdrop"
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={resolvedTab === 'chat' ? 'Trò chuyện phòng đấu' : 'Biên bản ván đấu'}
-        className="fixed top-0 bottom-0 right-0 z-50 w-[min(92vw,380px)] p-2 sm:p-3 flex flex-col xq-drawer-panel"
+        data-pond-solid="true"
+        className="w-full h-full min-h-0 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-surface)] text-[var(--text-primary)] flex flex-col select-none overflow-hidden"
       >
-        <div
-          data-pond-solid="true"
-          className={`w-full h-full min-h-0 rounded-xl border text-[var(--text-primary)] flex flex-col select-none overflow-hidden ${surfaceClass}`}
-        >
-          {/* Drawer Header */}
           <div className="px-3 py-2 border-b border-[var(--border-default)] flex items-center justify-between shrink-0 gap-2">
             {!isOnlineGame ? (
               <div className="flex items-center gap-2 min-w-0">
                 <FileText className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
                 <h2 className="text-sm font-bold text-[var(--text-primary)] truncate">Biên bản</h2>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-mono tabular-nums font-semibold border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] shrink-0">
-                  {moveHistory.length} nước
+                <span className="text-[13px] tabular-nums font-medium text-[var(--text-secondary)] shrink-0">
+                  · {moveHistory.length} nước
                 </span>
               </div>
             ) : (
               <div
                 role="tablist"
                 aria-label="Mục biên bản và trò chuyện"
-                className="flex items-center p-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-xs font-semibold"
+                className="flex items-center p-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[13px] font-semibold"
               >
                 <button
+                  ref={movesTabRef}
+                  id="console-tab-moves"
                   type="button"
                   role="tab"
+                  tabIndex={resolvedTab === 'moves' ? 0 : -1}
                   aria-selected={resolvedTab === 'moves'}
+                  aria-controls="console-panel-moves"
+                  onKeyDown={handleTabKeyDown}
                   onClick={() => onChangeTab('moves')}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  className={`min-h-[44px] px-3 py-1.5 rounded-md flex items-center gap-1.5 whitespace-nowrap shrink-0 ${controlTransition} ${
                     resolvedTab === 'moves'
-                      ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
+                      ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Biên bản</span>
                 </button>
 
                 <button
+                  ref={chatTabRef}
+                  id="console-tab-chat"
                   type="button"
                   role="tab"
+                  tabIndex={resolvedTab === 'chat' ? 0 : -1}
                   aria-selected={resolvedTab === 'chat'}
+                  aria-controls="console-panel-chat"
+                  onKeyDown={handleTabKeyDown}
                   onClick={() => onChangeTab('chat')}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  className={`min-h-[44px] px-3 py-1.5 rounded-md flex items-center gap-1.5 whitespace-nowrap shrink-0 ${controlTransition} ${
                     resolvedTab === 'chat'
-                      ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
+                      ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <MessageSquare className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Chat</span>
                 </button>
               </div>
@@ -198,31 +228,35 @@ export function UnifiedGameConsole({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Đóng"
+              aria-label="Đóng bảng biên bản và trò chuyện"
               title="Đóng (Esc)"
-              className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors flex items-center justify-center shrink-0"
+              className={`min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] flex items-center justify-center shrink-0 ${controlTransition}`}
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
 
-          {/* Drawer Content */}
           <div
             key={resolvedTab}
             className={`flex-1 min-h-0 flex flex-col p-3 sm:p-3.5 overflow-hidden ${slideClass}`}
           >
             {resolvedTab === 'moves' && (
-              <div className="flex-1 min-h-0 flex flex-col gap-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="font-semibold text-[var(--text-primary)] whitespace-nowrap">
+              <div
+                id="console-panel-moves"
+                role={isOnlineGame ? 'tabpanel' : undefined}
+                aria-labelledby={isOnlineGame ? 'console-tab-moves' : undefined}
+                className="flex-1 min-h-0 flex flex-col gap-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-semibold text-[var(--text-primary)] whitespace-nowrap tabular-nums">
                       Lịch sử ({moveHistory.length} nước)
                     </span>
                     {inspectMoveIndex !== null && (
                       <button
                         type="button"
                         onClick={onExitInspect}
-                        className="min-h-[36px] text-xs px-2.5 py-1 rounded-lg font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] transition-colors whitespace-nowrap"
+                        className={`min-h-[44px] text-[13px] px-3 py-1.5 rounded-lg font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] whitespace-nowrap ${controlTransition}`}
                       >
                         Về hiện tại
                       </button>
@@ -235,8 +269,8 @@ export function UnifiedGameConsole({
                       onClick={handleStepPrev}
                       disabled={!canStepPrev}
                       aria-label="Xem nước đi trước (Mũi tên trái)"
-                      title="Nước trước (←)"
-                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] disabled:opacity-40 transition-colors"
+                      title="Nước trước (Mũi tên trái)"
+                      className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] disabled:opacity-40 ${controlTransition}`}
                     >
                       <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -245,20 +279,24 @@ export function UnifiedGameConsole({
                       onClick={handleStepNext}
                       disabled={!canStepNext && inspectMoveIndex === null}
                       aria-label="Xem nước đi tiếp theo (Mũi tên phải)"
-                      title="Nước sau (→)"
-                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] disabled:opacity-40 transition-colors"
+                      title="Nước sau (Mũi tên phải)"
+                      className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] disabled:opacity-40 ${controlTransition}`}
                     >
                       <ChevronRight className="w-4 h-4" aria-hidden="true" />
                     </button>
 
-                    <div className="flex items-center rounded-lg p-0.5 text-[11px] border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
+                    <div
+                      role="group"
+                      aria-label="Kiểu ký hiệu nước đi"
+                      className="flex items-center rounded-lg p-0.5 text-[13px] border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+                    >
                       <button
                         type="button"
                         aria-pressed={notationMode === 'full'}
                         onClick={() => setNotationMode('full')}
-                        className={`min-h-[36px] px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                        className={`min-h-[44px] px-2.5 py-1 rounded-md font-medium whitespace-nowrap ${controlTransition} ${
                           notationMode === 'full'
-                            ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
+                            ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold'
                             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
@@ -268,9 +306,9 @@ export function UnifiedGameConsole({
                         type="button"
                         aria-pressed={notationMode === 'short'}
                         onClick={() => setNotationMode('short')}
-                        className={`min-h-[36px] px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                        className={`min-h-[44px] px-2.5 py-1 rounded-md font-medium whitespace-nowrap ${controlTransition} ${
                           notationMode === 'short'
-                            ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
+                            ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold'
                             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
@@ -282,33 +320,40 @@ export function UnifiedGameConsole({
                       type="button"
                       onClick={onCopyFen}
                       aria-label={copiedFen ? 'Đã sao chép chuỗi FEN' : 'Sao chép chuỗi FEN'}
-                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+                      className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] ${controlTransition}`}
                       title="Sao chép FEN"
                     >
                       {copiedFen ? (
-                        <Check className="xq-pop w-3.5 h-3.5 text-[var(--text-success)]" aria-hidden="true" />
+                        <Check className="xq-pop w-4 h-4 text-[var(--text-success)]" aria-hidden="true" />
                       ) : (
-                        <Copy className="w-3.5 h-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
+                        <Copy className="w-4 h-4 text-[var(--text-secondary)]" aria-hidden="true" />
                       )}
                     </button>
                   </div>
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-1.5 font-mono tabular-nums text-xs divide-y divide-[var(--border-subtle)] scrollbar-thin">
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-1.5 tabular-nums text-[13px] divide-y divide-[var(--border-subtle)] scrollbar-thin">
                   {pairedMoves.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center p-4 text-center gap-2">
-                      <div className="text-xs font-sans font-semibold text-[var(--text-primary)]">
+                    <div className="h-full flex flex-col items-center justify-center p-5 text-center gap-3">
+                      <div className="text-sm font-semibold text-[var(--text-primary)]">
                         {variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}
                         <span aria-hidden="true"> · </span>
-                        <span className="font-mono tabular-nums">
+                        <span className="tabular-nums">
                           {variant === 'jieqi' ? eloJq : eloStd} Elo
                         </span>
                         <span aria-hidden="true"> · </span>
                         <span>{variant === 'jieqi' ? tierJq.tier : tierStd.tier}</span>
                       </div>
-                      <p className="text-xs font-sans text-[var(--text-secondary)]">
-                        Chưa có nước đi nào. Chọn quân cờ trên bàn để khai cuộc.
+                      <p className="text-[13px] text-[var(--text-secondary)] max-w-[30ch] leading-relaxed">
+                        Ván đấu chưa có nước đi nào được ghi lại. Hãy chọn một quân cờ trên bàn để đi nước khai cuộc đầu tiên.
                       </p>
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className={`min-h-[44px] px-4 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-semibold ${controlTransition}`}
+                      >
+                        Quay lại bàn cờ
+                      </button>
                     </div>
                   ) : (
                     <>
@@ -321,20 +366,20 @@ export function UnifiedGameConsole({
                         return (
                           <div
                             key={pair.index}
-                            className="flex items-center py-1 px-2 hover:bg-[var(--bg-surface)]"
+                            className="flex items-center py-0.5 px-1.5 hover:bg-[var(--bg-surface)]"
                           >
-                            <span className="w-8 shrink-0 text-xs tabular-nums text-[var(--text-muted)]">
+                            <span className="w-8 shrink-0 text-[13px] tabular-nums text-[var(--text-muted)]">
                               {pair.index}.
                             </span>
 
                             <button
                               type="button"
                               onClick={() => onSelectMove(redIdx)}
-                              className={`flex-1 min-h-[34px] text-left px-2 py-1 rounded transition-colors truncate ${
+                              className={`flex-1 min-h-[44px] text-left px-2 py-1 rounded-md truncate ${controlTransition} ${
                                 isRedActive
                                   ? isDark
-                                    ? 'bg-red-950/70 text-red-200 font-semibold'
-                                    : 'bg-red-100 text-[#991B1B] font-semibold'
+                                    ? 'bg-[#3A1919] text-[#FCA5A5] font-semibold'
+                                    : 'bg-[#FEE2E2] text-[#991B1B] font-semibold'
                                   : 'text-[var(--text-danger)] hover:bg-[var(--bg-surface-active)]'
                               }`}
                             >
@@ -349,7 +394,7 @@ export function UnifiedGameConsole({
                               type="button"
                               onClick={() => pair.black && onSelectMove(blackIdx)}
                               disabled={!pair.black}
-                              className={`flex-1 min-h-[34px] text-left px-2 py-1 rounded transition-colors truncate ${
+                              className={`flex-1 min-h-[44px] text-left px-2 py-1 rounded-md truncate ${controlTransition} ${
                                 pair.black
                                   ? isBlackActive
                                     ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold'
@@ -374,37 +419,58 @@ export function UnifiedGameConsole({
             )}
 
             {resolvedTab === 'chat' && isOnlineGame && (
-              <div className="flex-1 min-h-0 flex flex-col gap-2">
+              <div
+                id="console-panel-chat"
+                role="tabpanel"
+                aria-labelledby="console-tab-chat"
+                className="flex-1 min-h-0 flex flex-col gap-2"
+              >
                 {(roomCode || spectatorCount > 0) && (
-                  <div className="px-2.5 py-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center gap-2 text-xs shrink-0">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
-                    <div className="min-w-0 truncate">
-                      <span className="font-semibold text-[var(--text-primary)]">
-                        {roomCode ? `Phòng #${roomCode}` : 'Phòng trực tuyến'}
+                  <div className="px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-2 text-[13px] shrink-0">
+                    <span className="font-semibold text-[var(--text-primary)] truncate tabular-nums">
+                      {roomCode ? `Phòng #${roomCode}` : 'Phòng trực tuyến'}
+                    </span>
+                    {spectatorCount > 0 && (
+                      <span className="text-[var(--text-secondary)] shrink-0">
+                        Khán giả: <span className="tabular-nums font-semibold">{spectatorCount}</span>
                       </span>
-                      {spectatorCount > 0 && (
-                        <span className="text-[var(--text-secondary)]">
-                          {' '}
-                          · Khán giả: <span className="tabular-nums font-medium">{spectatorCount}</span>
-                        </span>
-                      )}
-                    </div>
+                    )}
                   </div>
                 )}
 
-                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-2.5 space-y-2 text-xs scrollbar-thin select-text">
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-3 space-y-2.5 text-sm scrollbar-thin select-text">
                   {chatMessages.length === 0 ? (
-                    <div className="h-full flex items-center justify-center text-xs text-center p-3 text-[var(--text-secondary)]">
-                      Chưa có tin nhắn trong phòng. Hãy gửi lời chào đến đối thủ.
+                    <div className="h-full flex flex-col items-center justify-center text-center p-4 gap-3">
+                      <p className="text-[13px] text-[var(--text-secondary)] max-w-[30ch] leading-relaxed">
+                        {onSendMessage
+                          ? 'Phòng đấu chưa có tin nhắn nào. Hãy nhập lời chào ở ô bên dưới hoặc chọn câu chào nhanh.'
+                          : 'Phòng đấu hiện chưa có tin nhắn nào và tính năng trò chuyện đang tạm khóa.'}
+                      </p>
+                      {onSendMessage && (
+                        <div className="flex flex-col w-full gap-1.5">
+                          {QUICK_GREETINGS.map((greeting) => (
+                            <button
+                              key={greeting}
+                              type="button"
+                              onClick={() => onSendMessage(greeting, true)}
+                              className={`min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-medium ${controlTransition}`}
+                            >
+                              {greeting}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <>
                       {chatMessages.map((msg) => (
-                        <div key={msg.id} className="flex flex-col text-xs">
-                          <span className="font-semibold text-[11px] text-[var(--text-accent)]">
+                        <div key={msg.id} className="flex flex-col gap-0.5">
+                          <span className="font-semibold text-[13px] text-[var(--text-accent)]">
                             {msg.senderName}
                           </span>
-                          <span className="text-[var(--text-primary)] break-words">{msg.text}</span>
+                          <span className="text-sm text-[var(--text-primary)] break-words leading-snug">
+                            {msg.text}
+                          </span>
                         </div>
                       ))}
                       <div ref={chatEndRef} />
@@ -412,7 +478,7 @@ export function UnifiedGameConsole({
                   )}
                 </div>
 
-                <form onSubmit={handleSendChat} className="flex gap-1.5 pt-1 shrink-0">
+                <form onSubmit={handleSendChat} className="flex gap-2 pt-1 shrink-0">
                   <label htmlFor="room-chat-input" className="sr-only">
                     Tin nhắn phòng đấu
                   </label>
@@ -421,13 +487,14 @@ export function UnifiedGameConsole({
                     type="text"
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
+                    disabled={!onSendMessage}
                     placeholder="Nhập tin nhắn..."
-                    className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] text-xs"
+                    className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] text-sm disabled:opacity-50"
                   />
                   <button
                     type="submit"
                     disabled={!chatInput.trim() || !onSendMessage}
-                    className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors whitespace-nowrap disabled:opacity-45"
+                    className={`min-h-[44px] px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm whitespace-nowrap disabled:opacity-45 ${controlTransition}`}
                   >
                     Gửi
                   </button>
@@ -435,8 +502,7 @@ export function UnifiedGameConsole({
               </div>
             )}
           </div>
-        </div>
       </div>
-    </>
+    </ModalShell>
   );
 }

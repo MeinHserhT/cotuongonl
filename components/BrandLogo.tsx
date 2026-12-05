@@ -15,11 +15,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = React.memo(({ className = 'w-
       className={`shrink-0 select-none ${className}`}
       aria-hidden="true"
     >
-      {/* Simple Circular Brown Disc */}
       <circle cx="32" cy="32" r="30" fill="#5C3A21" stroke="#C89D66" strokeWidth="2.5" />
       <circle cx="32" cy="32" r="25.5" stroke="#A67B4B" strokeWidth="1" strokeOpacity="0.55" />
-
-      {/* Character 將 */}
       <text
         x="32"
         y="34"

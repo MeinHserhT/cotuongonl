@@ -14,12 +14,23 @@ import {
 import { OPENING_CATALOG, OpeningInfo } from '@/lib/xiangqi-openings';
 import { ModalShell } from './ui/ModalShell';
 
-interface OpeningBookModalProps {
+export interface OpeningBookModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedOpening?: OpeningInfo | null;
   onSelectOpeningForNewGame?: (openingId: string) => void;
 }
+
+const CATEGORY_TABS: Array<{
+  id: 'all' | 'attack' | 'defense' | 'tactical';
+  label: string;
+  icon?: typeof Flame;
+}> = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'attack', label: 'Tấn công', icon: Flame },
+  { id: 'defense', label: 'Phòng thủ', icon: Shield },
+  { id: 'tactical', label: 'Chiến thuật', icon: Swords },
+];
 
 export function OpeningBookModal({
   isOpen,
@@ -30,9 +41,6 @@ export function OpeningBookModal({
   const openingsList = Object.values(OPENING_CATALOG);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'attack' | 'defense' | 'tactical'>('all');
-
-  const selected: OpeningInfo =
-    (selectedId ? OPENING_CATALOG[selectedId] : null) || initialOpening || openingsList[0];
 
   const filteredOpenings = openingsList.filter(op => {
     if (categoryFilter === 'attack') {
@@ -47,21 +55,22 @@ export function OpeningBookModal({
     return true;
   });
 
+  const selected: OpeningInfo | undefined =
+    (selectedId ? OPENING_CATALOG[selectedId] : null) || initialOpening || filteredOpenings[0] || openingsList[0];
+
   return (
     <ModalShell
       isOpen={isOpen}
       onClose={onClose}
       size="2xl"
       titleId="opening-book-title"
-      panelClassName="max-h-[82dvh] flex flex-col bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl shadow-2xl text-[var(--text-primary)]"
+      panelClassName="max-h-[85dvh] flex flex-col bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
     >
-      <div className="flex items-center justify-between px-4 py-3 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-default)]">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center text-[var(--text-inverse)] shadow-sm">
-            <BookOpen className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <h2 id="opening-book-title" className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
-            Cẩm Nang Khai Cuộc
+      <div className="flex items-center justify-between px-4 py-3 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-default)] shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <BookOpen className="w-5 h-5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+          <h2 id="opening-book-title" className="font-heading text-base sm:text-lg font-semibold text-[var(--text-primary)] truncate">
+            Cẩm nang khai cuộc
           </h2>
         </div>
 
@@ -69,185 +78,176 @@ export function OpeningBookModal({
           type="button"
           onClick={onClose}
           aria-label="Đóng cẩm nang khai cuộc"
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors"
+          className="ui-ease min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] shrink-0"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div
-        role="tablist"
-        aria-label="Phân loại khai cuộc"
-        className="flex items-center gap-2 px-4 sm:px-6 py-2 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-default)] overflow-x-auto scrollbar-none text-xs"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={categoryFilter === 'all'}
-          onClick={() => setCategoryFilter('all')}
-          className={`min-h-[44px] px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
-            categoryFilter === 'all'
-              ? 'bg-[var(--accent)] text-[var(--text-inverse)] font-bold shadow-xs'
-              : 'bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-active)]'
-          }`}
+      <div className="px-4 py-2.5 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-default)] shrink-0">
+        <div
+          role="tablist"
+          aria-label="Phân loại khai cuộc"
+          className="flex items-center gap-1 p-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-x-auto scrollbar-none"
         >
-          Tất cả thế cờ ({openingsList.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={categoryFilter === 'attack'}
-          onClick={() => setCategoryFilter('attack')}
-          className={`min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
-            categoryFilter === 'attack'
-              ? 'bg-[var(--accent)] text-[var(--text-inverse)] font-bold shadow-xs'
-              : 'bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-active)]'
-          }`}
-        >
-          <Flame className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Tấn công (Pháo Đầu, Nghịch Pháo...)</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={categoryFilter === 'defense'}
-          onClick={() => setCategoryFilter('defense')}
-          className={`min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
-            categoryFilter === 'defense'
-              ? 'bg-[var(--accent)] text-[var(--text-inverse)] font-bold shadow-xs'
-              : 'bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-active)]'
-          }`}
-        >
-          <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Phòng thủ (Bình Phong, Phản Cung...)</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={categoryFilter === 'tactical'}
-          onClick={() => setCategoryFilter('tactical')}
-          className={`min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
-            categoryFilter === 'tactical'
-              ? 'bg-[var(--accent)] text-[var(--text-inverse)] font-bold shadow-xs'
-              : 'bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-active)]'
-          }`}
-        >
-          <Swords className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Chiến thuật (Tiên Nhân, Phi Tượng...)</span>
-        </button>
-      </div>
-
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
-        <div className="w-full md:w-72 lg:w-80 border-b md:border-b-0 md:border-r border-[var(--border-default)] overflow-y-auto max-h-56 md:max-h-none shrink-0 p-2 sm:p-3 space-y-1.5 bg-[var(--bg-surface-subtle)]">
-          {filteredOpenings.map(op => {
-            const isSelected = selected.id === op.id;
+          {CATEGORY_TABS.map((cat) => {
+            const Icon = cat.icon;
+            const isSelected = categoryFilter === cat.id;
             return (
               <button
-                key={op.id}
+                key={cat.id}
                 type="button"
-                aria-pressed={isSelected}
-                onClick={() => setSelectedId(op.id)}
-                className={`w-full text-left p-2.5 rounded-xl transition-all flex items-center justify-between group ${
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setCategoryFilter(cat.id)}
+                className={`ui-ease min-h-[44px] flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border text-[13px] font-semibold transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] shrink-0 whitespace-nowrap ${
                   isSelected
-                    ? 'bg-[var(--bg-surface-active)] border border-[var(--border-strong)] shadow-sm text-[var(--text-primary)]'
-                    : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] border border-[var(--border-default)] text-[var(--text-secondary)]'
+                    ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
+                    : 'border-transparent bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
                 }`}
               >
-                <div className="min-w-0 pr-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-xs truncate text-[var(--text-primary)]">
-                      {op.nameVn}
-                    </span>
-                    <span className="text-[11px] text-[var(--text-accent)] font-mono">
-                      {op.nameCn}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
-                    {op.tagline}
-                  </p>
-                </div>
-                <ChevronRight
-                  aria-hidden="true"
-                  className={`w-4 h-4 shrink-0 transition-transform ${
-                    isSelected ? 'text-[var(--text-accent)] translate-x-0.5' : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
-                  }`}
-                />
+                {Icon && <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                <span>
+                  {cat.id === 'all' ? `${cat.label} (${openingsList.length})` : cat.label}
+                </span>
               </button>
             );
           })}
         </div>
+      </div>
 
-        <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3 bg-[var(--bg-surface)]">
-          <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-default)] relative overflow-hidden">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
-                    {selected.nameVn}
-                  </h3>
-                  <span className="text-xs font-semibold text-[var(--text-accent)] font-serif">
-                    ({selected.nameCn})
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
+        <div
+          role="listbox"
+          aria-label="Danh sách thế cờ khai cuộc"
+          className="w-full md:w-72 lg:w-80 border-b md:border-b-0 md:border-r border-[var(--border-default)] overflow-y-auto max-h-56 md:max-h-none shrink-0 p-2 sm:p-3 space-y-1.5 bg-[var(--bg-surface-subtle)]"
+        >
+          {filteredOpenings.length === 0 ? (
+            <div className="py-8 px-3 text-center space-y-2.5">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                Không có thế cờ trong nhóm này
+              </p>
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('all')}
+                className="ui-ease min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-accent)] text-[13px] font-semibold hover:bg-[var(--bg-surface-active)] transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+              >
+                Xem tất cả thế cờ
+              </button>
+            </div>
+          ) : (
+            filteredOpenings.map(op => {
+              const isSelected = selected?.id === op.id;
+              return (
+                <button
+                  key={op.id}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  onClick={() => setSelectedId(op.id)}
+                  className={`ui-ease w-full min-h-[44px] text-left p-2.5 rounded-lg border transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-between group ${
+                    isSelected
+                      ? 'bg-[var(--bg-surface-active)] border-[var(--border-strong)] text-[var(--text-primary)]'
+                      : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] border-transparent text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <div className="min-w-0 pr-2">
+                    <div className="flex items-baseline gap-1.5 min-w-0">
+                      <span className="font-semibold text-sm truncate text-[var(--text-primary)]">
+                        {op.nameVn}
+                      </span>
+                      <span className="text-[13px] text-[var(--text-accent)] font-serif shrink-0">
+                        {op.nameCn}
+                      </span>
+                    </div>
+                    <p className="text-[13px] text-[var(--text-muted)] truncate mt-0.5">
+                      {op.tagline}
+                    </p>
+                  </div>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className={`ui-ease w-4 h-4 shrink-0 transition-[transform,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
+                      isSelected ? 'text-[var(--text-accent)] translate-x-0.5' : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
+                    }`}
+                  />
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        {selected && (
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-[var(--bg-surface)]">
+            <div className="divide-y divide-[var(--border-default)] max-w-[65ch]">
+              <div className="pb-4 space-y-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <h3 className="font-heading text-lg font-bold text-[var(--text-primary)]">
+                      {selected.nameVn}
+                    </h3>
+                    <span className="text-sm font-serif font-medium text-[var(--text-accent)]">
+                      ({selected.nameCn})
+                    </span>
+                  </div>
+                  <span className="text-[13px] font-semibold text-[var(--text-accent)]">
+                    Độ khó: {selected.difficultyToMaster}
                   </span>
                 </div>
-                <p className="text-xs text-[var(--text-secondary)] font-medium mt-0.5">
+                <p className="text-sm text-[var(--text-secondary)]">
                   {selected.tagline}
                 </p>
               </div>
 
-              <span className="text-[11px] px-2.5 py-0.5 rounded-lg bg-[var(--bg-surface-active)] border border-[var(--border-strong)] text-[var(--text-accent)] font-semibold shrink-0">
-                Độ khó: {selected.difficultyToMaster}
-              </span>
-            </div>
-          </div>
+              <div className="py-4 space-y-1.5">
+                <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Tổng quan
+                </h4>
+                <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {selected.description}
+                </p>
+              </div>
 
-          <div className="space-y-1.5">
-            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
-              Tổng quan
-            </h4>
-            <p className="text-xs leading-relaxed text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] p-3 rounded-lg border border-[var(--border-default)]">
-              {selected.description}
-            </p>
-          </div>
+              <div className="py-4 space-y-2">
+                <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Nguyên tắc chính
+                </h4>
+                <ul className="space-y-2">
+                  {selected.principles.map((pr, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5 text-sm leading-relaxed text-[var(--text-primary)]">
+                      <CheckCircle2 className="w-4 h-4 text-[var(--text-accent)] shrink-0 mt-1" aria-hidden="true" />
+                      <span>{pr}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-          <div className="space-y-1.5">
-            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
-              Nguyên tắc chính
-            </h4>
-            <div className="bg-[var(--bg-surface-subtle)] p-3 rounded-lg border border-[var(--border-default)] space-y-2">
-              {selected.principles.map((pr, idx) => (
-                <div key={idx} className="flex items-start gap-2 text-xs text-[var(--text-primary)]">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--text-accent)] shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{pr}</span>
+              <div className="py-4 space-y-1.5">
+                <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Cách khắc chế
+                </h4>
+                <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {selected.counters}
+                </p>
+              </div>
+
+              {onSelectOpeningForNewGame && (
+                <div className="pt-4 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectOpeningForNewGame(selected.id);
+                      onClose();
+                    }}
+                    className="ui-ease min-h-[44px] flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                  >
+                    <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Luyện tập thế cờ này với máy</span>
+                  </button>
                 </div>
-              ))}
+              )}
             </div>
           </div>
-
-          <div className="space-y-1.5">
-            <h4 className="text-sm font-semibold text-[var(--text-primary)]">
-              Cách khắc chế
-            </h4>
-            <p className="text-xs leading-relaxed text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] p-3 rounded-lg border border-[var(--border-default)]">
-              {selected.counters}
-            </p>
-          </div>
-
-          {onSelectOpeningForNewGame && (
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectOpeningForNewGame(selected.id);
-                  onClose();
-                }}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs shadow-md transition-all active:scale-95"
-              >
-                <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Luyện tập thế cờ này với AI</span>
-              </button>
-            </div>
-          )}
-        </div>
+        )}
       </div>
     </ModalShell>
   );

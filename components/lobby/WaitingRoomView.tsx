@@ -4,7 +4,7 @@ import React from 'react';
 import { Check, Clock, Copy, Loader2, Share2 } from 'lucide-react';
 import { PieceColor } from '@/lib/xiangqi-types';
 
-interface WaitingRoomViewProps {
+export interface WaitingRoomViewProps {
   roomCode: string;
   myColor: PieceColor | null;
   isDark: boolean;
@@ -18,7 +18,6 @@ interface WaitingRoomViewProps {
 export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
   roomCode,
   myColor,
-  isDark,
   copiedCode,
   copiedLink,
   onCopyCode,
@@ -26,25 +25,25 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
   onLeaveRoom,
 }) => {
   return (
-    <div className="p-6 flex-1 flex flex-col items-center justify-center text-center space-y-5">
+    <div className="p-6 flex-1 flex flex-col items-center justify-center text-center space-y-5 overflow-y-auto overscroll-contain">
       <div className="w-14 h-14 rounded-full border-2 border-dashed border-[var(--border-strong)] flex items-center justify-center text-[var(--text-accent)]">
         <Loader2 className="w-7 h-7 animate-spin" aria-hidden="true" />
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-1" role="status" aria-live="polite">
         <h3 className="text-base sm:text-lg font-heading font-bold text-[var(--text-primary)]">
-          Đang chờ đối thủ vào bàn...
+          Đang chờ đối thủ vào bàn…
         </h3>
-        <p className="text-xs max-w-sm text-[var(--text-secondary)]">
-          Hãy chia sẻ mã phòng hoặc gửi link mời cho bạn bè để bắt đầu trận đấu.
+        <p className="text-sm max-w-sm text-[var(--text-secondary)]">
+          Chia sẻ mã phòng hoặc gửi liên kết mời cho bạn bè để bắt đầu trận đấu.
         </p>
       </div>
 
       <div className="w-full max-w-sm p-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex flex-col items-center gap-2.5">
-        <span className="text-xs font-semibold text-[var(--text-muted)]">
+        <span className="text-[13px] font-semibold text-[var(--text-secondary)]">
           Mã phòng của bạn
         </span>
-        <div className="text-3xl sm:text-4xl font-mono font-bold tracking-widest text-[var(--text-accent)]">
+        <div className="text-3xl sm:text-4xl tabular-nums font-bold tracking-[0.2em] text-[var(--text-accent)]">
           {roomCode}
         </div>
 
@@ -52,34 +51,34 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
           <button
             type="button"
             onClick={() => onCopyCode(roomCode)}
-            className="flex-1 min-h-[44px] py-2 px-3 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+            className="ui-ease flex-1 min-h-[44px] py-2 px-3 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-semibold transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5"
           >
             {copiedCode ? (
-              <Check className="w-3.5 h-3.5 text-[var(--text-success)]" aria-hidden="true" />
+              <Check className="xq-pop w-4 h-4 text-[var(--text-success)]" aria-hidden="true" />
             ) : (
-              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              <Copy className="w-4 h-4" aria-hidden="true" />
             )}
             <span>{copiedCode ? 'Đã sao chép' : 'Sao chép mã'}</span>
           </button>
           <button
             type="button"
             onClick={() => onCopyLink(roomCode)}
-            className="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+            className="ui-ease flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5"
           >
             {copiedLink ? (
-              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              <Check className="xq-pop w-4 h-4" aria-hidden="true" />
             ) : (
-              <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <Share2 className="w-4 h-4" aria-hidden="true" />
             )}
             <span>{copiedLink ? 'Đã chép link' : 'Gửi link mời'}</span>
           </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[var(--text-secondary)]">
-        <span className="flex items-center gap-1">
-          <Clock className="w-3.5 h-3.5 text-[var(--text-accent)]" aria-hidden="true" />
-          Thời gian: <strong className="text-[var(--text-primary)]">15 phút cố định (60s/nước)</strong>
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[13px] text-[var(--text-secondary)] tabular-nums">
+        <span className="flex items-center gap-1.5">
+          <Clock className="w-4 h-4 text-[var(--text-accent)] shrink-0" aria-hidden="true" />
+          Thời gian: <strong className="text-[var(--text-primary)]">15 phút (60s/nước)</strong>
         </span>
         <span>·</span>
         <span>
@@ -93,11 +92,7 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
       <button
         type="button"
         onClick={onLeaveRoom}
-        className={`min-h-[44px] py-2 px-6 rounded-lg border text-xs font-semibold transition-colors ${
-          isDark
-            ? 'border-red-500/60 bg-red-950/50 hover:bg-red-900/60 text-red-200'
-            : 'border-red-300 bg-red-50 hover:bg-red-100 text-[#991B1B]'
-        }`}
+        className="ui-ease min-h-[44px] py-2 px-6 rounded-lg border border-[var(--text-danger-strong)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-danger)] text-sm font-semibold transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
       >
         Hủy phòng chờ
       </button>
