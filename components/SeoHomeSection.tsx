@@ -42,8 +42,8 @@ export function SeoHomeSection() {
                 Cờ Úp Online (Jieqi)
               </h2>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                30 quân úp ngẫu nhiên, lật mặt sau nước đầu, Sĩ đi toàn bàn và Tượng qua sông —
-                tách bảng xếp hạng Elo riêng.
+                30 quân úp ngẫu nhiên, quân úp đi đúng luật Cờ Tướng và lật mặt sau nước đầu,
+                Sĩ/Tượng sân nhà không qua sông — tách bảng xếp hạng Elo riêng.
               </p>
             </div>
             <span className="text-xs font-semibold text-[var(--text-accent)]">

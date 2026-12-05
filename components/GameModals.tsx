@@ -296,10 +296,10 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
       ) : (
         <ul className="text-xs text-[var(--text-primary)] space-y-2.5 leading-relaxed list-disc pl-4">
           <li><strong>Khởi tạo 30 quân úp:</strong> Trừ 2 quân Tướng (帥/將) mở sẵn ở vị trí gốc, toàn bộ 15 quân còn lại của mỗi bên được tráo ngẫu nhiên và đặt úp mặt xuống bàn cờ.</li>
-          <li><strong>Nước đi đầu tiên của quân úp:</strong> Quân úp di chuyển theo quy tắc của vị trí xuất phát ban đầu (ví dụ: quân úp đứng ở góc Xe đi như Xe, đứng ở vị trí Pháo đi như Pháo).</li>
+          <li><strong>Nước đi đầu tiên của quân úp:</strong> Quân chưa lật đi theo đúng luật Cờ Tướng của vị trí xuất phát ban đầu (quân ở ô Sĩ phải đi chéo trong Cung 3×3, ô Tượng đi chéo 2 ô trong sân nhà, ô Xe/Mã/Pháo/Tốt đi đúng luật gốc).</li>
           <li><strong>Lật mở quân:</strong> Ngay khi quân úp hoàn thành nước đi đầu tiên, mặt thật của quân sẽ được lật ngửa và từ lượt sau đi theo đúng chức năng thật của quân đó.</li>
-          <li><strong>Sĩ mở được đi toàn bàn:</strong> Theo luật Cờ Úp chuẩn, Sĩ sau khi lật ngửa được đi chéo 1 ô trên toàn bộ bàn cờ, không bị giới hạn trong Cung 3x3.</li>
-          <li><strong>Tượng mở được qua sông:</strong> Tượng sau khi lật ngửa được đi chéo 2 ô vượt sông tấn công sang phần sân đối phương (vẫn chịu luật cản Mắt tượng).</li>
+          <li><strong>Sĩ đã lật:</strong> Đi chéo 1 ô. Nếu đang ở phần sân nhà thì được đi chéo tự do trong nửa sân nhà nhưng không được sang sông; nếu lật ra ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà (về sân nhà rồi không được sang lại).</li>
+          <li><strong>Tượng đã lật:</strong> Đi chéo 2 ô (vẫn chịu luật cản Mắt tượng). Nếu đang ở phần sân nhà thì không được sang sông; nếu lật ra ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà (về sân nhà rồi không được sang lại).</li>
           <li><strong>Bảo mật thông tin (Fog of War):</strong> Khi ăn quân úp của đối thủ, chỉ người ăn quân mới thấy quân thật bị ăn trong khay quân; đối phương và khán giả chỉ thấy là quân úp cho đến khi ván đấu kết thúc.</li>
         </ul>
       )}

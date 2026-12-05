@@ -6,7 +6,7 @@ import { SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
 
 const pageTitle = 'Chơi Cờ Úp Online Miễn Phí (Jieqi) Xếp Hạng Elo';
 const pageDescription =
-  'Chơi Cờ Úp (Jieqi) trực tuyến miễn phí không cần tải app. Luật chuẩn 30 quân úp ngẫu nhiên, Sĩ đi toàn bàn, Tượng qua sông, ghép trận Elo và đấu AI Cờ Úp 4 cấp độ.';
+  'Chơi Cờ Úp (Jieqi) trực tuyến miễn phí không cần tải app. Luật 30 quân úp ngẫu nhiên, quân úp đi đúng luật Cờ Tướng, Sĩ và Tượng ở sân nhà không qua sông, ghép trận Elo và đấu AI Cờ Úp 4 cấp độ.';
 
 export const metadata: Metadata = {
   title: pageTitle,
