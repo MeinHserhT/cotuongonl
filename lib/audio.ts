@@ -1,7 +1,10 @@
+import type { ReactionCategory } from './game-reactions';
+
 export type MoveSoundKind = 'move' | 'capture';
 
 const STALE_RESUME_CUTOFF_MS = 1200;
 const DECODE_FAST_WAIT_MS = 40;
+const REACTION_SOUND_DEBOUNCE_MS = 150;
 
 export class AudioEngine {
   ctx: AudioContext | null = null;
@@ -15,6 +18,7 @@ export class AudioEngine {
   private hasPlayedSilentUnlock = false;
   private lastMoveTime = -Infinity;
   private lastCaptureTime = -Infinity;
+  private lastReactionTime = -Infinity;
   private lastMoveLoadFailAt = -Infinity;
   private lastCaptureLoadFailAt = -Infinity;
   private rawMoveBytes: ArrayBuffer | null = null;
@@ -677,6 +681,45 @@ export class AudioEngine {
       gain.connect(ctx.destination);
       osc.start(t);
       osc.stop(t + 0.08);
+    });
+  }
+
+  playReaction(category: ReactionCategory) {
+    if (this.muted) return;
+
+    const now = this.nowMs();
+    if (now - this.lastReactionTime < REACTION_SOUND_DEBOUNCE_MS) return;
+    this.lastReactionTime = now;
+
+    this.runWithRunningContext((ctx) => {
+      const t = ctx.currentTime;
+      const notes =
+        category === 'taunt'
+          ? [
+              { offset: 0, startFreq: 587.33, endFreq: 698.46, duration: 0.055 },
+              { offset: 0.055, startFreq: 783.99, endFreq: 987.77, duration: 0.065 }
+            ]
+          : [
+              { offset: 0, startFreq: 523.25, endFreq: 493.88, duration: 0.065 },
+              { offset: 0.06, startFreq: 440, endFreq: 392, duration: 0.08 }
+            ];
+      const oscType: OscillatorType = category === 'taunt' ? 'triangle' : 'sine';
+      const peakGain = category === 'taunt' ? 0.14 : 0.13;
+
+      for (const note of notes) {
+        const startAt = t + note.offset;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = oscType;
+        osc.frequency.setValueAtTime(note.startFreq, startAt);
+        osc.frequency.exponentialRampToValueAtTime(note.endFreq, startAt + note.duration);
+        gain.gain.setValueAtTime(peakGain, startAt);
+        gain.gain.exponentialRampToValueAtTime(0.001, startAt + note.duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(startAt);
+        osc.stop(startAt + note.duration);
+      }
     });
   }
 }

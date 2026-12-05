@@ -10,6 +10,7 @@ import type { UseXiangqiSocketReturn } from '@/hooks/useXiangqiSocket';
 import type { useXiangqiGame } from '@/hooks/useXiangqiGame';
 import { formatClockSeconds, type PlayerDisplayState } from './game-helpers';
 import type { ColorMode } from './useColorMode';
+import type { ActiveReactionDisplay } from './useMatchReactions';
 
 type XiangqiGameController = ReturnType<typeof useXiangqiGame>;
 
@@ -28,6 +29,12 @@ export interface GameStageLayoutProps {
   unreadChatCount: number;
   rematchRequestedByOpponent: boolean;
   myRematchRequested: boolean;
+  topReaction: ActiveReactionDisplay | null;
+  bottomReaction: ActiveReactionDisplay | null;
+  isReactionOnCooldown: boolean;
+  muteOpponentReactions: boolean;
+  onSendReaction: (reactionId: string) => void;
+  onToggleMuteOpponentReactions: () => void;
   boardStageRef: React.RefObject<HTMLDivElement | null>;
   boardContainerRef: React.RefObject<HTMLDivElement | null>;
   onOpenStartMenu: () => void;
@@ -60,6 +67,12 @@ export function GameStageLayout({
   unreadChatCount,
   rematchRequestedByOpponent,
   myRematchRequested,
+  topReaction,
+  bottomReaction,
+  isReactionOnCooldown,
+  muteOpponentReactions,
+  onSendReaction,
+  onToggleMuteOpponentReactions,
   boardStageRef,
   boardContainerRef,
   onOpenStartMenu,
@@ -138,6 +151,8 @@ export function GameStageLayout({
     isAiThinking: game.isAiThinking && isTopAi,
     gameMode: game.gameMode,
     otherPlayerName: bottomPlayerName,
+    activeReaction: topReaction,
+    reactionSlot: 'top' as const,
     colorMode
   };
 
@@ -165,6 +180,8 @@ export function GameStageLayout({
     onExitInspect: onExitInspect,
     opponentDisconnected: socket.opponentDisconnected,
     opponentGraceSeconds: socket.opponentGraceSeconds,
+    activeReaction: bottomReaction,
+    reactionSlot: 'bottom' as const,
     colorMode
   };
 
@@ -193,7 +210,9 @@ export function GameStageLayout({
         </div>
 
         <div className="w-full flex items-stretch justify-center xq-board-row">
-          <div className="xq-only-landscape xq-side-player-slot">
+          <div
+            className={`xq-only-landscape xq-side-player-slot ${topReaction ? 'z-[45]' : ''}`}
+          >
             <PlayerBlock {...topPlayerProps} orientation="vertical" />
           </div>
 
@@ -225,7 +244,9 @@ export function GameStageLayout({
             justRevealedSquare={game.justRevealedSquare}
           />
 
-          <div className="xq-only-landscape xq-side-player-slot">
+          <div
+            className={`xq-only-landscape xq-side-player-slot ${bottomReaction ? 'z-[45]' : ''}`}
+          >
             <PlayerBlock {...bottomPlayerProps} orientation="vertical" />
           </div>
         </div>
@@ -265,6 +286,10 @@ export function GameStageLayout({
         isInspecting={game.inspectMoveIndex !== null}
         unreadChatCount={unreadChatCount}
         activeDrawerTab={drawerTab}
+        onSendReaction={onSendReaction}
+        isReactionOnCooldown={isReactionOnCooldown}
+        muteOpponentReactions={muteOpponentReactions}
+        onToggleMuteOpponentReactions={onToggleMuteOpponentReactions}
         colorMode={colorMode}
       />
     </main>

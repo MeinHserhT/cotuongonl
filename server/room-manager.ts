@@ -37,7 +37,7 @@ import {
   findMatchmakeRoom,
   generateUniqueRoomCode
 } from './room/matchmaker';
-import { createPlayerChatMessage, pushRoomChat } from './room/room-chat';
+import { createPlayerChatMessage, createPlayerReaction, pushRoomChat } from './room/room-chat';
 import {
   applyTimeoutGameOver,
   buildClockTickMessage,
@@ -452,6 +452,10 @@ export class RoomManager {
         this.handleChat(ws, msg.text, !!msg.isQuick);
         break;
 
+      case 'REACTION_SEND':
+        this.handleReaction(ws, msg.reactionId);
+        break;
+
       case 'DRAW_OFFER': {
         const ctx = this.getActiveRoomContext(ws);
         if (ctx) handleOfferDraw(ctx.room, ctx.session);
@@ -645,6 +649,18 @@ export class RoomManager {
 
     pushRoomChat(ctx.room, chatMsg);
     broadcastToRoom(ctx.room, { type: 'CHAT_BROADCAST', message: chatMsg });
+  }
+
+  private handleReaction(ws: ClientSocket, reactionId: string): void {
+    const ctx = this.getActiveRoomContext(ws);
+    if (!ctx || ctx.session.isSpectator) return;
+
+    const payload = createPlayerReaction(ctx.room, ctx.session.token, reactionId);
+    if (!payload) return;
+
+    broadcastToRoom(ctx.room, { type: 'REACTION_BROADCAST', reaction: payload.reaction });
+    pushRoomChat(ctx.room, payload.chatMessage);
+    broadcastToRoom(ctx.room, { type: 'CHAT_BROADCAST', message: payload.chatMessage });
   }
 
   private makeMove(ws: ClientSocket, move: Move): void {

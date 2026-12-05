@@ -4,6 +4,7 @@ import {
   reconstructMoveHistorySnapshots,
   type ChatMessage,
   type LeaderboardEntry,
+  type MatchReactionEvent,
   type PublicRoomSummary,
   type RoomState,
   type ServerMessage
@@ -30,6 +31,7 @@ export interface ServerMessageContext {
   setPublicRooms: Dispatch<SetStateAction<PublicRoomSummary[]>>;
   setLeaderboard: Dispatch<SetStateAction<LeaderboardEntry[]>>;
   setChatMessages: Dispatch<SetStateAction<ChatMessage[]>>;
+  setLatestReaction: Dispatch<SetStateAction<MatchReactionEvent | null>>;
   setIsLoadingRooms: Dispatch<SetStateAction<boolean>>;
   setIsLoadingLeaderboard: Dispatch<SetStateAction<boolean>>;
   setErrorMessage: Dispatch<SetStateAction<string | null>>;
@@ -140,6 +142,7 @@ export function handleServerMessage(msg: ServerMessage, ctx: ServerMessageContex
       ctx.setMyToken(msg.playerToken);
       ctx.setIsSpectator(msg.isSpectator);
       ctx.setChatMessages(hydratedRoomState.chatMessages || []);
+      ctx.setLatestReaction(null);
       ctx.setErrorMessage(null);
       ctx.setIncomingDrawOffer(nextIncomingDrawOffer);
       ctx.setOpponentDisconnected(nextOpponentDisconnected);
@@ -222,6 +225,11 @@ export function handleServerMessage(msg: ServerMessage, ctx: ServerMessageContex
     case 'CHAT_BROADCAST':
       if (!refs.activeSessionRef.current) break;
       ctx.setChatMessages((prev) => [...prev, msg.message].slice(-50));
+      break;
+
+    case 'REACTION_BROADCAST':
+      if (!refs.activeSessionRef.current) break;
+      ctx.setLatestReaction(msg.reaction);
       break;
 
     case 'DRAW_OFFERED':

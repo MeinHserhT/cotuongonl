@@ -24,6 +24,7 @@ export const ROOM_SCOPED_SERVER_MESSAGE_TYPES: ReadonlySet<ServerMessage['type']
   'MOVE_BROADCAST',
   'CLOCK_TICK',
   'CHAT_BROADCAST',
+  'REACTION_BROADCAST',
   'DRAW_OFFERED',
   'DRAW_DECLINED',
   'GAME_OVER',
@@ -35,6 +36,7 @@ export interface InternalPlayer extends PlayerInfo {
   token: string;
   ws: ClientSocket | null;
   disconnectTimeout?: NodeJS.Timeout;
+  lastReactionAt?: number;
   uid?: string;
   email?: string | null;
   photoURL?: string | null;

@@ -6,7 +6,7 @@ import type { ServerMessage } from '../lib/multiplayer-types';
 import type { GameVariant, PieceColor } from '../lib/xiangqi-types';
 import type { FirebaseAdminAdapter, PersistRankedMatchParams, VerifiedFirebaseUser } from './firebase-admin';
 import { RoomManager } from './room-manager';
-import { MAX_CHAT_MESSAGES } from './security';
+import { MAX_CHAT_MESSAGES, REACTION_COOLDOWN_MS } from './security';
 
 class FakeWebSocket extends EventEmitter {
   public readyState = 1;
@@ -731,6 +731,82 @@ test('host leaving waiting room closes it and notifies connected spectators with
     const specNotices = specWs.drain();
     assert.ok(findMsg(specNotices, 'ROOM_LEFT'));
     assert.equal(rm.getPublicRooms().length, 0);
+  } finally {
+    rm.destroy();
+  }
+});
+
+test('REACTION_SEND broadcasts reaction and quick chat to players and spectators, ignores spectators, and enforces 1500ms per-player cooldown', (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const rm = new RoomManager({ disableTicker: true, firebaseAdmin: null });
+  try {
+    const { roomCode, red, black } = createMatchedRoom(rm);
+    const specWs = connectSocket(rm, '198.51.100.91');
+    specWs.receive({ type: 'ROOM_JOIN', roomCode, playerName: 'Fan', asSpectator: true });
+    specWs.drain();
+    red.ws.drain();
+    black.ws.drain();
+
+    // Red sends a valid taunt reaction -> all room members receive REACTION_BROADCAST and synced CHAT_BROADCAST.
+    red.ws.receive({ type: 'REACTION_SEND', reactionId: 'taunt-fire' });
+
+    const redMsgs = red.ws.drain();
+    const blackMsgs = black.ws.drain();
+    const specMsgs = specWs.drain();
+
+    for (const batch of [redMsgs, blackMsgs, specMsgs]) {
+      const reactionMsg = findMsg(batch, 'REACTION_BROADCAST');
+      assert.ok(reactionMsg, 'every room member should receive REACTION_BROADCAST');
+      assert.equal(reactionMsg.reaction.reactionId, 'taunt-fire');
+      assert.equal(reactionMsg.reaction.senderColor, 'r');
+      assert.match(reactionMsg.reaction.id, /^react_/);
+
+      const chatMsg = findMsg(batch, 'CHAT_BROADCAST');
+      assert.ok(chatMsg, 'every room member should receive synced CHAT_BROADCAST');
+      assert.equal(chatMsg.message.text, '🔥 Chuẩn bị đỡ chiếu');
+      assert.equal(chatMsg.message.isQuick, true);
+      assert.equal(chatMsg.message.isSpectator, false);
+      assert.equal(chatMsg.message.senderColor, 'r');
+    }
+
+    // Spectator REACTION_SEND is silently ignored without crashing or emitting ERROR.
+    specWs.receive({ type: 'REACTION_SEND', reactionId: 'taunt-easy' });
+    assert.equal(red.ws.drain().length, 0);
+    assert.equal(black.ws.drain().length, 0);
+    assert.equal(specWs.drain().length, 0);
+
+    // Red spamming within 1500ms is ignored, while Black can react immediately (per-player cooldown).
+    t.mock.timers.tick(500);
+    red.ws.receive({ type: 'REACTION_SEND', reactionId: 'taunt-laugh' });
+    assert.equal(red.ws.drain().length, 0);
+    assert.equal(black.ws.drain().length, 0);
+    assert.equal(specWs.drain().length, 0);
+
+    black.ws.receive({ type: 'REACTION_SEND', reactionId: 'beg-mercy' });
+    const blackReactionForRed = findMsg(red.ws.drain(), 'REACTION_BROADCAST');
+    const blackChatForSpec = findMsg(specWs.drain(), 'CHAT_BROADCAST');
+    black.ws.drain();
+    assert.ok(blackReactionForRed);
+    assert.equal(blackReactionForRed.reaction.reactionId, 'beg-mercy');
+    assert.equal(blackReactionForRed.reaction.senderColor, 'b');
+    assert.ok(blackChatForSpec);
+    assert.equal(blackChatForSpec.message.text, '🙏 Tha mạng đi cao thủ');
+
+    // After full 1500ms cooldown elapses for Red, Red can react again.
+    t.mock.timers.tick(REACTION_COOLDOWN_MS - 500);
+    red.ws.receive({ type: 'REACTION_SEND', reactionId: 'beg-salute' });
+    const redNextReaction = findMsg(black.ws.drain(), 'REACTION_BROADCAST');
+    red.ws.drain();
+    specWs.drain();
+    assert.ok(redNextReaction);
+    assert.equal(redNextReaction.reaction.reactionId, 'beg-salute');
+    assert.equal(redNextReaction.reaction.senderColor, 'r');
+
+    // Invalid reaction ID is rejected by schema validation with ERROR and no broadcast.
+    red.ws.receive({ type: 'REACTION_SEND', reactionId: 'not-a-real-reaction' });
+    assert.ok(findMsg(red.ws.drain(), 'ERROR'));
+    assert.equal(black.ws.drain().length, 0);
+    assert.equal(specWs.drain().length, 0);
   } finally {
     rm.destroy();
   }

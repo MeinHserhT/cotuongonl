@@ -7,6 +7,7 @@ import {
   RoomState,
   PublicRoomSummary,
   ChatMessage,
+  MatchReactionEvent,
   LeaderboardEntry,
   reconstructMoveHistorySnapshots
 } from '@/lib/multiplayer-types';
@@ -145,6 +146,7 @@ export function useXiangqiSocket(
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [latestReaction, setLatestReaction] = useState<MatchReactionEvent | null>(null);
   const [isLoadingRooms, setIsLoadingRooms] = useState(false);
   const [isLoadingLeaderboard, setIsLoadingLeaderboard] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -254,6 +256,7 @@ export function useXiangqiSocket(
     setMyToken(null);
     setIsSpectator(false);
     setChatMessages([]);
+    setLatestReaction(null);
     setIncomingDrawOffer(false);
     setOpponentDisconnected(false);
     setOpponentGraceSeconds(45);
@@ -290,6 +293,7 @@ export function useXiangqiSocket(
         setPublicRooms,
         setLeaderboard,
         setChatMessages,
+        setLatestReaction,
         setIsLoadingRooms,
         setIsLoadingLeaderboard,
         setErrorMessage,
@@ -639,6 +643,13 @@ export function useXiangqiSocket(
     [send]
   );
 
+  const sendReaction = useCallback(
+    (reactionId: string) => {
+      send({ type: 'REACTION_SEND', reactionId });
+    },
+    [send]
+  );
+
   const offerDraw = useCallback(() => {
     send({ type: 'DRAW_OFFER' });
   }, [send]);
@@ -678,6 +689,7 @@ export function useXiangqiSocket(
       publicRooms,
       leaderboard,
       chatMessages,
+      latestReaction,
       isLoadingRooms,
       isLoadingLeaderboard,
       errorMessage,
@@ -691,6 +703,7 @@ export function useXiangqiSocket(
       leaveRoom,
       makeMove,
       sendChat,
+      sendReaction,
       offerDraw,
       respondDraw,
       resign,
@@ -710,6 +723,7 @@ export function useXiangqiSocket(
       publicRooms,
       leaderboard,
       chatMessages,
+      latestReaction,
       isLoadingRooms,
       isLoadingLeaderboard,
       errorMessage,
@@ -723,6 +737,7 @@ export function useXiangqiSocket(
       leaveRoom,
       makeMove,
       sendChat,
+      sendReaction,
       offerDraw,
       respondDraw,
       resign,
