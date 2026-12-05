@@ -8,16 +8,27 @@ export function useGameAudio() {
   const soundMutedRef = useRef<boolean>(false);
   const [soundMuted, setSoundMuted] = useState<boolean>(false);
 
-  const ensureAudioEngine = useCallback((): AudioEngine => {
+  const getOrCreateAudioEngine = useCallback((): AudioEngine => {
     if (!audioRef.current) {
       const instance = new AudioEngine();
       instance.muted = soundMutedRef.current;
       audioRef.current = instance;
     }
-    audioRef.current.muted = soundMutedRef.current;
-    audioRef.current.unlock();
     return audioRef.current;
   }, []);
+
+  const ensureAudioEngine = useCallback((): AudioEngine => {
+    const engine = getOrCreateAudioEngine();
+    engine.setMuted(soundMutedRef.current);
+    engine.unlock();
+    return engine;
+  }, [getOrCreateAudioEngine]);
+
+  // Instantiate AudioEngine on mount and prefetch the 8KB MP3 assets into RAM (no AudioContext yet).
+  useEffect(() => {
+    const engine = getOrCreateAudioEngine();
+    engine.prefetchAssets();
+  }, [getOrCreateAudioEngine]);
 
   // Capture-phase unlock runs before React handlers so iOS Safari and Firefox permit immediate playback.
   useEffect(() => {
@@ -52,11 +63,11 @@ export function useGameAudio() {
     setSoundMuted(nextMuted);
     if (nextMuted) {
       if (audioRef.current) {
-        audioRef.current.muted = true;
+        audioRef.current.setMuted(true);
       }
     } else {
       const engine = ensureAudioEngine();
-      engine.muted = false;
+      engine.setMuted(false);
     }
   }, [ensureAudioEngine]);
 
