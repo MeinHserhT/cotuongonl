@@ -2,28 +2,27 @@
 
 import React from 'react';
 import {
-  Menu,
+  Settings,
   UserCircle2,
   Share2,
   Check,
   User as UserIcon,
-  Swords
+  ChevronDown
 } from 'lucide-react';
 import { getRankTier } from '@/lib/xiangqi-types';
 import type { User } from 'firebase/auth';
-import { DayNightSwitch } from '@/components/ui/DayNightSwitch';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Tooltip } from '@/components/ui/Tooltip';
 
 interface GameHeaderProps {
   colorMode?: 'dark' | 'light';
-  onToggleColorMode?: (event?: React.MouseEvent<HTMLButtonElement>) => void;
   onShareRoom: () => void;
   copiedShareLink: boolean;
   onOpenAuthModal: () => void;
   onOpenProfileDrawer: () => void;
-  onOpenOnlineLobby: () => void;
   onOpenMenu: () => void;
+  modeBadgeLabel?: string;
+  onOpenModeModal?: () => void;
   user: User | null;
   userElo?: number;
   userName?: string;
@@ -33,13 +32,13 @@ interface GameHeaderProps {
 
 export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
   colorMode = 'dark',
-  onToggleColorMode,
   onShareRoom,
   copiedShareLink,
   onOpenAuthModal,
   onOpenProfileDrawer,
-  onOpenOnlineLobby,
   onOpenMenu,
+  modeBadgeLabel,
+  onOpenModeModal,
   user,
   userElo = 1200,
   userName,
@@ -48,6 +47,10 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
 }) => {
   const isDark = colorMode === 'dark';
   const rankTier = getRankTier(userElo, isDark);
+
+  const iconButtonSurface = isDark
+    ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
+    : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]';
 
   return (
     <header
@@ -62,53 +65,48 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
           : 'bg-[#FFFFFF] border-[#D5DFDB] text-[#132226] shadow-2xs'
       }`}
     >
-      {/* Zone 1: Single-line Brand Wordmark */}
-      <div className="flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 min-w-0">
-        <BrandLogo className="w-8 h-8 sm:w-9 sm:h-9 rounded-full shrink-0" />
-        <span className="hidden min-[420px]:inline font-heading font-bold text-xs sm:text-base tracking-tight whitespace-nowrap truncate">
-          Cờ Tướng<span className="hidden sm:inline"> Master</span>
-        </span>
-      </div>
+      {/* Zone 1: Brand Wordmark + Subtle Interactive Mode Badge */}
+      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0">
+          <BrandLogo className="w-8 h-8 sm:w-9 sm:h-9 rounded-full shrink-0" />
+          <span className="hidden min-[440px]:inline font-heading font-bold text-xs sm:text-base tracking-tight whitespace-nowrap">
+            Cờ Tướng<span className="hidden sm:inline"> Master</span>
+          </span>
+        </div>
 
-      <nav className="ml-auto flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-medium shrink-0">
-        <Tooltip label={isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}>
-          <div className="flex items-center justify-center shrink-0 scale-[0.85] -mx-1.5 sm:scale-100 sm:mx-0">
-            <DayNightSwitch
-              isDark={isDark}
-              onToggle={onToggleColorMode || (() => {})}
-              size="md"
-              showNativeTitle={false}
-            />
-          </div>
-        </Tooltip>
-
-        <Tooltip label="Đấu trực tuyến và ghép trận">
+        {modeBadgeLabel && (
           <button
             type="button"
-            onClick={onOpenOnlineLobby}
-            aria-label="Phòng đấu"
-            className={`flex items-center justify-center gap-1.5 w-9 sm:w-auto sm:px-3 h-9 rounded-lg border font-semibold text-xs transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
+            onClick={onOpenModeModal}
+            disabled={!onOpenModeModal}
+            title="Đổi chế độ chơi"
+            aria-label={`Đổi chế độ chơi: ${modeBadgeLabel}`}
+            className={`group inline-flex items-center gap-1 sm:gap-1.5 min-w-0 max-w-[155px] min-[440px]:max-w-[175px] sm:max-w-[240px] md:max-w-[290px] h-8 sm:h-9 px-2.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-medium transition-colors touch-manipulation ${
               isDark
-                ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
-                : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
-            }`}
+                ? 'bg-[#120E0A]/90 hover:bg-[#2A2018] border-[#4A3A2B] hover:border-[var(--border-interactive)] text-[#EFE6D5]'
+                : 'bg-[#EEF2F0]/90 hover:bg-[#E6ECEA] border-[#C5D3CE] hover:border-[var(--border-interactive)] text-[#132226]'
+            } ${!onOpenModeModal ? 'cursor-default' : ''}`}
           >
-            <Swords className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-            <span className="hidden sm:inline">Phòng đấu</span>
+            <span className="truncate">{modeBadgeLabel}</span>
+            {onOpenModeModal && (
+              <ChevronDown
+                className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--text-accent)] transition-colors"
+                aria-hidden="true"
+              />
+            )}
           </button>
-        </Tooltip>
+        )}
+      </div>
 
+      {/* Zone 2: Essential Actions (Share when online, Account, Settings) */}
+      <nav className="ml-auto flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-medium shrink-0">
         {isOnlineGame && (
           <Tooltip label={copiedShareLink ? 'Đã sao chép link mời phòng' : 'Sao chép link mời phòng'}>
             <button
               type="button"
               onClick={onShareRoom}
               aria-label={copiedShareLink ? 'Đã sao chép link mời phòng' : 'Sao chép link mời phòng'}
-              className={`h-9 w-9 flex items-center justify-center rounded-lg border transition-colors shrink-0 touch-manipulation ${
-                isDark
-                  ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
-                  : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
-              }`}
+              className={`h-9 w-9 flex items-center justify-center rounded-lg border transition-colors shrink-0 touch-manipulation ${iconButtonSurface}`}
             >
               {copiedShareLink ? (
                 <Check className="w-4 h-4 text-[var(--text-success)]" aria-hidden="true" />
@@ -124,11 +122,8 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
             <button
               type="button"
               onClick={onOpenProfileDrawer}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 h-9 rounded-lg border transition-colors whitespace-nowrap shrink-0 touch-manipulation ${
-                isDark
-                  ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
-                  : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
-              }`}
+              aria-label={`Hồ sơ kỳ thủ ${userName || 'Kỳ Thủ'}`}
+              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 h-9 rounded-lg border transition-colors whitespace-nowrap shrink-0 touch-manipulation ${iconButtonSurface}`}
             >
               <div className="w-5 h-5 rounded-full flex items-center justify-center font-semibold text-xs border shrink-0 bg-[var(--bg-surface-active)] text-[var(--text-accent)] border-[var(--border-strong)]">
                 {userName?.charAt(0).toUpperCase() || <UserIcon className="w-3 h-3" aria-hidden="true" />}
@@ -155,18 +150,14 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
           </Tooltip>
         )}
 
-        <Tooltip label="Menu cài đặt" align="end">
+        <Tooltip label="Cài đặt" align="end">
           <button
             type="button"
             onClick={onOpenMenu}
-            className={`h-9 w-9 rounded-lg border transition-colors flex items-center justify-center shrink-0 touch-manipulation ${
-              isDark
-                ? 'bg-[#120E0A] hover:bg-[#2A2018] border-[var(--border-interactive)] text-[#EFE6D5]'
-                : 'bg-[#EEF2F0] hover:bg-[#E6ECEA] border-[var(--border-interactive)] text-[#132226]'
-            }`}
-            aria-label="Menu cài đặt"
+            className={`h-9 w-9 rounded-lg border transition-colors flex items-center justify-center shrink-0 touch-manipulation ${iconButtonSurface}`}
+            aria-label="Cài đặt"
           >
-            <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
           </button>
         </Tooltip>
       </nav>
@@ -175,4 +166,5 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
 });
 
 GameHeader.displayName = 'GameHeader';
+
 

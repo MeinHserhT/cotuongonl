@@ -51,7 +51,7 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
 
   // One solid accent per screen belongs to the primary CTA; picked options use the quieter selected style.
   const optionClass = (selected: boolean) =>
-    `min-h-[44px] py-2 px-2 rounded-lg border text-sm font-semibold transition-colors flex items-center justify-center gap-2 whitespace-nowrap ${
+    `min-h-[44px] py-2 px-1.5 sm:px-2 rounded-lg border text-sm font-semibold transition-colors flex items-center justify-center gap-2 whitespace-nowrap ${
       selected
         ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
         : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
@@ -59,7 +59,7 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
   const groupLabelClass = 'text-xs font-semibold text-[var(--text-secondary)]';
 
   return (
-    <div className="@container flex flex-col gap-5 select-none">
+    <div className="@container flex flex-col gap-4 select-none">
       {!hideModeButtons && (
         <>
           <div className="flex flex-col gap-2">
@@ -121,7 +121,7 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
             </div>
 
             {isPvE && (
-              <div className="grid grid-cols-2 @sm:grid-cols-4 gap-1 p-1 mt-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
+              <div className="grid grid-cols-2 @sm:grid-cols-4 gap-1 p-1 mt-0.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
                 {[
                   { id: 'easy' as const, label: 'Nhập môn', desc: 'Dành cho người mới tập chơi' },
                   { id: 'medium' as const, label: 'Cơ bản', desc: 'Trình độ phong trào' },
@@ -134,7 +134,7 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
                     aria-pressed={difficulty === d.id}
                     aria-label={`Độ khó: ${d.label}`}
                     onClick={() => onChangeDifficulty(d.id)}
-                    className={`min-h-[44px] py-2 px-1 rounded-sm text-center transition-colors whitespace-nowrap text-xs ${
+                    className={`min-h-[44px] py-2 px-1 rounded-md text-center transition-colors whitespace-nowrap text-xs ${
                       difficulty === d.id
                         ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold shadow-2xs'
                         : 'font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
@@ -150,32 +150,34 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
         </>
       )}
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
           <span className={groupLabelClass}>Thể loại cờ</span>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {onOpenProfile && (
-              <button
-                type="button"
-                onClick={onOpenProfile}
-                className="min-h-[44px] px-2.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <User className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Hồ sơ</span>
-              </button>
-            )}
-            {onOpenLeaderboard && (
-              <button
-                type="button"
-                onClick={onOpenLeaderboard}
-                className="min-h-[44px] px-2.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Trophy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Xếp hạng</span>
-              </button>
-            )}
-          </div>
+          {(onOpenProfile || onOpenLeaderboard) && (
+            <div className="flex items-center gap-1 shrink-0">
+              {onOpenProfile && (
+                <button
+                  type="button"
+                  onClick={onOpenProfile}
+                  className="min-h-[44px] px-2.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <User className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Hồ sơ</span>
+                </button>
+              )}
+              {onOpenLeaderboard && (
+                <button
+                  type="button"
+                  onClick={onOpenLeaderboard}
+                  className="min-h-[44px] px-2.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Trophy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Xếp hạng</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <VariantEloTabs

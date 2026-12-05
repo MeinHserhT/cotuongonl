@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useRef, useState, useCallback } from 'react';
-import { SlidersHorizontal, X, Play } from 'lucide-react';
+import React from 'react';
+import { SlidersHorizontal, X, Play, RotateCw } from 'lucide-react';
 import { BotDifficulty } from '@/lib/xiangqi-types';
 import { ModeVariantSelector, VariantEloStats } from './ModeVariantSelector';
+import { AggressiveToggle } from './ui/AggressiveToggle';
 import { ModalShell } from './ui/ModalShell';
 
 export interface StartGameMenuModalProps {
@@ -15,6 +16,11 @@ export interface StartGameMenuModalProps {
   onChangeGameMode: (mode: 'pve-red' | 'pve-black' | 'pvp' | 'online') => void;
   difficulty: BotDifficulty;
   onChangeDifficulty: (diff: BotDifficulty) => void;
+  timeLimit?: number;
+  onChangeTimeLimit?: (limit: number) => void;
+  autoFlip?: boolean;
+  onToggleAutoFlip?: () => void;
+  isMatchActive?: boolean;
   eloStandard?: number;
   eloJieqi?: number;
   statsStandard?: VariantEloStats;
@@ -22,10 +28,16 @@ export interface StartGameMenuModalProps {
   onOpenProfile?: () => void;
   onOpenLeaderboard?: () => void;
   onStartGame: () => void;
-  onFlyToConsole?: () => void;
   colorMode?: 'dark' | 'light';
   glassSurface?: boolean;
 }
+
+const LOCAL_TIME_OPTIONS: { seconds: number; label: string }[] = [
+  { seconds: 0, label: 'Không' },
+  { seconds: 300, label: '5 phút' },
+  { seconds: 600, label: '10 phút' },
+  { seconds: 900, label: '15 phút' },
+];
 
 export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(({
   isOpen,
@@ -36,6 +48,11 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
   onChangeGameMode,
   difficulty,
   onChangeDifficulty,
+  timeLimit = 600,
+  onChangeTimeLimit,
+  autoFlip = false,
+  onToggleAutoFlip,
+  isMatchActive = false,
   eloStandard = 1200,
   eloJieqi = 1200,
   statsStandard,
@@ -43,76 +60,12 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
   onOpenProfile,
   onOpenLeaderboard,
   onStartGame,
-  onFlyToConsole,
   colorMode = 'dark',
-  glassSurface = false
+  glassSurface = false,
 }) => {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [isFlyingOut, setIsFlyingOut] = useState(false);
-  const [flyCoords, setFlyCoords] = useState<{ dx: number; dy: number; scale: number } | null>(null);
-
-  const triggerFlyToConsole = useCallback(
-    (onComplete: () => void) => {
-      if (isFlyingOut) return;
-
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      if (prefersReducedMotion) {
-        onFlyToConsole?.();
-        onComplete();
-        return;
-      }
-
-      let dx = 0;
-      let dy = typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.58) : 420;
-      let scale = 0.88;
-
-      if (cardRef.current && typeof window !== 'undefined') {
-        const cardRect = cardRef.current.getBoundingClientRect();
-        const targetEl = document.getElementById('game-console-dock');
-        if (targetEl) {
-          const targetRect = targetEl.getBoundingClientRect();
-          if (targetRect.width > 0 && targetRect.height > 0) {
-            const cardCenterX = cardRect.left + cardRect.width / 2;
-            const cardCenterY = cardRect.top + cardRect.height / 2;
-            const targetCenterX = targetRect.left + targetRect.width / 2;
-            const targetCenterY = targetRect.top + Math.min(targetRect.height, cardRect.height) / 2;
-
-            dx = Math.round(targetCenterX - cardCenterX);
-            const rawDy = Math.round(targetCenterY - cardCenterY);
-
-            const maxVisibleDy = Math.round(window.innerHeight - cardRect.top - 20);
-            if (targetRect.top > window.innerHeight * 0.85) {
-              dy = Math.max(240, Math.min(rawDy, maxVisibleDy));
-            } else {
-              dy = rawDy;
-            }
-
-            scale = Math.max(0.78, Math.min(0.96, Number((targetRect.width / cardRect.width).toFixed(2))));
-          }
-        }
-      }
-
-      setFlyCoords({ dx, dy, scale });
-      setIsFlyingOut(true);
-      onFlyToConsole?.();
-
-      setTimeout(() => {
-        setIsFlyingOut(false);
-        setFlyCoords(null);
-        onComplete();
-      }, 520);
-    },
-    [isFlyingOut, onFlyToConsole]
-  );
-
   const isDark = colorMode !== 'light';
 
-  const backdropTone = isFlyingOut
-    ? '!bg-black/0 pointer-events-none'
-    : glassSurface
+  const backdropTone = glassSurface
     ? isDark
       ? '!bg-black/28'
       : '!bg-black/18'
@@ -124,48 +77,42 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
       : 'bg-white/86 border-[#B9D1C9]/90 text-[#132226] backdrop-blur-md shadow-[0_18px_44px_rgba(12,48,38,0.18),inset_0_1px_0_rgba(255,255,255,0.7)]'
     : 'bg-[var(--bg-surface)] border-[var(--border-interactive)] text-[var(--text-primary)] shadow-xl';
 
+  const dividerClass = glassSurface
+    ? isDark
+      ? 'border-[#4A3A2B]/65'
+      : 'border-[#B9D1C9]/75'
+    : 'border-[var(--border-default)]';
+
+  const modalTitle = isMatchActive ? 'Đổi chế độ & Ván mới' : 'Chọn chế độ chơi';
+  const ctaLabel = isMatchActive ? 'Bắt đầu ván mới' : 'Bắt đầu ván';
+
   return (
     <ModalShell
-      isOpen={isOpen || isFlyingOut}
-      onClose={() => triggerFlyToConsole(onClose)}
+      isOpen={isOpen}
+      onClose={onClose}
       size="md"
       titleId="start-game-title"
-      panelRef={cardRef}
-      immediateVisible
-      backdropClassName={`select-none transition-opacity duration-300 ease-out ${backdropTone}`}
-      panelStyle={
-        isFlyingOut && flyCoords
-          ? {
-              animation: 'none',
-              transform: `translate3d(${flyCoords.dx}px, ${flyCoords.dy}px, 0) scale(${flyCoords.scale})`,
-              opacity: 0,
-              transition:
-                'transform 420ms ease-out, opacity 180ms ease-out 240ms',
-              pointerEvents: 'none'
-            }
-          : undefined
-      }
-      panelClassName={`max-w-[420px] sm:max-w-[440px] rounded-xl border flex flex-col ${panelSurfaceClass} ${
-        isFlyingOut ? 'ring-1 ring-[var(--border-strong)]' : ''
-      }`}
+      immediateVisible={!isMatchActive}
+      backdropClassName={`select-none ${backdropTone}`}
+      panelClassName={`max-w-[420px] sm:max-w-[440px] max-h-[calc(100dvh-2rem)] rounded-xl border flex flex-col ${panelSurfaceClass}`}
     >
-      <div className="px-4 py-3 border-b border-[var(--border-default)] flex items-center justify-between shrink-0 gap-2">
+      <div className={`px-4 py-3 border-b ${dividerClass} flex items-center justify-between shrink-0 gap-2`}>
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <SlidersHorizontal className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <h2
               id="start-game-title"
-              className="text-sm font-semibold tracking-tight leading-snug whitespace-nowrap truncate"
+              className="font-heading text-base font-semibold tracking-tight leading-snug whitespace-nowrap truncate"
             >
-              Chọn chế độ chơi
+              {modalTitle}
             </h2>
           </div>
         </div>
 
         <button
           type="button"
-          onClick={() => triggerFlyToConsole(onClose)}
-          aria-label="Đóng chọn chế độ chơi"
+          onClick={onClose}
+          aria-label={isMatchActive ? 'Đóng đổi chế độ chơi' : 'Đóng chọn chế độ chơi'}
           className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color,border-color]"
           title="Đóng"
         >
@@ -173,16 +120,14 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
         </button>
       </div>
 
-      <div className="p-4 flex flex-col gap-5 max-h-[82dvh] overscroll-contain overflow-y-auto">
+      <div className="flex-1 min-h-0 p-4 flex flex-col gap-4 overscroll-contain overflow-y-auto">
         <ModeVariantSelector
           variant={variant}
           onChangeVariant={onChangeVariant}
           gameMode={gameMode}
           onSelectOnline={() => {
-            triggerFlyToConsole(() => {
-              onClose();
-              onChangeGameMode('online');
-            });
+            onClose();
+            onChangeGameMode('online');
           }}
           onSelectPvP={() => onChangeGameMode('pvp')}
           onSelectPvE={(side) => onChangeGameMode(side)}
@@ -195,40 +140,78 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
           onOpenProfile={
             onOpenProfile
               ? () => {
-                  triggerFlyToConsole(() => {
-                    onClose();
-                    onOpenProfile();
-                  });
+                  onClose();
+                  onOpenProfile();
                 }
               : undefined
           }
           onOpenLeaderboard={
             onOpenLeaderboard
               ? () => {
-                  triggerFlyToConsole(() => {
-                    onClose();
-                    onOpenLeaderboard();
-                  });
+                  onClose();
+                  onOpenLeaderboard();
                 }
               : undefined
           }
           colorMode={isDark ? 'dark' : 'light'}
         />
 
+        {gameMode !== 'online' && onChangeTimeLimit && (
+          <div className="flex flex-col gap-2 select-none">
+            <span className="text-xs font-semibold text-[var(--text-secondary)]">
+              Thời gian ván
+            </span>
+            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Thời gian ván">
+              {LOCAL_TIME_OPTIONS.map((opt) => {
+                const isSelected = timeLimit === opt.seconds;
+                return (
+                  <button
+                    key={opt.seconds}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => onChangeTimeLimit(opt.seconds)}
+                    className={`min-h-[44px] py-2 px-1 sm:px-2 rounded-lg border text-xs font-semibold tabular-nums transition-colors whitespace-nowrap flex items-center justify-center ${
+                      isSelected
+                        ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
+                        : 'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {gameMode === 'pvp' && onToggleAutoFlip && (
+          <div className="min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3 select-none">
+            <div className="flex items-center gap-2 min-w-0">
+              <RotateCw className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+              <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                Tự xoay bàn khi đổi lượt
+              </span>
+            </div>
+            <AggressiveToggle
+              checked={autoFlip}
+              onChange={() => onToggleAutoFlip()}
+              isDark={isDark}
+              ariaLabel="Bật tắt tự xoay bàn khi đổi lượt"
+              size="sm"
+            />
+          </div>
+        )}
+      </div>
+
+      <div className={`px-4 py-3 border-t ${dividerClass} shrink-0`}>
         <button
           type="button"
-          onClick={() => {
-            if (!gameMode) {
-              onStartGame();
-              return;
-            }
-            triggerFlyToConsole(onStartGame);
-          }}
-          className="w-full min-h-[48px] mt-1 py-3 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-base shadow-md transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+          onClick={onStartGame}
+          className="w-full min-h-[48px] py-3 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-base shadow-md transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
         >
           {/* Triangle's visual mass sits left of its box; nudge right so it looks centred. */}
           <Play className="w-4 h-4 fill-current shrink-0 translate-x-px" aria-hidden="true" />
-          <span>Bắt đầu ván</span>
+          <span>{ctaLabel}</span>
         </button>
       </div>
     </ModalShell>
@@ -236,4 +219,3 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
 });
 
 StartGameMenuModal.displayName = 'StartGameMenuModal';
-

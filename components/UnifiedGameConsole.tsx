@@ -1,113 +1,51 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   FileText,
-  SlidersHorizontal,
   MessageSquare,
   ChevronRight,
   ChevronLeft,
-  RotateCcw,
-  Flag,
-  Handshake,
-  Swords,
-  PlusCircle,
-  LogOut,
   Copy,
-  Check
+  Check,
+  X
 } from 'lucide-react';
-import { BotDifficulty, BoardTheme, MoveRecord, getRankTier } from '@/lib/xiangqi-types';
+import { MoveRecord, getRankTier } from '@/lib/xiangqi-types';
 import type { ChatMessage } from '@/lib/multiplayer-types';
-import { ModeVariantSelector, VariantEloStats } from './ModeVariantSelector';
 import { useSlideDirection } from '@/hooks/useSlideDirection';
 
-export type { VariantEloStats };
-
 export interface UnifiedGameConsoleProps {
+  isOpen: boolean;
+  activeTab: 'moves' | 'chat';
+  onChangeTab: (tab: 'moves' | 'chat') => void;
+  onClose: () => void;
   variant?: 'standard' | 'jieqi';
-  onChangeVariant?: (variant: 'standard' | 'jieqi') => void;
-
   eloStandard?: number;
   eloJieqi?: number;
-  statsStandard?: VariantEloStats;
-  statsJieqi?: VariantEloStats;
-  onOpenProfile?: () => void;
-  onOpenLeaderboard?: () => void;
-
-  gameMode: 'pve-red' | 'pve-black' | 'pvp' | 'online' | null;
-  onChangeGameMode: (mode: 'pve-red' | 'pve-black' | 'pvp' | 'online') => void;
-  difficulty: BotDifficulty;
-  onChangeDifficulty: (diff: BotDifficulty) => void;
-  timeLimit?: number;
-  onChangeTimeLimit?: (limit: number) => void;
-  autoFlip?: boolean;
-  onToggleAutoFlip?: (checked: boolean) => void;
-  onUndo: () => void;
-  canUndo: boolean;
-  onResign: () => void;
-  canResign: boolean;
-  onNewGame: () => void;
-
   isOnlineGame: boolean;
-  isGameOver: boolean;
-  drawOfferedByOpponent?: boolean;
-  onOfferDraw?: () => void;
-  onAcceptDraw?: () => void;
-  onLeaveRoom?: () => void;
-  onRequestRematch?: () => void;
-  rematchRequestedByOpponent?: boolean;
-  myRematchRequested?: boolean;
-  onCreateOnlineRoom?: () => void;
-
   moveHistory: MoveRecord[];
   inspectMoveIndex: number | null;
   onSelectMove: (index: number) => void;
   onExitInspect: () => void;
-  theme?: BoardTheme;
-  fenString?: string;
   onCopyFen: () => void;
   copiedFen: boolean;
-
   chatMessages?: ChatMessage[];
   onSendMessage?: (text: string, isQuick?: boolean) => void;
   spectatorCount?: number;
-  isSpectator?: boolean;
-
+  roomCode?: string;
   colorMode?: 'dark' | 'light';
-  isCollapsed?: boolean;
-  onToggleCollapse?: () => void;
-  isHiddenBeforeDock?: boolean;
   glassSurface?: boolean;
 }
 
 export function UnifiedGameConsole({
+  isOpen,
+  activeTab,
+  onChangeTab,
+  onClose,
   variant = 'standard',
-  onChangeVariant,
   eloStandard = 1200,
   eloJieqi = 1200,
-  statsStandard,
-  statsJieqi,
-  onOpenProfile,
-  onOpenLeaderboard,
-  gameMode,
-  onChangeGameMode,
-  difficulty,
-  onChangeDifficulty,
-  onUndo,
-  canUndo,
-  onResign,
-  canResign,
-  onNewGame,
   isOnlineGame,
-  isGameOver,
-  drawOfferedByOpponent,
-  onOfferDraw,
-  onAcceptDraw,
-  onLeaveRoom,
-  onRequestRematch,
-  rematchRequestedByOpponent = false,
-  myRematchRequested = false,
-  onCreateOnlineRoom,
   moveHistory,
   inspectMoveIndex,
   onSelectMove,
@@ -117,18 +55,31 @@ export function UnifiedGameConsole({
   chatMessages = [],
   onSendMessage,
   spectatorCount = 0,
-  isSpectator = false,
+  roomCode,
   colorMode = 'dark',
-  isCollapsed = false,
-  onToggleCollapse,
-  isHiddenBeforeDock = false,
   glassSurface = false
 }: UnifiedGameConsoleProps) {
   const isDark = colorMode !== 'light';
-  const [activeTab, setActiveTab] = useState<'moves' | 'controls' | 'chat'>('controls');
-  const slideClass = useSlideDirection(['controls', 'moves', 'chat'].indexOf(activeTab));
+  const resolvedTab: 'moves' | 'chat' = isOnlineGame ? activeTab : 'moves';
+  const slideClass = useSlideDirection(['moves', 'chat'].indexOf(resolvedTab));
   const [notationMode, setNotationMode] = useState<'full' | 'short'>('full');
   const [chatInput, setChatInput] = useState('');
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const movesEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (isOpen && resolvedTab === 'chat' && chatMessages.length > 0) {
+      chatEndRef.current?.scrollIntoView({ block: 'end' });
+    }
+  }, [isOpen, resolvedTab, chatMessages.length]);
+
+  useEffect(() => {
+    if (isOpen && resolvedTab === 'moves' && inspectMoveIndex === null && moveHistory.length > 0) {
+      movesEndRef.current?.scrollIntoView({ block: 'end' });
+    }
+  }, [isOpen, resolvedTab, inspectMoveIndex, moveHistory.length]);
+
+  if (!isOpen) return null;
 
   const pairedMoves: { index: number; red?: MoveRecord; black?: MoveRecord }[] = [];
   for (let i = 0; i < moveHistory.length; i += 2) {
@@ -155,7 +106,8 @@ export function UnifiedGameConsole({
   };
 
   const canStepPrev = moveHistory.length > 0 && currentIndex > 0;
-  const canStepNext = moveHistory.length > 0 && inspectMoveIndex !== null && inspectMoveIndex < moveHistory.length - 1;
+  const canStepNext =
+    moveHistory.length > 0 && inspectMoveIndex !== null && inspectMoveIndex < moveHistory.length - 1;
 
   const handleStepPrev = () => {
     if (!canStepPrev) return;
@@ -173,137 +125,66 @@ export function UnifiedGameConsole({
 
   const surfaceClass = glassSurface
     ? isDark
-      ? 'border-[#4A3A2B]/80 bg-[#1B1510]/84 backdrop-blur-md shadow-[0_12px_34px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)]'
-      : 'border-[#B9D1C9]/85 bg-white/84 backdrop-blur-md shadow-[0_12px_30px_rgba(12,48,38,0.15),inset_0_1px_0_rgba(255,255,255,0.65)]'
-    : `border-[var(--border-default)] bg-[var(--bg-surface)] ${!isDark ? 'shadow-xs' : ''}`;
+      ? 'border-[#4A3A2B]/80 bg-[#1B1510]/92 backdrop-blur-md shadow-[0_12px_34px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.06)]'
+      : 'border-[#B9D1C9]/85 bg-white/92 backdrop-blur-md shadow-[0_12px_30px_rgba(12,48,38,0.18),inset_0_1px_0_rgba(255,255,255,0.65)]'
+    : `border-[var(--border-default)] bg-[var(--bg-surface)] ${!isDark ? 'shadow-lg' : 'shadow-2xl'}`;
 
   return (
-    <div
-      data-pond-solid="true"
-      className={`relative mx-auto rounded-xl border text-[var(--text-primary)] flex flex-col transition-[opacity,transform] duration-200 ease-out select-none overflow-hidden shrink-0 w-full ${surfaceClass} ${
-        isCollapsed
-          ? 'xq-console-panel-collapsed'
-          : 'xq-console-panel-expanded'
-      } ${
-        isHiddenBeforeDock
-          ? 'opacity-0 invisible pointer-events-none scale-[0.97]'
-          : 'opacity-100 visible scale-100'
-      }`}
-    >
-      {isCollapsed ? (
-        <div className="w-full h-full flex items-center xq-console-rail">
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label="Mở rộng bảng điều khiển"
-            className="min-h-[44px] min-w-[44px] px-2 rounded-lg transition-colors flex items-center justify-center gap-1.5 hover:bg-[var(--bg-surface-active)] text-[var(--text-accent)]"
-            title="Mở rộng bảng điều khiển"
-          >
-            <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-            <span className="text-xs font-semibold xq-only-portrait">Mở bảng điều khiển</span>
-          </button>
+    <>
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] xq-modal-backdrop"
+      />
 
-          <div className="flex items-center gap-1.5 xq-console-rail-icons">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('moves');
-                onToggleCollapse?.();
-              }}
-              aria-label="Mở biên bản ván đấu"
-              className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg transition-colors ${
-                activeTab === 'moves'
-                  ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
-              }`}
-              title="Biên bản ván đấu"
-            >
-              <FileText className="w-4 h-4" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('controls');
-                onToggleCollapse?.();
-              }}
-              aria-label="Mở thao tác và cài đặt"
-              className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg transition-colors ${
-                activeTab === 'controls'
-                  ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
-              }`}
-              title="Thao tác & Cài đặt"
-            >
-              <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-            </button>
-
-            {isOnlineGame && (
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('chat');
-                  onToggleCollapse?.();
-                }}
-                aria-label="Mở trò chuyện phòng đấu"
-                className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg relative transition-colors ${
-                  activeTab === 'chat'
-                    ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
-                }`}
-                title="Trò chuyện"
-              >
-                <MessageSquare className="w-4 h-4" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="w-full h-full min-h-0 flex flex-col">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={resolvedTab === 'chat' ? 'Trò chuyện phòng đấu' : 'Biên bản ván đấu'}
+        className="fixed top-0 bottom-0 right-0 z-50 w-[min(92vw,380px)] p-2 sm:p-3 flex flex-col xq-drawer-panel"
+      >
+        <div
+          data-pond-solid="true"
+          className={`w-full h-full min-h-0 rounded-xl border text-[var(--text-primary)] flex flex-col select-none overflow-hidden ${surfaceClass}`}
+        >
+          {/* Drawer Header */}
           <div className="px-3 py-2 border-b border-[var(--border-default)] flex items-center justify-between shrink-0 gap-2">
-            <div
-              role="tablist"
-              aria-label="Mục bảng điều khiển"
-              className="flex items-center p-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-xs font-semibold overflow-x-auto scrollbar-none"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'controls'}
-                onClick={() => setActiveTab('controls')}
-                className={`min-h-[38px] px-2.5 py-1.5 rounded-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                  activeTab === 'controls'
-                    ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
+            {!isOnlineGame ? (
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                <h2 className="text-sm font-bold text-[var(--text-primary)] truncate">Biên bản</h2>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-mono tabular-nums font-semibold border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] shrink-0">
+                  {moveHistory.length} nước
+                </span>
+              </div>
+            ) : (
+              <div
+                role="tablist"
+                aria-label="Mục biên bản và trò chuyện"
+                className="flex items-center p-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-xs font-semibold"
               >
-                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Điều khiển</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'moves'}
-                onClick={() => setActiveTab('moves')}
-                className={`min-h-[38px] px-2.5 py-1.5 rounded-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                  activeTab === 'moves'
-                    ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Biên bản</span>
-              </button>
-
-              {isOnlineGame && (
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={activeTab === 'chat'}
-                  onClick={() => setActiveTab('chat')}
-                  className={`min-h-[38px] px-2.5 py-1.5 rounded-sm transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                    activeTab === 'chat'
+                  aria-selected={resolvedTab === 'moves'}
+                  onClick={() => onChangeTab('moves')}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                    resolvedTab === 'moves'
+                      ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Biên bản</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={resolvedTab === 'chat'}
+                  onClick={() => onChangeTab('chat')}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                    resolvedTab === 'chat'
                       ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
@@ -311,152 +192,37 @@ export function UnifiedGameConsole({
                   <MessageSquare className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Chat</span>
                 </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              {onToggleCollapse && (
-                <button
-                  type="button"
-                  onClick={onToggleCollapse}
-                  aria-label="Thu gọn bảng điều khiển"
-                  className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors flex items-center justify-center"
-                  title="Thu gọn bảng điều khiển"
-                >
-                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div
-            className={`px-3 py-2 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] shrink-0 ${
-              isOnlineGame
-                ? 'flex items-center justify-between gap-2'
-                : 'grid grid-cols-3 gap-2'
-            }`}
-          >
-            {isOnlineGame ? (
-              isSpectator ? (
-                <div className="w-full flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold flex items-center gap-1.5 text-[var(--text-secondary)]">
-                    <span className="w-2 h-2 rounded-full bg-[var(--accent)] shrink-0" />
-                    <span>Chế độ Khán giả</span>
-                  </span>
-                  {onLeaveRoom && (
-                    <button
-                      type="button"
-                      onClick={onLeaveRoom}
-                      className="min-h-[44px] py-1.5 px-3 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
-                    >
-                      <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Rời phòng</span>
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <>
-                  {drawOfferedByOpponent ? (
-                    <button
-                      type="button"
-                      onClick={onAcceptDraw}
-                      className="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[#047857] hover:bg-[#065F46] text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
-                    >
-                      <Handshake className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Đồng ý hòa</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={onOfferDraw}
-                      disabled={isGameOver}
-                      className="flex-1 min-h-[44px] py-2 px-3 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40"
-                    >
-                      <Handshake className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-                      <span>Cầu hòa</span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={onResign}
-                    disabled={!canResign}
-                    className={`flex-1 min-h-[44px] py-2 px-3 rounded-lg border text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${
-                      isDark
-                        ? 'border-red-500/50 bg-red-950/40 text-red-200 hover:bg-red-950/70'
-                        : 'border-red-300 bg-red-50 text-[#991B1B] hover:bg-red-100'
-                    }`}
-                  >
-                    <Flag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Xin thua</span>
-                  </button>
-
-                  {isGameOver && (
-                    <button
-                      type="button"
-                      onClick={onRequestRematch}
-                      disabled={myRematchRequested}
-                      className="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40"
-                    >
-                      <Swords className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span className="truncate">
-                        {rematchRequestedByOpponent ? 'Chấp nhận đấu lại' : 'Đấu lại'}
-                      </span>
-                    </button>
-                  )}
-                </>
-              )
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={onUndo}
-                  disabled={!canUndo}
-                  className="w-full min-h-[44px] py-2 px-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center gap-1 whitespace-nowrap shrink-0"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-                  <span className="truncate">Hoãn nước</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onResign}
-                  disabled={!canResign}
-                  className={`w-full min-h-[44px] py-2 px-2 rounded-lg border text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
-                    isDark
-                      ? 'border-red-500/50 bg-red-950/40 text-red-200 hover:bg-red-950/70'
-                      : 'border-red-300 bg-red-50 text-[#991B1B] hover:bg-red-100'
-                  }`}
-                >
-                  <Flag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Xin thua</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onNewGame}
-                  className="w-full min-h-[44px] py-2 px-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors flex items-center justify-center gap-1 whitespace-nowrap shrink-0"
-                >
-                  <Swords className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Ván mới</span>
-                </button>
-              </>
+              </div>
             )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Đóng"
+              title="Đóng (Esc)"
+              className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-colors flex items-center justify-center shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
 
-          <div key={activeTab} className={`flex-1 min-h-0 flex flex-col p-3.5 overflow-y-auto overscroll-contain ${slideClass}`}>
-            {activeTab === 'moves' && (
-              <div className="flex flex-col space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-[var(--text-primary)]">
+          {/* Drawer Content */}
+          <div
+            key={resolvedTab}
+            className={`flex-1 min-h-0 flex flex-col p-3 sm:p-3.5 overflow-hidden ${slideClass}`}
+          >
+            {resolvedTab === 'moves' && (
+              <div className="flex-1 min-h-0 flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-semibold text-[var(--text-primary)] whitespace-nowrap">
                       Lịch sử ({moveHistory.length} nước)
                     </span>
                     {inspectMoveIndex !== null && (
                       <button
                         type="button"
                         onClick={onExitInspect}
-                        className="min-h-[36px] text-xs px-2.5 py-1 rounded-lg font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] transition-colors"
+                        className="min-h-[36px] text-xs px-2.5 py-1 rounded-lg font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] transition-colors whitespace-nowrap"
                       >
                         Về hiện tại
                       </button>
@@ -490,7 +256,7 @@ export function UnifiedGameConsole({
                         type="button"
                         aria-pressed={notationMode === 'full'}
                         onClick={() => setNotationMode('full')}
-                        className={`min-h-[36px] px-2 py-1 rounded-md font-medium transition-colors ${
+                        className={`min-h-[36px] px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                           notationMode === 'full'
                             ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
                             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -502,7 +268,7 @@ export function UnifiedGameConsole({
                         type="button"
                         aria-pressed={notationMode === 'short'}
                         onClick={() => setNotationMode('short')}
-                        className={`min-h-[36px] px-2 py-1 rounded-md font-medium transition-colors ${
+                        className={`min-h-[36px] px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                           notationMode === 'short'
                             ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold shadow-2xs'
                             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -528,7 +294,7 @@ export function UnifiedGameConsole({
                   </div>
                 </div>
 
-                <div className="h-[300px] sm:h-[340px] overflow-y-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-1.5 font-mono tabular-nums text-xs divide-y divide-[var(--border-subtle)] scrollbar-thin">
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-1.5 font-mono tabular-nums text-xs divide-y divide-[var(--border-subtle)] scrollbar-thin">
                   {pairedMoves.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center p-4 text-center gap-2">
                       <div className="text-xs font-sans font-semibold text-[var(--text-primary)]">
@@ -545,144 +311,104 @@ export function UnifiedGameConsole({
                       </p>
                     </div>
                   ) : (
-                    pairedMoves.map((pair) => {
-                      const redIdx = (pair.index - 1) * 2;
-                      const blackIdx = redIdx + 1;
-                      const isRedActive = currentIndex === redIdx;
-                      const isBlackActive = currentIndex === blackIdx;
+                    <>
+                      {pairedMoves.map((pair) => {
+                        const redIdx = (pair.index - 1) * 2;
+                        const blackIdx = redIdx + 1;
+                        const isRedActive = currentIndex === redIdx;
+                        const isBlackActive = currentIndex === blackIdx;
 
-                      return (
-                        <div
-                          key={pair.index}
-                          className="flex items-center py-1 px-2 hover:bg-[var(--bg-surface)]"
-                        >
-                          <span className="w-8 shrink-0 text-xs tabular-nums text-[var(--text-muted)]">
-                            {pair.index}.
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => onSelectMove(redIdx)}
-                            className={`flex-1 text-left px-2 py-0.5 rounded transition-colors truncate ${
-                              isRedActive
-                                ? isDark
-                                  ? 'bg-red-950/70 text-red-200 font-semibold'
-                                  : 'bg-red-100 text-[#991B1B] font-semibold'
-                                : 'text-[var(--text-danger)] hover:bg-[var(--bg-surface-active)]'
-                            }`}
+                        return (
+                          <div
+                            key={pair.index}
+                            className="flex items-center py-1 px-2 hover:bg-[var(--bg-surface)]"
                           >
-                            {pair.red
-                              ? notationMode === 'full'
-                                ? pair.red.notation.vn
-                                : pair.red.notation.vnShort
-                              : '-'}
-                          </button>
+                            <span className="w-8 shrink-0 text-xs tabular-nums text-[var(--text-muted)]">
+                              {pair.index}.
+                            </span>
 
-                          <button
-                            type="button"
-                            onClick={() => pair.black && onSelectMove(blackIdx)}
-                            disabled={!pair.black}
-                            className={`flex-1 text-left px-2 py-0.5 rounded transition-colors truncate ${
-                              pair.black
-                                ? isBlackActive
-                                  ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold'
-                                  : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
-                                : 'text-[var(--text-muted)]'
-                            }`}
-                          >
-                            {pair.black
-                              ? notationMode === 'full'
-                                ? pair.black.notation.vn
-                                : pair.black.notation.vnShort
-                              : ''}
-                          </button>
-                        </div>
-                      );
-                    })
+                            <button
+                              type="button"
+                              onClick={() => onSelectMove(redIdx)}
+                              className={`flex-1 min-h-[34px] text-left px-2 py-1 rounded transition-colors truncate ${
+                                isRedActive
+                                  ? isDark
+                                    ? 'bg-red-950/70 text-red-200 font-semibold'
+                                    : 'bg-red-100 text-[#991B1B] font-semibold'
+                                  : 'text-[var(--text-danger)] hover:bg-[var(--bg-surface-active)]'
+                              }`}
+                            >
+                              {pair.red
+                                ? notationMode === 'full'
+                                  ? pair.red.notation.vn
+                                  : pair.red.notation.vnShort
+                                : '-'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => pair.black && onSelectMove(blackIdx)}
+                              disabled={!pair.black}
+                              className={`flex-1 min-h-[34px] text-left px-2 py-1 rounded transition-colors truncate ${
+                                pair.black
+                                  ? isBlackActive
+                                    ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold'
+                                    : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+                                  : 'text-[var(--text-muted)]'
+                              }`}
+                            >
+                              {pair.black
+                                ? notationMode === 'full'
+                                  ? pair.black.notation.vn
+                                  : pair.black.notation.vnShort
+                                : ''}
+                            </button>
+                          </div>
+                        );
+                      })}
+                      <div ref={movesEndRef} />
+                    </>
                   )}
                 </div>
               </div>
             )}
 
-            {activeTab === 'controls' && (
-              <div className="flex flex-col gap-3 select-none">
-                {isOnlineGame && (
-                  <div className="p-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-2 shrink-0">
-                    <div className="min-w-0 flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                      <div className="truncate text-xs">
-                        <span className="font-semibold">Phòng trực tuyến</span>
-                        {spectatorCount > 0 && (
-                          <span className="text-[var(--text-secondary)]">
-                            {' '}
-                            · Khán giả: {spectatorCount}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex gap-1.5 shrink-0">
-                      {onCreateOnlineRoom && (
-                        <button
-                          type="button"
-                          onClick={onCreateOnlineRoom}
-                          className="py-1.5 px-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors flex items-center gap-1 whitespace-nowrap"
-                        >
-                          <PlusCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Tạo phòng</span>
-                        </button>
-                      )}
-                      {onLeaveRoom && (
-                        <button
-                          type="button"
-                          onClick={onLeaveRoom}
-                          className="py-1.5 px-2.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-xs font-medium transition-colors flex items-center gap-1 whitespace-nowrap"
-                        >
-                          <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Rời phòng</span>
-                        </button>
+            {resolvedTab === 'chat' && isOnlineGame && (
+              <div className="flex-1 min-h-0 flex flex-col gap-2">
+                {(roomCode || spectatorCount > 0) && (
+                  <div className="px-2.5 py-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center gap-2 text-xs shrink-0">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                    <div className="min-w-0 truncate">
+                      <span className="font-semibold text-[var(--text-primary)]">
+                        {roomCode ? `Phòng #${roomCode}` : 'Phòng trực tuyến'}
+                      </span>
+                      {spectatorCount > 0 && (
+                        <span className="text-[var(--text-secondary)]">
+                          {' '}
+                          · Khán giả: <span className="tabular-nums font-medium">{spectatorCount}</span>
+                        </span>
                       )}
                     </div>
                   </div>
                 )}
 
-                <ModeVariantSelector
-                  variant={variant}
-                  onChangeVariant={onChangeVariant}
-                  gameMode={gameMode}
-                  onSelectOnline={() => onChangeGameMode('online')}
-                  onSelectPvP={() => onChangeGameMode('pvp')}
-                  onSelectPvE={(side) => onChangeGameMode(side)}
-                  difficulty={difficulty}
-                  onChangeDifficulty={onChangeDifficulty}
-                  eloStandard={eloStandard}
-                  eloJieqi={eloJieqi}
-                  statsStandard={statsStandard}
-                  statsJieqi={statsJieqi}
-                  onOpenProfile={onOpenProfile}
-                  onOpenLeaderboard={onOpenLeaderboard}
-                  hideModeButtons={isOnlineGame}
-                  colorMode={colorMode}
-                />
-              </div>
-            )}
-
-            {activeTab === 'chat' && isOnlineGame && (
-              <div className="flex flex-col space-y-2">
-                <div className="h-[280px] sm:h-[320px] overflow-y-auto rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-2.5 space-y-2 text-xs scrollbar-thin">
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-2.5 space-y-2 text-xs scrollbar-thin select-text">
                   {chatMessages.length === 0 ? (
                     <div className="h-full flex items-center justify-center text-xs text-center p-3 text-[var(--text-secondary)]">
                       Chưa có tin nhắn trong phòng. Hãy gửi lời chào đến đối thủ.
                     </div>
                   ) : (
-                    chatMessages.map((msg) => (
-                      <div key={msg.id} className="flex flex-col text-xs">
-                        <span className="font-semibold text-[11px] text-[var(--text-accent)]">
-                          {msg.senderName}
-                        </span>
-                        <span className="text-[var(--text-primary)]">{msg.text}</span>
-                      </div>
-                    ))
+                    <>
+                      {chatMessages.map((msg) => (
+                        <div key={msg.id} className="flex flex-col text-xs">
+                          <span className="font-semibold text-[11px] text-[var(--text-accent)]">
+                            {msg.senderName}
+                          </span>
+                          <span className="text-[var(--text-primary)] break-words">{msg.text}</span>
+                        </div>
+                      ))}
+                      <div ref={chatEndRef} />
+                    </>
                   )}
                 </div>
 
@@ -696,11 +422,12 @@ export function UnifiedGameConsole({
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     placeholder="Nhập tin nhắn..."
-                    className="flex-1 px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] text-xs"
+                    className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] text-xs"
                   />
                   <button
                     type="submit"
-                    className="px-3.5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors whitespace-nowrap"
+                    disabled={!chatInput.trim() || !onSendMessage}
+                    className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs transition-colors whitespace-nowrap disabled:opacity-45"
                   >
                     Gửi
                   </button>
@@ -709,8 +436,7 @@ export function UnifiedGameConsole({
             )}
           </div>
         </div>
-      )}
-    </div>
+      </div>
+    </>
   );
 }
-
