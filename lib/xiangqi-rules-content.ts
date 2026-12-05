@@ -74,24 +74,24 @@ export const JIEQI_RULES: RuleItem[] = [
       'Hai quân Tướng (帥/將) được mở sẵn ở vị trí gốc trong Cung. 15 quân còn lại của mỗi bên được xáo trộn ngẫu nhiên và úp kín xuống các vị trí xuất phát chuẩn.',
   },
   {
-    title: 'Nước đi đầu tiên theo vị trí gốc',
+    title: 'Nước đi đầu tiên đúng luật Cờ Tướng',
     summary:
-      'Quân úp chưa biết mặt thật sẽ đi nước đầu tiên theo quy tắc của ô mà nó đang đứng — ví dụ quân úp ở góc Xe đi như Xe, ở vị trí Pháo đi như Pháo.',
+      'Quân úp chưa lật bắt buộc đi nước đầu tiên theo đúng luật Cờ Tướng của vị trí xuất phát — quân úp ở ô Sĩ phải đi chéo trong Cung 3×3, ô Tượng đi chéo 2 ô trong sân nhà, ô Xe/Mã/Pháo/Tốt đi đúng luật gốc.',
   },
   {
     title: 'Lật mở ngay sau nước đi đầu',
     summary:
-      'Khi hoàn thành nước đi đầu tiên, quân úp lập tức lật mặt thật. Từ lượt sau trở đi, quân đó di chuyển hoàn toàn theo chức năng thực sự của mình.',
+      'Khi hoàn thành nước đi đầu tiên, quân úp lập tức lật mặt thật. Từ lượt sau trở đi, quân đó di chuyển theo chức năng thực sự của mình.',
   },
   {
-    title: 'Sĩ mở đi toàn bàn cờ',
+    title: 'Sĩ mở không qua sông khi ở sân nhà',
     summary:
-      'Theo luật Cờ Úp chuẩn, Sĩ sau khi lật ngửa được đi chéo 1 ô trên toàn bộ bàn cờ 9×10 thay vì bị bó hẹp trong Cung 3×3.',
+      'Sĩ sau khi lật ngửa đi chéo 1 ô. Nếu đang nằm trên phần sân nhà, Sĩ được đi chéo tự do trong nửa sân nhà nhưng không được vượt sông. Nếu lật ra ở sân đối phương, Sĩ được đi chéo tự do và có thể lùi về sân nhà (về sân nhà rồi không được sang lại).',
   },
   {
-    title: 'Tượng mở được phép qua sông',
+    title: 'Tượng mở không qua sông khi ở sân nhà',
     summary:
-      'Tượng sau khi lật mở có thể đi chéo 2 ô vượt sông tham gia tấn công sang phần sân đối phương (vẫn áp dụng luật cản mắt tượng).',
+      'Tượng sau khi lật ngửa đi chéo 2 ô (vẫn áp dụng luật cản mắt tượng). Nếu đang nằm trên phần sân nhà thì không được sang sông; nếu lật ra ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà (về sân nhà rồi không được sang lại).',
   },
   {
     title: 'Sương mù thông tin (Fog of War)',

@@ -119,6 +119,14 @@ export function isPieceHidden(pieceCode: string | null): boolean {
 }
 
 /**
+ * Kiểm tra xem hàng r có thuộc phần sân nhà của phe color hay không
+ * (Đỏ: hàng 5..9, Đen: hàng 0..4)
+ */
+export function isOnOwnSide(color: PieceColor, r: number): boolean {
+  return color === 'r' ? r >= 5 : r <= 4;
+}
+
+/**
  * Lấy danh sách nước đi thô (pseudo-legal) của một ô cờ trong Cờ Úp
  */
 export function getJieqiPseudoLegalMoves(
@@ -148,7 +156,7 @@ export function getJieqiPseudoLegalMoves(
   };
 
   if (isHidden) {
-    // Quân Úp: Di chuyển dựa theo vai trò của vị trí ô ban đầu
+    // Quân Úp: Di chuyển theo đúng luật Cờ Tướng dựa trên vai trò ô xuất phát ban đầu
     const role = INITIAL_ROLE_BOARD[r][c];
     if (!role) return [];
 
@@ -224,7 +232,7 @@ export function getJieqiPseudoLegalMoves(
       case 'p': {
         // Tốt úp: Đi thẳng 1 ô về phía trước; qua sông được đi ngang
         const forwardDir = color === 'r' ? -1 : 1;
-        const crossedRiver = color === 'r' ? r <= 4 : r >= 5;
+        const crossedRiver = !isOnOwnSide(color, r);
         addMove(r + forwardDir, c);
         if (crossedRiver) {
           addMove(r, c - 1);
@@ -233,19 +241,24 @@ export function getJieqiPseudoLegalMoves(
         break;
       }
       case 'a': {
-        // Sĩ úp: Đi chéo 1 ô. LUẬT CHUẨN VIỆT NAM: ĐƯỢC PHÉP VƯỢT SÔNG, KHÔNG GIỚI HẠN TRONG CUNG
+        // Sĩ úp: Đi đúng luật Cờ Tướng — đi chéo 1 ô trong Cung 3×3
         const deltas = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
         for (const [dr, dc] of deltas) {
-          addMove(r + dr, c + dc);
+          const tr = r + dr;
+          const tc = c + dc;
+          if (isInsidePalace(color, tr, tc)) {
+            addMove(tr, tc);
+          }
         }
         break;
       }
       case 'e': {
-        // Tượng úp: Đi chéo 2 ô, có cản mắt tượng. LUẬT CHUẨN VIỆT NAM: ĐƯỢC PHÉP VƯỢT SÔNG
+        // Tượng úp: Đi đúng luật Cờ Tướng — đi chéo 2 ô trong sân nhà, có cản mắt tượng
         const deltas = [[-2, -2], [-2, 2], [2, -2], [2, 2]];
         for (const [dr, dc] of deltas) {
           const tr = r + dr;
           const tc = c + dc;
+          if (!isOnOwnSide(color, tr)) continue;
           if (isValidPos(tr, tc)) {
             const eyeR = r + dr / 2;
             const eyeC = c + dc / 2;
@@ -258,7 +271,7 @@ export function getJieqiPseudoLegalMoves(
       }
     }
   } else {
-    // Quân cờ đã lật: Đi theo quy tắc chuẩn của quân thật
+    // Quân cờ đã lật: Đi theo quy tắc của quân thật
     const pieceInfo = PIECES[pieceCode];
     if (!pieceInfo) return [];
 
@@ -273,19 +286,27 @@ export function getJieqiPseudoLegalMoves(
         break;
       }
       case 'a': {
-        // Vietnamese Cờ Úp: revealed Advisor moves 1 square diagonally anywhere on the board.
+        // Sĩ đã lật: Đi chéo 1 ô; nếu đang ở sân nhà thì không được vượt sông.
+        // Nếu đang ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà.
+        const onOwnSide = isOnOwnSide(color, r);
         const deltas = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
         for (const [dr, dc] of deltas) {
-          addMove(r + dr, c + dc);
+          const tr = r + dr;
+          const tc = c + dc;
+          if (onOwnSide && !isOnOwnSide(color, tr)) continue;
+          addMove(tr, tc);
         }
         break;
       }
       case 'e': {
-        // Vietnamese Cờ Úp: revealed Elephant moves 2 squares diagonally across the river if eye is clear.
+        // Tượng đã lật: Đi chéo 2 ô (cản mắt tượng); nếu đang ở sân nhà thì không được vượt sông.
+        // Nếu đang ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà.
+        const onOwnSide = isOnOwnSide(color, r);
         const deltas = [[-2, -2], [-2, 2], [2, -2], [2, 2]];
         for (const [dr, dc] of deltas) {
           const tr = r + dr;
           const tc = c + dc;
+          if (onOwnSide && !isOnOwnSide(color, tr)) continue;
           if (isValidPos(tr, tc)) {
             const eyeR = r + dr / 2;
             const eyeC = c + dc / 2;
