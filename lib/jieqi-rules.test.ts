@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  createInitialJieqiGame,
   createInitialJieqiVisibleBoard,
   executeJieqiMove,
+  formatJieqiNotation,
+  getAllJieqiLegalMoves,
   getJieqiLegalMoves,
   getJieqiPseudoLegalMoves,
   isJieqiKingInCheck,
-  isOnOwnSide
+  isOnOwnSide,
+  isPieceHidden
 } from './jieqi-rules';
 import { getPseudoMoves } from './xiangqi-rules';
 import { INITIAL_BOARD, Move } from './xiangqi-types';
@@ -229,4 +233,122 @@ test('end-to-end flip: unflipped Chariot crossing river reveals Advisor allowed 
     destSet(getJieqiLegalMoves(step2.newBoard, 5, 1)),
     new Set(['6,0', '6,2'])
   );
+});
+
+test('createInitialJieqiGame deals 2 exposed Kings and exact shuffled 15-piece pools per side', () => {
+  const { board, hiddenBoard } = createInitialJieqiGame();
+  assert.equal(board[0][4], 'b_k');
+  assert.equal(board[9][4], 'r_k');
+  assert.equal(hiddenBoard[0][4], null);
+  assert.equal(hiddenBoard[9][4], null);
+
+  const redHidden: string[] = [];
+  const blackHidden: string[] = [];
+  for (let r = 0; r < 10; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (board[r][c] === 'r_u') {
+        assert.ok(hiddenBoard[r][c]?.startsWith('r_'));
+        redHidden.push(hiddenBoard[r][c]!);
+      } else if (board[r][c] === 'b_u') {
+        assert.ok(hiddenBoard[r][c]?.startsWith('b_'));
+        blackHidden.push(hiddenBoard[r][c]!);
+      } else {
+        assert.equal(hiddenBoard[r][c], null);
+      }
+    }
+  }
+
+  assert.equal(redHidden.length, 15);
+  assert.equal(blackHidden.length, 15);
+  assert.deepEqual(
+    redHidden.sort(),
+    ['r_a', 'r_a', 'r_c', 'r_c', 'r_e', 'r_e', 'r_h', 'r_h', 'r_p', 'r_p', 'r_p', 'r_p', 'r_p', 'r_r', 'r_r']
+  );
+  assert.deepEqual(
+    blackHidden.sort(),
+    ['b_a', 'b_a', 'b_c', 'b_c', 'b_e', 'b_e', 'b_h', 'b_h', 'b_p', 'b_p', 'b_p', 'b_p', 'b_p', 'b_r', 'b_r']
+  );
+});
+
+test('executeJieqiMove resolves hidden and revealed captures and clears hiddenBoard entries', () => {
+  const board = emptyBoard();
+  const hidden = emptyBoard();
+  board[0][4] = 'b_k';
+  board[9][5] = 'r_k';
+  board[7][1] = 'r_u';
+  hidden[7][1] = 'r_c';
+  board[2][1] = 'b_p'; // screen
+  board[0][1] = 'b_u';
+  hidden[0][1] = 'b_r';
+
+  const res = executeJieqiMove(board, hidden, { fromR: 7, fromC: 1, toR: 0, toC: 1 });
+  assert.equal(res.revealedPiece, 'r_c');
+  assert.equal(res.capturedActual, 'b_r');
+  assert.equal(res.newBoard[0][1], 'r_c');
+  assert.equal(res.newBoard[7][1], null);
+  assert.equal(res.newHiddenBoard[7][1], null);
+  assert.equal(res.newHiddenBoard[0][1], null);
+
+  // Moving a revealed piece to capture another revealed piece
+  const step2 = executeJieqiMove(res.newBoard, res.newHiddenBoard, {
+    fromR: 0,
+    fromC: 1,
+    toR: 0,
+    toC: 4
+  });
+  assert.equal(step2.revealedPiece, null);
+  assert.equal(step2.capturedActual, 'b_k');
+  assert.equal(isPieceHidden('r_u'), true);
+  assert.equal(isPieceHidden('b_u'), true);
+  assert.equal(isPieceHidden('r_c'), false);
+  assert.equal(isPieceHidden(null), false);
+});
+
+test('unflipped pieces on non-initial squares have no moves and flying general is enforced', () => {
+  const board = emptyBoard();
+  board[0][4] = 'b_k';
+  board[9][4] = 'r_k';
+  board[5][4] = 'r_r';
+  board[4][4] = 'r_u'; // invalid unflipped square (not in INITIAL_ROLE_BOARD)
+
+  assert.equal(getJieqiPseudoLegalMoves(board, 4, 4).length, 0);
+
+  // Remove stray piece at (4,4): r_r at (5,4) is pinned by flying general
+  board[4][4] = null;
+  const pinnedMoves = getJieqiLegalMoves(board, 5, 4);
+  assert.ok(pinnedMoves.length > 0);
+  assert.equal(pinnedMoves.every((m) => m.toC === 4), true);
+
+  // Initial Jieqi board produces 44 opening legal moves per side
+  const initialVisible = createInitialJieqiVisibleBoard();
+  assert.equal(getAllJieqiLegalMoves(initialVisible, 'r').length, 44);
+  assert.equal(getAllJieqiLegalMoves(initialVisible, 'b').length, 44);
+});
+
+test('formatJieqiNotation formats unflipped reveal moves, revealed moves, and check markers', () => {
+  const board = createInitialJieqiVisibleBoard();
+  const flipMove = formatJieqiNotation(
+    board,
+    { fromR: 7, fromC: 7, toR: 7, toC: 4 },
+    'r_r',
+    false
+  );
+  assert.equal(flipMove.vn, 'Pháo úp 2 bình 5 (Mở Xe)');
+  assert.equal(flipMove.alg, '77-74');
+  assert.equal(flipMove.isCheck, false);
+
+  const revealedBoard = emptyBoard();
+  revealedBoard[0][4] = 'b_k';
+  revealedBoard[9][5] = 'r_k';
+  revealedBoard[2][4] = 'r_r';
+  const checkMove = formatJieqiNotation(
+    revealedBoard,
+    { fromR: 2, fromC: 4, toR: 1, toC: 4 },
+    null,
+    true
+  );
+  assert.equal(checkMove.vn, 'Xe 5 tiến 1 +');
+  assert.equal(checkMove.vnShort, 'Xe 5 tiến 1+');
+  assert.equal(checkMove.alg, '24-14+');
+  assert.equal(checkMove.isCheck, true);
 });

@@ -241,7 +241,7 @@ export function getJieqiPseudoLegalMoves(
         break;
       }
       case 'a': {
-        // Sĩ úp: Đi đúng luật Cờ Tướng — đi chéo 1 ô trong Cung 3×3
+        // Sĩ úp: Đi đúng luật Cờ Tướng, đi chéo 1 ô trong Cung 3×3
         const deltas = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
         for (const [dr, dc] of deltas) {
           const tr = r + dr;
@@ -253,7 +253,7 @@ export function getJieqiPseudoLegalMoves(
         break;
       }
       case 'e': {
-        // Tượng úp: Đi đúng luật Cờ Tướng — đi chéo 2 ô trong sân nhà, có cản mắt tượng
+        // Tượng úp: Đi đúng luật Cờ Tướng, đi chéo 2 ô trong sân nhà, có cản mắt tượng
         const deltas = [[-2, -2], [-2, 2], [2, -2], [2, 2]];
         for (const [dr, dc] of deltas) {
           const tr = r + dr;
