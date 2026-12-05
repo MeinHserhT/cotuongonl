@@ -107,7 +107,7 @@ export function useGameSettings() {
       shakeTimeoutRef.current = setTimeout(() => {
         setBoardShake(null);
         shakeTimeoutRef.current = null;
-      }, 350);
+      }, 220);
     });
   }, []);
 

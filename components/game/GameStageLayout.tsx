@@ -32,7 +32,6 @@ export interface GameStageLayoutProps {
   boardContainerRef: React.RefObject<HTMLDivElement | null>;
   onOpenStartMenu: () => void;
   onExitInspect: () => void;
-  onCaptureBoardShake: () => void;
   onCannonComplete: () => void;
   onChariotComplete: () => void;
   onHorseComplete: () => void;
@@ -65,7 +64,6 @@ export function GameStageLayout({
   boardContainerRef,
   onOpenStartMenu,
   onExitInspect,
-  onCaptureBoardShake,
   onCannonComplete,
   onChariotComplete,
   onHorseComplete,
@@ -219,13 +217,10 @@ export function GameStageLayout({
             landingEffect={game.landingEffect}
             boardShake={game.enableHaptics ? game.boardShake : null}
             cannonJumpAnim={game.cannonJumpAnim}
-            onCannonImpact={onCaptureBoardShake}
             onCannonComplete={onCannonComplete}
             chariotChargeAnim={game.chariotChargeAnim}
-            onChariotImpact={onCaptureBoardShake}
             onChariotComplete={onChariotComplete}
             horseKickAnim={game.horseKickAnim}
-            onHorseImpact={onCaptureBoardShake}
             onHorseComplete={onHorseComplete}
             justRevealedSquare={game.justRevealedSquare}
           />

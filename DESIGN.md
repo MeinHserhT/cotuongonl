@@ -134,10 +134,12 @@ Computed with the WCAG 2.x relative luminance formula (`antislop-human/contrast-
 - **Icon Set:** `lucide-react` at a consistent stroke weight (`16px` inline action icons, `14px` compact indicators), chosen for crisp geometric clarity alongside `Be Vietnam Pro`.
 - **Restraint:** Never use generic AI glyphs (sparkles, magic wands, lightning for non-speed concepts, decorative emoji). Drop redundant icons when the button text alone is unambiguous, and remove decorative trailing arrows (`->`) on buttons and cards (R-08).
 
-### Owner-Approved Signature Switches (R-37 Override Record)
+### Owner-Approved Signature Craft & Motion Overrides (R-37 Override Record)
 
 - **DayNightSwitch (`components/ui/DayNightSwitch.tsx`):** Owner-approved celestial Sun/Moon animated switch for Dark/Light theme switching. Retained for unmistakable craft personality; upgraded with a `>= 44px` button hit target, `role="switch"`, `aria-checked`, `.ui-ease`, and explicit CSS transition properties.
 - **AggressiveToggle (`components/ui/AggressiveToggle.tsx`):** Owner-approved playful hand-push switch in settings and local PvP auto-flip. Retained for product charm; upgraded with a `>= 44px` label hit target, native `<input type="checkbox" role="switch">`, `aria-hidden="true"` on decorative SVG hands, `.ui-ease`, and explicit CSS transition properties.
+- **Continuous Koi Pond Swimming (`components/KoiPondBackground.tsx`):** Owner-confirmed ambient behavior (R-37 + R-39). Koi fish, minnows, and caustics swim continuously whenever the tab is visible; under OS `prefers-reduced-motion: reduce`, the loop stays active at a calm `0.55x` speed and suppresses sudden fish scatter nudges rather than freezing the canvas. The Settings `"Nền hồ cá Koi"` switch provides the explicit pause/off control.
+- **Steady Board on Captures (`hooks/game/sound-haptics.ts`, `hooks/game/useGameSettings.ts`, `app/globals.css`):** Owner-confirmed playability rule (R-37). The 9x10 chessboard stays completely steady on captures (zero distracting board shake; capture audio, device haptics, landing shockwave, Cannon/Chariot/Horse effects, and pond ripples stay intact). Check (`chiếu tướng`) uses a subtle `1.2px` / `200ms` horizontal micro-nudge with zero vertical shift and zero scaling.
 
 ---
 
@@ -150,7 +152,7 @@ Computed with the WCAG 2.x relative luminance formula (`antislop-human/contrast-
   - `--press-scale: 0.97`, `--popover-scale: 0.95`
 - **Explicit Properties Only:** Never animate all CSS properties at once (no wildcard CSS transitions or all-property utility shorthands). Every interactive transition names exact GPU-composited or color properties (`transform`, `opacity`, `background-color`, `border-color`, `color`, `grid-template-rows`).
 - **Disclosure Pattern (`.collapsible` + `.collapsible-inner` + `.ui-ease`):** CSS Grid `0fr -> 1fr` + `translateY(-6px -> 0)` + `opacity` over `380ms var(--ease-out-smooth)`, controlled via `data-open="true"`.
-- **Scoped `prefers-reduced-motion: reduce`:** Suppresses all keyframe animations (`animation-duration: 0.01ms !important`) and ambient transitions (`*:not(.ui-ease)`), while preserving explicit user-triggered `.ui-ease` toggle/disclosure transitions (`DayNightSwitch`, `AggressiveToggle`, `.collapsible`, `AnimatedHeight`, `Tooltip`) and explicit rAF anchor clicks.
+- **Scoped `prefers-reduced-motion: reduce`:** Suppresses all CSS keyframe animations (`animation-duration: 0.01ms !important`) and ambient transitions (`*:not(.ui-ease)`), while preserving explicit user-triggered `.ui-ease` toggle/disclosure transitions (`DayNightSwitch`, `AggressiveToggle`, `.collapsible`, `AnimatedHeight`, `Tooltip`), explicit rAF anchor clicks, and the owner-approved calm `0.55x` Koi pond swim (pausable via `"Nền hồ cá Koi"` in Settings).
 - **Instant Theme Switching (`html.theme-switching`):** Freezes all page color transitions for 1 paint frame during light/dark swaps so surfaces change atomically, while exempting `.daynight-switch, .daynight-switch *, .theme-icon`.
 - **Gradual Anchor Scrolling (`lib/smooth-scroll.ts` & `SmoothAnchorLink`):** Explicit in-page `#hash` links animate via `requestAnimationFrame` with `easeInOutCubic`, distance-scaled duration (`750ms` to `1600ms`, `+0.22ms/px`, `0ms` if `< 2px`), per-frame clamped destination honoring `scroll-margin-top` (`76px`), `scrollBehavior = 'auto'` isolation, cancellation on `wheel`/`touchstart`/`keydown`, `history.pushState`, and `focus({ preventScroll: true })` on arrival.
 
@@ -172,5 +174,6 @@ Computed with the WCAG 2.x relative luminance formula (`antislop-human/contrast-
 | Selective shadows and glow | Reserves elevation and glow for floating dialogs and active tactical piece states so the board stays calm and focused. |
 | Single `lucide-react` icon weight without decorative arrows | Keeps functional actions recognizable without adding visual noise or generic AI icon clichés. |
 | Keeping `DayNightSwitch` and `AggressiveToggle` | Preserves owner-approved tactile craft details that give the app memorable personality while enforcing full switch accessibility. |
-| Scoped reduced-motion + `.ui-ease` | Silences ambient loops and shakes for motion-sensitive users while keeping explicit user-clicked toggles and disclosures readable and smooth. |
-| Optional pixel-art `KoiPondBackground` | Grounds the board in a quiet East Asian courtyard atmosphere behind the stage, with an instant toggle in settings and reduced-motion respect. |
+| Scoped reduced-motion + `.ui-ease` | Silences CSS keyframes and board nudges for motion-sensitive users while keeping explicit user-clicked toggles and disclosures readable and smooth. |
+| Continuous pixel-art `KoiPondBackground` | Grounds the board in a living courtyard pond that slows to a calm 0.55x pace under reduced motion and pauses instantly via `"Nền hồ cá Koi"` in Settings. |
+| Steady board on captures | Keeps Hanzi piece labels razor-sharp during captures and reserves a subtle 1.2px/200ms horizontal micro-nudge strictly for Check. |

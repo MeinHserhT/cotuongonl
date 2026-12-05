@@ -100,13 +100,13 @@ interface XiangqiBoardProps {
   landingEffect: { r: number; c: number; isCapture: boolean } | null;
   boardShake: 'check' | 'capture' | null;
   cannonJumpAnim: CannonJumpData | null;
-  onCannonImpact: () => void;
+  onCannonImpact?: () => void;
   onCannonComplete: () => void;
   chariotChargeAnim: ChariotChargeData | null;
-  onChariotImpact: () => void;
+  onChariotImpact?: () => void;
   onChariotComplete: () => void;
   horseKickAnim: HorseKickData | null;
-  onHorseImpact: () => void;
+  onHorseImpact?: () => void;
   onHorseComplete: () => void;
   boardRef?: React.Ref<HTMLDivElement>;
   justRevealedSquare?: { r: number; c: number } | null;

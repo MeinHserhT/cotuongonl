@@ -132,7 +132,6 @@ export function XiangqiClientPage() {
   const {
     applyAuthoritativeMove,
     getCapturedPiecesForViewer,
-    triggerBoardShake,
     setCannonJumpAnim,
     setChariotChargeAnim,
     setHorseKickAnim,
@@ -523,7 +522,6 @@ export function XiangqiClientPage() {
   const myRematchRequested =
     !socket.isSpectator && !!(rematchRequested && rematchRequested === socket.myColor);
 
-  const handleCaptureBoardShake = useCallback(() => triggerBoardShake('capture'), [triggerBoardShake]);
   const handleCannonComplete = useCallback(() => setCannonJumpAnim(null), [setCannonJumpAnim]);
   const handleChariotComplete = useCallback(() => setChariotChargeAnim(null), [setChariotChargeAnim]);
   const handleHorseComplete = useCallback(() => setHorseKickAnim(null), [setHorseKickAnim]);
@@ -601,7 +599,6 @@ export function XiangqiClientPage() {
         boardContainerRef={boardContainerRef}
         onOpenStartMenu={handleOpenStartMenu}
         onExitInspect={handleExitInspect}
-        onCaptureBoardShake={handleCaptureBoardShake}
         onCannonComplete={handleCannonComplete}
         onChariotComplete={handleChariotComplete}
         onHorseComplete={handleHorseComplete}

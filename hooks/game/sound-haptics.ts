@@ -69,7 +69,6 @@ export function playMoveImpactFeedback(params: {
     audioEngine?.playCapture();
     triggerHaptic('capture', enableHaptics);
     onCaptureLanding();
-    triggerBoardShake('capture');
   } else {
     audioEngine?.playMove();
     triggerHaptic('move', enableHaptics);
