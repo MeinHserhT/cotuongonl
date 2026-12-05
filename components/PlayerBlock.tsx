@@ -3,6 +3,8 @@
 import React from 'react';
 import { Clock, Timer, ShieldAlert, Eye, Flame, Loader2 } from 'lucide-react';
 import { PIECES, BoardTheme, getRankTier } from '@/lib/xiangqi-types';
+import { ReactionBubble } from '@/components/ReactionBubble';
+import type { ActiveReactionDisplay } from '@/components/game/useMatchReactions';
 
 export interface PlayerBlockProps {
   isActive: boolean;
@@ -28,6 +30,8 @@ export interface PlayerBlockProps {
   onExitInspect?: () => void;
   opponentDisconnected?: boolean;
   opponentGraceSeconds?: number;
+  activeReaction?: ActiveReactionDisplay | null;
+  reactionSlot?: 'top' | 'bottom';
   colorMode?: 'dark' | 'light';
   orientation?: 'horizontal' | 'vertical';
   glassSurface?: boolean;
@@ -57,6 +61,8 @@ export const PlayerBlock = React.memo(function PlayerBlock({
   onExitInspect,
   opponentDisconnected = false,
   opponentGraceSeconds = 30,
+  activeReaction = null,
+  reactionSlot = 'top',
   colorMode = 'dark',
   orientation = 'horizontal',
   style,
@@ -99,19 +105,22 @@ export const PlayerBlock = React.memo(function PlayerBlock({
   if (isVertical) {
     return (
       <div
-        data-pond-solid="true"
-        style={style}
-        className={`xq-side-player-block rounded-xl border flex flex-col justify-between overflow-hidden ${panelTransition} ${containerThemeClass} ${className || ''}`}
+        className={`xq-side-player-block ${activeReaction ? 'z-[45]' : ''} ${className || ''}`}
       >
-        <div className="flex flex-col w-full min-w-0 shrink-0">
-          {isInspecting && typeof inspectMoveIndex === 'number' && (
-            <div className="w-full px-2 py-1.5 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] flex flex-col items-center gap-1 text-[13px] z-20 shrink-0 text-center">
-              <div className="flex items-center gap-1 font-medium">
-                <Eye className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-                <span>
-                  Nước <strong className="tabular-nums">{inspectMoveIndex + 1}</strong>
-                </span>
-              </div>
+        <div
+          data-pond-solid="true"
+          style={style}
+          className={`w-full h-full rounded-xl border flex flex-col justify-between overflow-hidden ${panelTransition} ${containerThemeClass}`}
+        >
+          <div className="flex flex-col w-full min-w-0 shrink-0">
+            {isInspecting && typeof inspectMoveIndex === 'number' && (
+              <div className="w-full px-2 py-1.5 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] flex flex-col items-center gap-1 text-[13px] z-20 shrink-0 text-center">
+                <div className="flex items-center gap-1 font-medium">
+                  <Eye className="w-3.5 h-3.5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
+                  <span>
+                    Nước <strong className="tabular-nums">{inspectMoveIndex + 1}</strong>
+                  </span>
+                </div>
               {onExitInspect && (
                 <button
                   type="button"
@@ -416,17 +425,24 @@ export const PlayerBlock = React.memo(function PlayerBlock({
               <span className="tabular-nums">{timeLimit > 0 ? formatSec(timer) : '∞'}</span>
             </div>
           )}
+          </div>
         </div>
+        <ReactionBubble
+          activeReaction={activeReaction}
+          orientation="vertical"
+          slot={reactionSlot}
+        />
       </div>
     );
   }
 
   return (
-    <div
-      data-pond-solid="true"
-      style={style}
-      className={`relative w-full rounded-xl border flex flex-col min-h-[52px] overflow-hidden ${panelTransition} ${containerThemeClass} ${className || ''}`}
-    >
+    <div className={`relative w-full ${activeReaction ? 'z-[45]' : ''} ${className || ''}`}>
+      <div
+        data-pond-solid="true"
+        style={style}
+        className={`relative w-full rounded-xl border flex flex-col min-h-[52px] overflow-hidden ${panelTransition} ${containerThemeClass}`}
+      >
       {isInspecting && typeof inspectMoveIndex === 'number' && (
         <div className="w-full px-3 py-1.5 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] flex items-center justify-between gap-2 text-[13px] z-20 shrink-0">
           <div className="flex items-center gap-1.5 font-medium min-w-0">
@@ -656,6 +672,12 @@ export const PlayerBlock = React.memo(function PlayerBlock({
           )}
         </div>
       </div>
+      </div>
+      <ReactionBubble
+        activeReaction={activeReaction}
+        orientation="horizontal"
+        slot={reactionSlot}
+      />
     </div>
   );
 });

@@ -304,27 +304,42 @@ textarea {
       width: 100%;
       flex-shrink: 0;
     }
-    .xq-action-bar {
+    .xq-action-bar-anchor {
+      position: relative;
       width: var(--xq-portrait-board-w);
       max-width: 100%;
+    }
+    .xq-action-bar {
+      width: 100%;
       display: flex;
       flex-direction: row;
       align-items: stretch;
       justify-content: space-between;
-      gap: 0.25rem;
+      gap: 0.1875rem;
       padding: 0.25rem;
     }
     .xq-action-btn {
-      flex: 1 1 0%;
-      min-width: 0;
+      flex: 1 1 auto;
+      min-width: 44px;
       min-height: 44px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 0.125rem;
-      padding: 0.375rem 0.2rem;
+      padding: 0.375rem 0.125rem;
       font-size: 0.8125rem;
+      letter-spacing: -0.01em;
+    }
+    .xq-reaction-popover {
+      position: absolute;
+      bottom: calc(100% + 0.5rem);
+      left: 0;
+      right: 0;
+      width: 100%;
+      max-width: 100%;
+      max-height: min(68dvh, 440px);
+      transform-origin: bottom right;
     }
   }
 
@@ -381,16 +396,20 @@ textarea {
       max-width: 100%;
       min-width: 0;
     }
-    .xq-action-bar {
+    .xq-action-bar-anchor {
+      position: relative;
       width: var(--xq-action-rail-w);
       flex-shrink: 0;
+      align-self: center;
+    }
+    .xq-action-bar {
+      width: 100%;
       display: flex;
       flex-direction: column;
       align-items: stretch;
       justify-content: center;
       gap: 0.375rem;
       padding: 0.375rem;
-      align-self: center;
     }
     .xq-action-btn {
       width: 100%;
@@ -402,6 +421,14 @@ textarea {
       gap: 0.2rem;
       padding: 0.375rem 0.25rem;
       font-size: 0.8125rem;
+    }
+    .xq-reaction-popover {
+      position: absolute;
+      right: calc(100% + 0.625rem);
+      bottom: 0;
+      width: min(332px, calc(100vw - var(--xq-action-rail-w) - 2rem));
+      max-height: min(82dvh, 460px);
+      transform-origin: bottom right;
     }
   }
 
@@ -1244,6 +1271,76 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
 .xq-skeleton {
   background-color: var(--bg-surface-active);
   border-radius: 4px;
+}
+
+/* Consistent color emoji glyph fallback for intentional in-game reaction emojis */
+.xq-emoji {
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+/* In-game emoji reaction speech bubble and origin-aware picker popover (GPU-composited only) */
+@keyframes xq-reaction-bubble-in-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(var(--popover-scale));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes xq-reaction-bubble-in-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(var(--popover-scale));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.xq-reaction-bubble {
+  animation: xq-reaction-bubble-in-up var(--dur-base) var(--ease-out-smooth) both;
+  will-change: transform, opacity;
+}
+
+.xq-reaction-bubble[data-direction="down"] {
+  animation-name: xq-reaction-bubble-in-down;
+}
+
+@keyframes xq-reaction-popover-in-portrait {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(var(--popover-scale));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes xq-reaction-popover-in-landscape {
+  from {
+    opacity: 0;
+    transform: translate3d(8px, 0, 0) scale(var(--popover-scale));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.xq-reaction-popover {
+  animation: xq-reaction-popover-in-portrait 200ms var(--ease-out-smooth) both;
+  will-change: transform, opacity;
+}
+
+@media (orientation: landscape) {
+  .xq-reaction-popover {
+    animation-name: xq-reaction-popover-in-landscape;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -21,6 +21,7 @@ import { useKoiPond } from '@/components/game/useKoiPond';
 import { useGamePageState } from '@/components/game/useGamePageState';
 import { useOnlineMatchSync } from '@/components/game/useOnlineMatchSync';
 import { useGamePersistence } from '@/components/game/useGamePersistence';
+import { useMatchReactions } from '@/components/game/useMatchReactions';
 import { GameStageLayout } from '@/components/game/GameStageLayout';
 import { GameModalsHost } from '@/components/game/GameModalsHost';
 import { GameStatusBanners } from '@/components/game/GameStatusBanners';
@@ -351,125 +352,6 @@ export function XiangqiClientPage() {
     selectOpeningRef.current = handleSelectOpeningForNewGame;
   }, [handleSelectOpeningForNewGame]);
 
-  const handleCloseGameOverModal = useCallback(() => {
-    markOnlineModalDismissed(socket.roomState);
-    game.setModalData(null);
-  }, [markOnlineModalDismissed, socket.roomState, game]);
-
-  const handleGameOverNewGame = useCallback(() => {
-    if (socket.roomState) {
-      markOnlineModalDismissed(socket.roomState);
-      socket.leaveRoom();
-    }
-    game.setModalData(null);
-    setDrawerTab(null);
-
-    if (game.gameMode === 'online') {
-      game.setGameMode('pve-red');
-      game.startNewGame('pve-red');
-      showToast('Đã bắt đầu ván mới với máy');
-    } else {
-      game.startNewGame();
-      showToast('Đã bắt đầu ván mới');
-    }
-    scrollToBoard();
-  }, [markOnlineModalDismissed, socket, game, setDrawerTab, showToast, scrollToBoard]);
-
-  const handleGameOverRematch = useCallback(() => {
-    if (socket.isSpectator) return;
-    markOnlineModalDismissed(socket.roomState);
-    socket.requestRematch();
-    showToast('Đã gửi lời mời đấu lại');
-  }, [markOnlineModalDismissed, socket, showToast]);
-
-  const handleCreateOnlineRoom = useCallback(() => {
-    if (socket.roomState) {
-      markOnlineModalDismissed(socket.roomState);
-      socket.leaveRoom();
-    }
-    game.setModalData(null);
-    setDrawerTab(null);
-    setDraftVariant(game.variant);
-    game.startNewGame('online');
-    setLobbyInitialTab('create');
-    setIsOnlineModalOpen(true);
-  }, [
-    markOnlineModalDismissed,
-    socket,
-    game,
-    setDrawerTab,
-    setDraftVariant,
-    setLobbyInitialTab,
-    setIsOnlineModalOpen
-  ]);
-
-  const handleLeaveOnlineRoom = useCallback(() => {
-    socket.leaveRoom();
-    setDrawerTab(null);
-    game.setGameMode('pve-red');
-    game.startNewGame('pve-red');
-  }, [socket, game, setDrawerTab]);
-
-  const handleConfirmResign = useCallback(() => {
-    if (isOnlineGame) {
-      socket.resign();
-    } else {
-      game.setIsGameOver(true);
-      audioRef.current?.playDefeat();
-      game.setModalData({
-        title: 'Đầu Hàng',
-        desc: `Bên ${game.turn === 'r' ? 'Đỏ' : 'Đen'} đã xin hàng.`,
-        resultType: 'defeat'
-      });
-      if (game.moveHistory.length > 0) {
-        void recordMatchOutcome('loss', Math.ceil(game.moveHistory.length / 2));
-      }
-    }
-    setResignModalOpen(false);
-  }, [isOnlineGame, socket, game, audioRef, recordMatchOutcome, setResignModalOpen]);
-
-  const handleStartConfiguredGame = useCallback(() => {
-    if (!ui.hasSelectedMode) {
-      showToast('Hãy chọn chế độ chơi trước khi bắt đầu.');
-      return;
-    }
-    setDrawerTab(null);
-    if (ui.draftGameMode === 'online') {
-      setStartMenuOpen(false);
-      setLobbyInitialTab('ranked');
-      setIsOnlineModalOpen(true);
-      return;
-    }
-    if (socket.roomState) socket.leaveRoom();
-    setIsBoardVisible(true);
-    setStartMenuOpen(false);
-    game.setDifficulty(ui.draftDifficulty);
-    game.setAutoFlip(ui.draftAutoFlip);
-    game.startNewGame(ui.draftGameMode, ui.draftVariant, ui.draftTimeLimit);
-    showToast(
-      `Ván mới: ${ui.draftVariant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'} · ${
-        ui.draftGameMode === 'pvp' ? '2 người' : `Máy ${DIFFICULTY_LABELS[ui.draftDifficulty]}`
-      }`
-    );
-    scrollToBoard();
-  }, [
-    ui.hasSelectedMode,
-    ui.draftGameMode,
-    ui.draftDifficulty,
-    ui.draftAutoFlip,
-    ui.draftVariant,
-    ui.draftTimeLimit,
-    setDrawerTab,
-    setStartMenuOpen,
-    setLobbyInitialTab,
-    setIsOnlineModalOpen,
-    setIsBoardVisible,
-    socket,
-    game,
-    showToast,
-    scrollToBoard
-  ]);
-
   const { eloStd, eloJq, statsStandardData, statsJieqiData } = useMemo(
     () =>
       buildVariantStats(
@@ -514,6 +396,173 @@ export function XiangqiClientPage() {
       socket.myColor,
       socket.isSpectator
     ]
+  );
+
+  const {
+    topReaction,
+    bottomReaction,
+    isOnCooldown: isReactionOnCooldown,
+    muteOpponentReactions,
+    sendReaction,
+    toggleMuteOpponentReactions,
+    clearReactions
+  } = useMatchReactions({
+    gameMode: game.gameMode,
+    turn: game.turn,
+    isCheck: game.isCheck,
+    isRedAtBottom: playerDisplay.isRedAtBottom,
+    isBottomAi: playerDisplay.isBottomAi,
+    topPlayerName: playerDisplay.topPlayerName,
+    bottomPlayerName: playerDisplay.bottomPlayerName,
+    isOnlineGame,
+    isSpectator: socket.isSpectator,
+    myColor: socket.myColor,
+    roomCode: socket.roomState?.roomCode,
+    latestReaction: socket.latestReaction,
+    sendOnlineReaction: socket.sendReaction,
+    audioRef
+  });
+
+  const handleCloseGameOverModal = useCallback(() => {
+    markOnlineModalDismissed(socket.roomState);
+    game.setModalData(null);
+  }, [markOnlineModalDismissed, socket.roomState, game]);
+
+  const handleGameOverNewGame = useCallback(() => {
+    clearReactions();
+    if (socket.roomState) {
+      markOnlineModalDismissed(socket.roomState);
+      socket.leaveRoom();
+    }
+    game.setModalData(null);
+    setDrawerTab(null);
+
+    if (game.gameMode === 'online') {
+      game.setGameMode('pve-red');
+      game.startNewGame('pve-red');
+      showToast('Đã bắt đầu ván mới với máy');
+    } else {
+      game.startNewGame();
+      showToast('Đã bắt đầu ván mới');
+    }
+    scrollToBoard();
+  }, [clearReactions, markOnlineModalDismissed, socket, game, setDrawerTab, showToast, scrollToBoard]);
+
+  const handleGameOverRematch = useCallback(() => {
+    if (socket.isSpectator) return;
+    clearReactions();
+    markOnlineModalDismissed(socket.roomState);
+    socket.requestRematch();
+    showToast('Đã gửi lời mời đấu lại');
+  }, [clearReactions, markOnlineModalDismissed, socket, showToast]);
+
+  const handleCreateOnlineRoom = useCallback(() => {
+    clearReactions();
+    if (socket.roomState) {
+      markOnlineModalDismissed(socket.roomState);
+      socket.leaveRoom();
+    }
+    game.setModalData(null);
+    setDrawerTab(null);
+    setDraftVariant(game.variant);
+    game.startNewGame('online');
+    setLobbyInitialTab('create');
+    setIsOnlineModalOpen(true);
+  }, [
+    clearReactions,
+    markOnlineModalDismissed,
+    socket,
+    game,
+    setDrawerTab,
+    setDraftVariant,
+    setLobbyInitialTab,
+    setIsOnlineModalOpen
+  ]);
+
+  const handleLeaveOnlineRoom = useCallback(() => {
+    clearReactions();
+    socket.leaveRoom();
+    setDrawerTab(null);
+    game.setGameMode('pve-red');
+    game.startNewGame('pve-red');
+  }, [clearReactions, socket, game, setDrawerTab]);
+
+  const handleConfirmResign = useCallback(() => {
+    if (isOnlineGame) {
+      socket.resign();
+    } else {
+      game.setIsGameOver(true);
+      audioRef.current?.playDefeat();
+      game.setModalData({
+        title: 'Đầu Hàng',
+        desc: `Bên ${game.turn === 'r' ? 'Đỏ' : 'Đen'} đã xin hàng.`,
+        resultType: 'defeat'
+      });
+      if (game.moveHistory.length > 0) {
+        void recordMatchOutcome('loss', Math.ceil(game.moveHistory.length / 2));
+      }
+    }
+    setResignModalOpen(false);
+  }, [isOnlineGame, socket, game, audioRef, recordMatchOutcome, setResignModalOpen]);
+
+  const handleStartConfiguredGame = useCallback(() => {
+    if (!ui.hasSelectedMode) {
+      showToast('Hãy chọn chế độ chơi trước khi bắt đầu.');
+      return;
+    }
+    clearReactions();
+    setDrawerTab(null);
+    if (ui.draftGameMode === 'online') {
+      setStartMenuOpen(false);
+      setLobbyInitialTab('ranked');
+      setIsOnlineModalOpen(true);
+      return;
+    }
+    if (socket.roomState) socket.leaveRoom();
+    setIsBoardVisible(true);
+    setStartMenuOpen(false);
+    game.setDifficulty(ui.draftDifficulty);
+    game.setAutoFlip(ui.draftAutoFlip);
+    game.startNewGame(ui.draftGameMode, ui.draftVariant, ui.draftTimeLimit);
+    showToast(
+      `Ván mới: ${ui.draftVariant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'} · ${
+        ui.draftGameMode === 'pvp' ? '2 người' : `Máy ${DIFFICULTY_LABELS[ui.draftDifficulty]}`
+      }`
+    );
+    scrollToBoard();
+  }, [
+    ui.hasSelectedMode,
+    ui.draftGameMode,
+    ui.draftDifficulty,
+    ui.draftAutoFlip,
+    ui.draftVariant,
+    ui.draftTimeLimit,
+    clearReactions,
+    setDrawerTab,
+    setStartMenuOpen,
+    setLobbyInitialTab,
+    setIsOnlineModalOpen,
+    setIsBoardVisible,
+    socket,
+    game,
+    showToast,
+    scrollToBoard
+  ]);
+
+  const handleResumeSavedGameWithReset = useCallback(
+    async (savedGame: Parameters<typeof handleResumeSavedGame>[0]) => {
+      clearReactions();
+      await handleResumeSavedGame(savedGame);
+    },
+    [clearReactions, handleResumeSavedGame]
+  );
+
+  const handleSelectOpeningWithReset = useCallback(
+    async (openingId: string) => {
+      clearReactions();
+      await handleSelectOpeningForNewGame(openingId);
+    },
+    [clearReactions, handleSelectOpeningForNewGame]
   );
 
   const rematchRequested = socket.roomState?.rematchRequested || null;
@@ -595,6 +644,12 @@ export function XiangqiClientPage() {
         unreadChatCount={unreadChatCount}
         rematchRequestedByOpponent={rematchRequestedByOpponent}
         myRematchRequested={myRematchRequested}
+        topReaction={topReaction}
+        bottomReaction={bottomReaction}
+        isReactionOnCooldown={isReactionOnCooldown}
+        muteOpponentReactions={muteOpponentReactions}
+        onSendReaction={sendReaction}
+        onToggleMuteOpponentReactions={toggleMuteOpponentReactions}
         boardStageRef={boardStageRef}
         boardContainerRef={boardContainerRef}
         onOpenStartMenu={handleOpenStartMenu}
@@ -680,14 +735,14 @@ export function XiangqiClientPage() {
         onOpenProfileDrawer={ui.handleOpenProfileDrawer}
         onCloseProfileDrawer={ui.handleCloseProfileDrawer}
         onSaveGame={handleSaveGame}
-        onResumeSavedGame={handleResumeSavedGame}
+        onResumeSavedGame={handleResumeSavedGameWithReset}
         saveGameModalOpen={ui.saveGameModalOpen}
         onOpenSaveGameModal={() => ui.setSaveGameModalOpen(true)}
         onCloseSaveGameModal={() => ui.setSaveGameModalOpen(false)}
         openingBookModalOpen={ui.openingBookModalOpen}
         onOpenOpeningBook={() => ui.setOpeningBookModalOpen(true)}
         onCloseOpeningBook={() => ui.setOpeningBookModalOpen(false)}
-        onSelectOpeningForNewGame={handleSelectOpeningForNewGame}
+        onSelectOpeningForNewGame={handleSelectOpeningWithReset}
         settingsModalOpen={ui.settingsModalOpen}
         onCloseSettingsModal={() => ui.setSettingsModalOpen(false)}
         soundMuted={soundMuted}
@@ -697,6 +752,8 @@ export function XiangqiClientPage() {
         colorMode={colorMode}
         onToggleColorMode={handleToggleColorMode}
         showToast={showToast}
+        onSendReaction={sendReaction}
+        isReactionOnCooldown={isReactionOnCooldown}
       />
 
       <GameStatusBanners toastMsg={ui.toastMsg} />

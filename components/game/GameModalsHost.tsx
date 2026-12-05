@@ -165,6 +165,8 @@ export interface GameModalsHostProps {
   colorMode: ColorMode;
   onToggleColorMode: (event?: React.MouseEvent<HTMLElement>) => void;
   showToast: (msg: string) => void;
+  onSendReaction: (reactionId: string) => void;
+  isReactionOnCooldown: boolean;
 }
 
 export function GameModalsHost({
@@ -253,7 +255,9 @@ export function GameModalsHost({
   onToggleKoiPond,
   colorMode,
   onToggleColorMode,
-  showToast
+  showToast,
+  onSendReaction,
+  isReactionOnCooldown
 }: GameModalsHostProps) {
   return (
     <>
@@ -267,6 +271,7 @@ export function GameModalsHost({
           eloStandard={eloStd}
           eloJieqi={eloJq}
           isOnlineGame={isOnlineGame}
+          isSpectator={socket.isSpectator}
           moveHistory={game.moveHistory}
           inspectMoveIndex={game.inspectMoveIndex}
           onSelectMove={(idx) => game.setInspectMoveIndex(idx)}
@@ -275,6 +280,8 @@ export function GameModalsHost({
           copiedFen={copiedFen}
           chatMessages={socket.chatMessages}
           onSendMessage={(txt, isQuick) => socket.sendChat(txt, isQuick)}
+          onSendReaction={onSendReaction}
+          isReactionOnCooldown={isReactionOnCooldown}
           spectatorCount={socket.roomState?.spectators.length}
           roomCode={socket.roomState?.roomCode}
           colorMode={colorMode}

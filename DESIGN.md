@@ -121,12 +121,12 @@ Computed with the WCAG 2.x relative luminance formula (`antislop-human/contrast-
 ### R-10 Glassmorphism Cap (Strict Dose Limit: 1 Focal Overlay)
 
 - **Allowed (1 surface):** `StartGameMenuModal` while floating over `KoiPondBackground` before a match starts uses subtle `backdrop-blur-md` with high-opacity dark/light tints (`#1B1510/92` dark at 5.05:1 worst-case AA, `#FFFFFF/92` light at 4.59:1 worst-case AA) so contrast stays above AA even over bright or dark Koi Pond highlights.
-- **Solid Everywhere Else:** `GameHeader`, `PlayerBlock`, `BoardSideTray`, `InGameActionBar`, `UnifiedGameConsole`, `SeoPageShell`, and every other modal/drawer (`OnlineLobbyModal`, `SettingsMenuModal`, `AuthModal`, `UserProfileDrawer`, `SaveGameModal`, `OpeningBookModal`, `GameModals`) use crisp solid semantic tokens (`--bg-surface`, `--bg-surface-elevated`, `--bg-surface-subtle`) with zero `backdrop-blur`.
+- **Solid Everywhere Else:** `GameHeader`, `PlayerBlock`, `BoardSideTray`, `InGameActionBar`, `ReactionPickerPopover`, `ReactionBubble`, `UnifiedGameConsole`, `SeoPageShell`, and every other modal/drawer (`OnlineLobbyModal`, `SettingsMenuModal`, `AuthModal`, `UserProfileDrawer`, `SaveGameModal`, `OpeningBookModal`, `GameModals`) use crisp solid semantic tokens (`--bg-surface`, `--bg-surface-elevated`, `--bg-surface-subtle`) with zero `backdrop-blur`.
 
 ### Radius, Shadow & Glow Restraint (R-11, R-12, R-13)
 
 - **Radius Tokens:** `--radius-sm` (`0.5rem`, buttons and inputs), `--radius-md` (`0.75rem`, panels and modals), `--radius-lg` (`1rem`, outer board frame and hero editorial blocks), `--radius-pill` (`9999px`, strictly for toggle tracks and circular chess pieces). Nested corners keep `inner = outer - padding`.
-- **Shadow Restraint:** Flat solid surfaces by default; `--shadow-surface` reserved for floating modals, drawers, tooltips, and the active piece lift.
+- **Shadow Restraint:** Flat solid surfaces by default; `--shadow-surface` reserved for floating modals, drawers, tooltips, reaction bubbles, reaction popovers, and the active piece lift.
 - **Glow Restraint:** Reserved strictly for tactical board feedback (selected chess piece ring and king-in-check danger alert). Zero glow on navigation, cards, or generic badges.
 
 ### Iconography (R-04 & R-08)
@@ -140,6 +140,7 @@ Computed with the WCAG 2.x relative luminance formula (`antislop-human/contrast-
 - **AggressiveToggle (`components/ui/AggressiveToggle.tsx`):** Owner-approved playful hand-push switch in settings and local PvP auto-flip. Retained for product charm; upgraded with a `>= 44px` label hit target, native `<input type="checkbox" role="switch">`, `aria-hidden="true"` on decorative SVG hands, `.ui-ease`, and explicit CSS transition properties.
 - **Continuous Koi Pond Swimming (`components/KoiPondBackground.tsx`):** Owner-confirmed ambient behavior (R-37 + R-39). Koi fish, minnows, and caustics swim continuously whenever the tab is visible; under OS `prefers-reduced-motion: reduce`, the loop stays active at a calm `0.55x` speed and suppresses sudden fish scatter nudges rather than freezing the canvas. The Settings `"Nền hồ cá Koi"` switch provides the explicit pause/off control.
 - **Steady Board on Captures (`hooks/game/sound-haptics.ts`, `hooks/game/useGameSettings.ts`, `app/globals.css`):** Owner-confirmed playability rule (R-37). The 9x10 chessboard stays completely steady on captures (zero distracting board shake; capture audio, device haptics, landing shockwave, Cannon/Chariot/Horse effects, and pond ripples stay intact). Check (`chiếu tướng`) uses a subtle `1.2px` / `200ms` horizontal micro-nudge with zero vertical shift and zero scaling.
+- **In-Game Emoji Reactions (`lib/game-reactions.ts`, `components/ReactionPickerPopover.tsx`, `components/ReactionBubble.tsx`, `components/game/useMatchReactions.ts`):** Owner-requested social gameplay feature ("chat emoji lúc đang chơi game để khiêu khích hoặc cầu xin đối thủ") (R-37). Uses intentional expressive emoji strictly as player-triggered match reactions (never as UI decoration) across Online, PvE (with contextual AI counter-reactions), and local PvP. Rendered on crisp solid `--bg-surface-elevated` surfaces (zero `backdrop-blur`), `>= 44px` tap targets, `13px` Vietnamese copy, `1.5s` anti-spam cooldown, `2.8s` auto-clearing speech bubbles (`role="status"`), Escape focus restoration, and a persisted `"Ẩn biểu cảm đối thủ"` mute switch.
 
 ---
 
@@ -177,3 +178,4 @@ Computed with the WCAG 2.x relative luminance formula (`antislop-human/contrast-
 | Scoped reduced-motion + `.ui-ease` | Silences CSS keyframes and board nudges for motion-sensitive users while keeping explicit user-clicked toggles and disclosures readable and smooth. |
 | Continuous pixel-art `KoiPondBackground` | Grounds the board in a living courtyard pond that slows to a calm 0.55x pace under reduced motion and pauses instantly via `"Nền hồ cá Koi"` in Settings. |
 | Steady board on captures | Keeps Hanzi piece labels razor-sharp during captures and reserves a subtle 1.2px/200ms horizontal micro-nudge strictly for Check. |
+| Solid-surface in-game emoji reactions (`Khiêu khích` / `Cầu xin`) | Delivers owner-requested tabletop banter across Online, PvE, and PvP with instant speech bubbles, 1.5s cooldown, contextual AI replies, and a one-tap opponent mute switch without breaking R-10 or cluttering the board. |

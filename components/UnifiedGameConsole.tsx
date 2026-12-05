@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { MoveRecord, getRankTier } from '@/lib/xiangqi-types';
 import type { ChatMessage } from '@/lib/multiplayer-types';
+import { BEG_REACTIONS, TAUNT_REACTIONS } from '@/lib/game-reactions';
 import { useSlideDirection } from '@/hooks/useSlideDirection';
 import { ModalShell } from '@/components/ui/ModalShell';
 
@@ -24,6 +25,7 @@ export interface UnifiedGameConsoleProps {
   eloStandard?: number;
   eloJieqi?: number;
   isOnlineGame: boolean;
+  isSpectator?: boolean;
   moveHistory: MoveRecord[];
   inspectMoveIndex: number | null;
   onSelectMove: (index: number) => void;
@@ -32,6 +34,8 @@ export interface UnifiedGameConsoleProps {
   copiedFen: boolean;
   chatMessages?: ChatMessage[];
   onSendMessage?: (text: string, isQuick?: boolean) => void;
+  onSendReaction?: (reactionId: string) => void;
+  isReactionOnCooldown?: boolean;
   spectatorCount?: number;
   roomCode?: string;
   colorMode?: 'dark' | 'light';
@@ -43,6 +47,15 @@ const QUICK_GREETINGS = [
   'Nước đi hay quá!'
 ] as const;
 
+const QUICK_CHAT_REACTIONS = [
+  TAUNT_REACTIONS[0],
+  TAUNT_REACTIONS[1],
+  TAUNT_REACTIONS[4],
+  BEG_REACTIONS[0],
+  BEG_REACTIONS[2],
+  BEG_REACTIONS[5]
+];
+
 export function UnifiedGameConsole({
   isOpen,
   activeTab,
@@ -52,6 +65,7 @@ export function UnifiedGameConsole({
   eloStandard = 1200,
   eloJieqi = 1200,
   isOnlineGame,
+  isSpectator = false,
   moveHistory,
   inspectMoveIndex,
   onSelectMove,
@@ -60,6 +74,8 @@ export function UnifiedGameConsole({
   copiedFen,
   chatMessages = [],
   onSendMessage,
+  onSendReaction,
+  isReactionOnCooldown = false,
   spectatorCount = 0,
   roomCode,
   colorMode = 'dark'
@@ -477,6 +493,36 @@ export function UnifiedGameConsole({
                     </>
                   )}
                 </div>
+
+                {!isSpectator && onSendReaction && (
+                  <div
+                    role="group"
+                    aria-label="Biểu cảm nhanh trong phòng đấu"
+                    className="flex items-center justify-between gap-1.5 shrink-0"
+                  >
+                    {QUICK_CHAT_REACTIONS.map((reaction) => (
+                      <button
+                        key={reaction.id}
+                        type="button"
+                        disabled={isReactionOnCooldown}
+                        onClick={() => onSendReaction(reaction.id)}
+                        aria-label={`Gửi biểu cảm ${
+                          reaction.category === 'taunt' ? 'khiêu khích' : 'cầu xin'
+                        }: ${reaction.label}`}
+                        title={`${reaction.label}: ${reaction.shortText}`}
+                        className={`flex-1 min-w-[44px] min-h-[44px] rounded-lg border bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] flex items-center justify-center text-[18px] leading-none disabled:opacity-45 ${
+                          reaction.category === 'taunt'
+                            ? 'border-[var(--border-default)] hover:border-[var(--border-strong)]'
+                            : 'border-[var(--border-default)] hover:border-[var(--border-interactive)]'
+                        } ${controlTransition}`}
+                      >
+                        <span aria-hidden="true" className="xq-emoji">
+                          {reaction.emoji}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <form onSubmit={handleSendChat} className="flex gap-2 pt-1 shrink-0">
                   <label htmlFor="room-chat-input" className="sr-only">
