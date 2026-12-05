@@ -120,7 +120,7 @@ export function SeoHomeSection() {
         <div className="pt-4 border-t border-[var(--border-default)] text-xs text-[var(--text-muted)]">
           Nền hồ cá Koi pixel-art lấy cảm hứng thẩm mỹ từ{' '}
           <a
-            href="https://github.com/msk1039/nagomi?tab=License-1-ov-file"
+            href="https://github.com/msk1039/nagomi"
             target="_blank"
             rel="noopener noreferrer"
             className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-2 transition-colors"
