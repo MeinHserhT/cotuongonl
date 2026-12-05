@@ -5,8 +5,14 @@ import type { CannonJumpData } from '@/components/CannonJumpAnimation';
 import type { ChariotChargeData } from '@/components/ChariotChargeAnimation';
 import type { HorseKickData } from '@/components/HorseKickAnimation';
 import type { AnimatingPieceData } from '@/components/XiangqiBoard';
+import type { ScheduledSoundHandle } from '@/lib/audio';
 import { startTrajectoryAnimationLoop } from './move-animation';
 import type { BoardSquare, LandingEffectState, SpecialCaptureAnims } from './game-types';
+
+export interface PendingOnlineMoveSound {
+  key: string;
+  isCapture: boolean;
+}
 
 export function useGameAnimations() {
   const [animatingPiece, setAnimatingPiece] = useState<AnimatingPieceData | null>(null);
@@ -18,6 +24,8 @@ export function useGameAnimations() {
 
   const animatingPieceRef = useRef<HTMLDivElement | null>(null);
   const pendingMoveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingMoveSoundRef = useRef<ScheduledSoundHandle | null>(null);
+  const pendingOnlineMoveSoundRef = useRef<PendingOnlineMoveSound | null>(null);
   const revealTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const landingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestAuthoritativeBoardRef = useRef<(string | null)[][] | null>(null);
@@ -34,6 +42,9 @@ export function useGameAnimations() {
       if (pendingMoveTimeoutRef.current) clearTimeout(pendingMoveTimeoutRef.current);
       if (revealTimeoutRef.current) clearTimeout(revealTimeoutRef.current);
       if (landingTimeoutRef.current) clearTimeout(landingTimeoutRef.current);
+      pendingMoveSoundRef.current?.cancel();
+      pendingMoveSoundRef.current = null;
+      pendingOnlineMoveSoundRef.current = null;
     };
   }, []);
 
@@ -74,6 +85,9 @@ export function useGameAnimations() {
       clearTimeout(landingTimeoutRef.current);
       landingTimeoutRef.current = null;
     }
+    pendingMoveSoundRef.current?.cancel();
+    pendingMoveSoundRef.current = null;
+    pendingOnlineMoveSoundRef.current = null;
     isOnlineAnimatingRef.current = false;
     if (!opts?.keepLatestBoard) {
       latestAuthoritativeBoardRef.current = null;
@@ -100,6 +114,8 @@ export function useGameAnimations() {
     horseKickAnim,
     setHorseKickAnim,
     pendingMoveTimeoutRef,
+    pendingMoveSoundRef,
+    pendingOnlineMoveSoundRef,
     latestAuthoritativeBoardRef,
     isOnlineAnimatingRef,
     lastOnlineSoundKeyRef,

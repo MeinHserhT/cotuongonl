@@ -54,6 +54,7 @@ export function playMoveImpactFeedback(params: {
   triggerBoardShake: (type: 'check' | 'capture') => void;
   onCaptureLanding: () => void;
   onBoardImpact?: (type: 'capture' | 'check') => void;
+  skipImpactAudio?: boolean;
 }): void {
   const {
     isCapture,
@@ -62,15 +63,20 @@ export function playMoveImpactFeedback(params: {
     enableHaptics,
     triggerBoardShake,
     onCaptureLanding,
-    onBoardImpact
+    onBoardImpact,
+    skipImpactAudio = false
   } = params;
 
   if (isCapture) {
-    audioEngine?.playCapture();
+    if (!skipImpactAudio) {
+      audioEngine?.playCapture();
+    }
     triggerHaptic('capture', enableHaptics);
     onCaptureLanding();
   } else {
-    audioEngine?.playMove();
+    if (!skipImpactAudio) {
+      audioEngine?.playMove();
+    }
     triggerHaptic('move', enableHaptics);
   }
 
