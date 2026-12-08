@@ -22,6 +22,7 @@ interface SeoPageShellProps {
 }
 
 const PRIMARY_NAV_ITEMS = [
+  { href: '/co-the', label: 'Cờ Thế' },
   { href: '/co-up', label: 'Cờ Úp' },
   { href: '/luat-choi', label: 'Luật chơi' },
   { href: '/khai-cuoc', label: 'Khai cuộc' },
@@ -55,8 +56,8 @@ export function SeoPageShell({
   }, [menuOpen]);
 
   const isRouteActive = (href: string) =>
-    href === '/khai-cuoc'
-      ? pathname === '/khai-cuoc' || pathname?.startsWith('/khai-cuoc/')
+    href === '/khai-cuoc' || href === '/co-the'
+      ? pathname === href || pathname?.startsWith(`${href}/`)
       : pathname === href;
 
   const isDark = colorMode === 'dark';
@@ -177,6 +178,7 @@ export function SeoPageShell({
             >
               {[
                 { href: '/', label: 'Bàn cờ trực tuyến' },
+                { href: '/co-the', label: 'Cờ Thế (Giải đố sát chiêu)' },
                 { href: '/co-up', label: 'Cờ Úp (Jieqi)' },
                 { href: '/luat-choi', label: 'Luật chơi Cờ Tướng và Cờ Úp' },
                 { href: '/khai-cuoc', label: 'Cẩm nang 12 khai cuộc' },
@@ -260,6 +262,12 @@ export function SeoPageShell({
               className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
               Bàn cờ
+            </Link>
+            <Link
+              href="/co-the"
+              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Cờ Thế
             </Link>
             <Link
               href="/co-up"

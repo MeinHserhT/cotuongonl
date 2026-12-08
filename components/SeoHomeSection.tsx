@@ -39,17 +39,17 @@ export function SeoHomeSection() {
             <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-6 border-t border-[var(--border-default)]">
               <div className="space-y-2 pt-4">
                 <h3 className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-primary)]">
-                  Luật chơi Cờ Tướng và Cờ Úp
+                  Cờ Thế sát chiêu hàng ngày
                 </h3>
                 <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
-                  Cách đi cả 7 loại quân (Tướng, Sĩ, Tượng, Mã, Xe, Pháo, Tốt), luật cản chân mã,
-                  mắt tượng và trường chiếu.
+                  Giải 20 thế cờ tướng kinh điển từ 1 đến 3 nước chiếu bí ngay trên bàn cờ tương
+                  tác và duy trì chuỗi ngày luyện tập.
                 </p>
                 <Link
-                  href="/luat-choi"
+                  href="/co-the"
                   className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
                 >
-                  Đọc hướng dẫn luật chơi
+                  Giải cờ thế ngay
                 </Link>
               </div>
 
@@ -58,14 +58,30 @@ export function SeoHomeSection() {
                   Cẩm nang {totalOpenings} thế khai cuộc
                 </h3>
                 <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
-                  Nguyên lý xuất quân, cách hóa giải đối thủ và bày sẵn thế trận đấu với AI 4 cấp
-                  độ từ Nhập môn đến Kiện tướng.
+                  Nguyên lý xuất quân, luyện đi từng nước trực tiếp và bày sẵn thế trận đấu với AI
+                  4 cấp độ từ Nhập môn đến Kiện tướng.
                 </p>
                 <Link
                   href="/khai-cuoc"
                   className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
                 >
                   Mở cẩm nang khai cuộc
+                </Link>
+              </div>
+
+              <div className="space-y-2 pt-4 sm:col-span-2 sm:border-t sm:border-[var(--border-subtle)]">
+                <h3 className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-primary)]">
+                  Luật chơi Cờ Tướng và Cờ Úp
+                </h3>
+                <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+                  Cách đi cả 7 loại quân (Tướng, Sĩ, Tượng, Mã, Xe, Pháo, Tốt), luật cản chân mã,
+                  mắt tượng và trường chiếu.
+                </p>
+                <Link
+                  href="/luat-choi"
+                  className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  Đọc hướng dẫn luật chơi
                 </Link>
               </div>
             </div>
@@ -168,6 +184,12 @@ export function SeoHomeSection() {
             của Mayank Kadam.
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-medium text-[var(--text-secondary)]">
+            <Link
+              href="/co-the"
+              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Cờ Thế
+            </Link>
             <Link
               href="/co-up"
               className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
