@@ -21,29 +21,41 @@ export function shouldExpireRoom(room: InternalRoom, now: number): boolean {
   const bothDisconnected =
     (!room.redPlayer || !room.redPlayer.connected) &&
     (!room.blackPlayer || !room.blackPlayer.connected);
-  const roomAge = now - room.createdAt;
-  return (
-    (bothDisconnected && roomAge > IDLE_ROOM_EXPIRE_MS) ||
-    (room.isGameOver && bothDisconnected && roomAge > FINISHED_EMPTY_ROOM_EXPIRE_MS) ||
-    (room.isGameOver && roomAge > FINISHED_ROOM_MAX_AGE_MS)
-  );
+  const disconnectedSince = room.bothDisconnectedAt ?? room.createdAt;
+  const finishedSince = room.finishedAt ?? room.createdAt;
+
+  if (bothDisconnected) {
+    if (now - disconnectedSince > IDLE_ROOM_EXPIRE_MS) {
+      return true;
+    }
+    if (
+      room.isGameOver &&
+      now - Math.max(disconnectedSince, finishedSince) > FINISHED_EMPTY_ROOM_EXPIRE_MS
+    ) {
+      return true;
+    }
+  }
+
+  return room.isGameOver && now - finishedSince > FINISHED_ROOM_MAX_AGE_MS;
 }
 
 export function tickActiveRoomClock(room: InternalRoom): RoomClockTickOutcome {
   if (!room.isGameStarted || room.isGameOver) return { status: 'skip' };
   if (!room.redPlayer || !room.blackPlayer) return { status: 'skip' };
-  // Do not count down clocks before the opening move is played.
-  if (room.moveHistory.length === 0) return { status: 'skip' };
 
-  if (room.turn === 'r') {
-    room.redTimer = Math.max(0, room.redTimer - 1);
-    if (room.redTimer === 0) {
-      return { status: 'timeout', winner: 'b', reasonDetail: 'Hết tổng thời gian 15 phút' };
-    }
-  } else {
-    room.blackTimer = Math.max(0, room.blackTimer - 1);
-    if (room.blackTimer === 0) {
-      return { status: 'timeout', winner: 'r', reasonDetail: 'Hết tổng thời gian 15 phút' };
+  // Before the opening move is played, only count down the per-move turn timer
+  // so an inactive first player cannot stall a room indefinitely.
+  if (room.moveHistory.length > 0) {
+    if (room.turn === 'r') {
+      room.redTimer = Math.max(0, room.redTimer - 1);
+      if (room.redTimer === 0) {
+        return { status: 'timeout', winner: 'b', reasonDetail: 'Hết tổng thời gian 15 phút' };
+      }
+    } else {
+      room.blackTimer = Math.max(0, room.blackTimer - 1);
+      if (room.blackTimer === 0) {
+        return { status: 'timeout', winner: 'r', reasonDetail: 'Hết tổng thời gian 15 phút' };
+      }
     }
   }
 
@@ -62,6 +74,7 @@ export function applyTimeoutGameOver(
   reasonDetail?: string
 ): void {
   room.isGameOver = true;
+  room.finishedAt = Date.now();
   room.winner = winner;
   const loserName = winner === 'r' ? 'Đen' : 'Đỏ';
   const winnerName = winner === 'r' ? 'Đỏ' : 'Đen';

@@ -1,9 +1,10 @@
-import { PieceColor, PieceType, PIECES, Move, MoveNotation } from './xiangqi-types';
+import { PieceColor, PieceType, PIECES, Move, MoveNotation, createEmptyBoardMatrix } from './xiangqi-types';
 import {
   isValidPos,
-  isInsidePalace,
   findGeneral,
-  areGeneralsFacing
+  areGeneralsFacing,
+  getStandardPiecePseudoMoves,
+  simulateMove
 } from './xiangqi-rules';
 
 /**
@@ -79,8 +80,8 @@ export function createInitialJieqiGame(): {
   const shuffledRed = shuffleArray(redPool);
   const shuffledBlack = shuffleArray(blackPool);
 
-  const board: (string | null)[][] = Array.from({ length: 10 }, () => Array(9).fill(null));
-  const hiddenBoard: (string | null)[][] = Array.from({ length: 10 }, () => Array(9).fill(null));
+  const board = createEmptyBoardMatrix();
+  const hiddenBoard = createEmptyBoardMatrix();
 
   // Đặt 2 quân Tướng (ngửa ngay từ đầu)
   board[0][4] = 'b_k';
@@ -119,6 +120,13 @@ export function isPieceHidden(pieceCode: string | null): boolean {
 }
 
 /**
+ * Kiểm tra xem một mã quân có phải là quân ảo vừa lật trong quá trình AI tìm kiếm (r_x/b_x) hay không
+ */
+export function isVirtualRevealedPiece(pieceCode: string | null): boolean {
+  return pieceCode === 'r_x' || pieceCode === 'b_x';
+}
+
+/**
  * Kiểm tra xem hàng r có thuộc phần sân nhà của phe color hay không
  * (Đỏ: hàng 5..9, Đen: hàng 0..4)
  */
@@ -138,10 +146,16 @@ export function getJieqiPseudoLegalMoves(
   const pieceCode = board[r]?.[c];
   if (!pieceCode) return [];
 
-  const moves: Move[] = [];
-  const isHidden = isPieceHidden(pieceCode);
   const color: PieceColor = pieceCode.startsWith('r') ? 'r' : 'b';
 
+  if (isPieceHidden(pieceCode)) {
+    // Quân Úp: Di chuyển theo đúng luật Cờ Tướng dựa trên vai trò ô xuất phát ban đầu
+    const role = INITIAL_ROLE_BOARD[r][c];
+    if (!role || role === 'u') return [];
+    return getStandardPiecePseudoMoves(board, r, c, role, color);
+  }
+
+  const moves: Move[] = [];
   const addMove = (tr: number, tc: number) => {
     if (!isValidPos(tr, tc)) return;
     const target = board[tr][tc];
@@ -155,245 +169,57 @@ export function getJieqiPseudoLegalMoves(
     }
   };
 
-  if (isHidden) {
-    // Quân Úp: Di chuyển theo đúng luật Cờ Tướng dựa trên vai trò ô xuất phát ban đầu
-    const role = INITIAL_ROLE_BOARD[r][c];
-    if (!role) return [];
-
-    switch (role) {
-      case 'r': {
-        // Xe úp: Đi thẳng 4 hướng không giới hạn
-        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-        for (const [dr, dc] of dirs) {
-          let tr = r + dr;
-          let tc = c + dc;
-          while (isValidPos(tr, tc)) {
-            if (board[tr][tc] === null) {
-              moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: null });
-            } else {
-              const targetColor = board[tr][tc]!.startsWith('r') ? 'r' : 'b';
-              if (targetColor !== color) {
-                moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: board[tr][tc] });
-              }
-              break;
-            }
-            tr += dr;
-            tc += dc;
-          }
-        }
-        break;
-      }
-      case 'h': {
-        // Mã úp: Nhảy chữ L, có cản chân mã
-        const jumps = [
-          { leg: [-1, 0], targets: [[-2, -1], [-2, 1]] },
-          { leg: [1, 0],  targets: [[2, -1], [2, 1]] },
-          { leg: [0, -1], targets: [[-1, -2], [1, -2]] },
-          { leg: [0, 1],  targets: [[-1, 2], [1, 2]] }
-        ];
-        for (const j of jumps) {
-          const lr = r + j.leg[0];
-          const lc = c + j.leg[1];
-          if (isValidPos(lr, lc) && board[lr][lc] === null) {
-            for (const [tr, tc] of j.targets) addMove(r + tr, c + tc);
-          }
-        }
-        break;
-      }
-      case 'c': {
-        // Pháo úp: Đi thẳng, nhảy qua 1 quân để ăn
-        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-        for (const [dr, dc] of dirs) {
-          let tr = r + dr;
-          let tc = c + dc;
-          let foundScreen = false;
-          while (isValidPos(tr, tc)) {
-            if (!foundScreen) {
-              if (board[tr][tc] === null) {
-                moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: null });
-              } else {
-                foundScreen = true;
-              }
-            } else {
-              if (board[tr][tc] !== null) {
-                const targetColor = board[tr][tc]!.startsWith('r') ? 'r' : 'b';
-                if (targetColor !== color) {
-                  moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: board[tr][tc] });
-                }
-                break;
-              }
-            }
-            tr += dr;
-            tc += dc;
-          }
-        }
-        break;
-      }
-      case 'p': {
-        // Tốt úp: Đi thẳng 1 ô về phía trước; qua sông được đi ngang
-        const forwardDir = color === 'r' ? -1 : 1;
-        const crossedRiver = !isOnOwnSide(color, r);
-        addMove(r + forwardDir, c);
-        if (crossedRiver) {
-          addMove(r, c - 1);
-          addMove(r, c + 1);
-        }
-        break;
-      }
-      case 'a': {
-        // Sĩ úp: Đi đúng luật Cờ Tướng, đi chéo 1 ô trong Cung 3×3
-        const deltas = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-        for (const [dr, dc] of deltas) {
-          const tr = r + dr;
-          const tc = c + dc;
-          if (isInsidePalace(color, tr, tc)) {
-            addMove(tr, tc);
-          }
-        }
-        break;
-      }
-      case 'e': {
-        // Tượng úp: Đi đúng luật Cờ Tướng, đi chéo 2 ô trong sân nhà, có cản mắt tượng
-        const deltas = [[-2, -2], [-2, 2], [2, -2], [2, 2]];
-        for (const [dr, dc] of deltas) {
-          const tr = r + dr;
-          const tc = c + dc;
-          if (!isOnOwnSide(color, tr)) continue;
-          if (isValidPos(tr, tc)) {
-            const eyeR = r + dr / 2;
-            const eyeC = c + dc / 2;
-            if (board[eyeR][eyeC] === null) {
-              addMove(tr, tc);
-            }
-          }
-        }
-        break;
-      }
+  if (isVirtualRevealedPiece(pieceCode)) {
+    // Search-only virtual revealed piece ('r_x'/'b_x'):
+    // Use a representative non-peeking local movement profile (1-step orthogonal + diagonal)
+    // so AI lookahead at depth >= 2 keeps flipped pieces mobile without hallucinating long-range checks.
+    const deltas = [
+      [-1, 0], [1, 0], [0, -1], [0, 1],
+      [-1, -1], [-1, 1], [1, -1], [1, 1]
+    ];
+    for (const [dr, dc] of deltas) {
+      addMove(r + dr, c + dc);
     }
-  } else {
-    // Quân cờ đã lật: Đi theo quy tắc của quân thật
-    const pieceInfo = PIECES[pieceCode];
-    if (!pieceInfo) return [];
-
-    switch (pieceInfo.type) {
-      case 'k': {
-        const deltas = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-        for (const [dr, dc] of deltas) {
-          const tr = r + dr;
-          const tc = c + dc;
-          if (isInsidePalace(color, tr, tc)) addMove(tr, tc);
-        }
-        break;
-      }
-      case 'a': {
-        // Sĩ đã lật: Đi chéo 1 ô; nếu đang ở sân nhà thì không được vượt sông.
-        // Nếu đang ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà.
-        const onOwnSide = isOnOwnSide(color, r);
-        const deltas = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-        for (const [dr, dc] of deltas) {
-          const tr = r + dr;
-          const tc = c + dc;
-          if (onOwnSide && !isOnOwnSide(color, tr)) continue;
-          addMove(tr, tc);
-        }
-        break;
-      }
-      case 'e': {
-        // Tượng đã lật: Đi chéo 2 ô (cản mắt tượng); nếu đang ở sân nhà thì không được vượt sông.
-        // Nếu đang ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà.
-        const onOwnSide = isOnOwnSide(color, r);
-        const deltas = [[-2, -2], [-2, 2], [2, -2], [2, 2]];
-        for (const [dr, dc] of deltas) {
-          const tr = r + dr;
-          const tc = c + dc;
-          if (onOwnSide && !isOnOwnSide(color, tr)) continue;
-          if (isValidPos(tr, tc)) {
-            const eyeR = r + dr / 2;
-            const eyeC = c + dc / 2;
-            if (board[eyeR][eyeC] === null) addMove(tr, tc);
-          }
-        }
-        break;
-      }
-      case 'h': {
-        const jumps = [
-          { leg: [-1, 0], targets: [[-2, -1], [-2, 1]] },
-          { leg: [1, 0],  targets: [[2, -1], [2, 1]] },
-          { leg: [0, -1], targets: [[-1, -2], [1, -2]] },
-          { leg: [0, 1],  targets: [[-1, 2], [1, 2]] }
-        ];
-        for (const j of jumps) {
-          const lr = r + j.leg[0];
-          const lc = c + j.leg[1];
-          if (isValidPos(lr, lc) && board[lr][lc] === null) {
-            for (const [tr, tc] of j.targets) addMove(r + tr, c + tc);
-          }
-        }
-        break;
-      }
-      case 'r': {
-        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-        for (const [dr, dc] of dirs) {
-          let tr = r + dr;
-          let tc = c + dc;
-          while (isValidPos(tr, tc)) {
-            if (board[tr][tc] === null) {
-              moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: null });
-            } else {
-              const targetColor = board[tr][tc]!.startsWith('r') ? 'r' : 'b';
-              if (targetColor !== color) {
-                moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: board[tr][tc] });
-              }
-              break;
-            }
-            tr += dr;
-            tc += dc;
-          }
-        }
-        break;
-      }
-      case 'c': {
-        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-        for (const [dr, dc] of dirs) {
-          let tr = r + dr;
-          let tc = c + dc;
-          let foundScreen = false;
-          while (isValidPos(tr, tc)) {
-            if (!foundScreen) {
-              if (board[tr][tc] === null) {
-                moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: null });
-              } else {
-                foundScreen = true;
-              }
-            } else {
-              if (board[tr][tc] !== null) {
-                const targetColor = board[tr][tc]!.startsWith('r') ? 'r' : 'b';
-                if (targetColor !== color) {
-                  moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: board[tr][tc] });
-                }
-                break;
-              }
-            }
-            tr += dr;
-            tc += dc;
-          }
-        }
-        break;
-      }
-      case 'p': {
-        const forwardDir = color === 'r' ? -1 : 1;
-        const crossedRiver = color === 'r' ? r <= 4 : r >= 5;
-        addMove(r + forwardDir, c);
-        if (crossedRiver) {
-          addMove(r, c - 1);
-          addMove(r, c + 1);
-        }
-        break;
-      }
-    }
+    return moves;
   }
 
-  return moves;
+  // Quân cờ đã lật: Đi theo quy tắc của quân thật
+  const pieceInfo = PIECES[pieceCode];
+  if (!pieceInfo || pieceInfo.type === 'u') return [];
+
+  if (pieceInfo.type === 'a') {
+    // Sĩ đã lật: Đi chéo 1 ô; nếu đang ở sân nhà thì không được vượt sông.
+    // Nếu đang ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà.
+    const onOwnSide = isOnOwnSide(color, r);
+    const deltas = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+    for (const [dr, dc] of deltas) {
+      const tr = r + dr;
+      const tc = c + dc;
+      if (onOwnSide && !isOnOwnSide(color, tr)) continue;
+      addMove(tr, tc);
+    }
+    return moves;
+  }
+
+  if (pieceInfo.type === 'e') {
+    // Tượng đã lật: Đi chéo 2 ô (cản mắt tượng); nếu đang ở sân nhà thì không được vượt sông.
+    // Nếu đang ở sân đối phương thì được đi chéo tự do và có thể lùi về sân nhà.
+    const onOwnSide = isOnOwnSide(color, r);
+    const deltas = [[-2, -2], [-2, 2], [2, -2], [2, 2]];
+    for (const [dr, dc] of deltas) {
+      const tr = r + dr;
+      const tc = c + dc;
+      if (onOwnSide && !isOnOwnSide(color, tr)) continue;
+      if (isValidPos(tr, tc)) {
+        const eyeR = r + dr / 2;
+        const eyeC = c + dc / 2;
+        if (board[eyeR][eyeC] === null) addMove(tr, tc);
+      }
+    }
+    return moves;
+  }
+
+  return getStandardPiecePseudoMoves(board, r, c, pieceInfo.type, color);
 }
 
 /**
@@ -401,7 +227,7 @@ export function getJieqiPseudoLegalMoves(
  */
 export function isJieqiKingInCheck(board: (string | null)[][], color: PieceColor): boolean {
   const kingPos = findGeneral(board, color);
-  if (!kingPos) return false;
+  if (!kingPos) return true;
 
   const enemyColor: PieceColor = color === 'r' ? 'b' : 'r';
 
@@ -440,10 +266,7 @@ export function getJieqiLegalMoves(
   const legal: Move[] = [];
 
   for (const m of rawMoves) {
-    const simBoard = board.map(row => [...row]);
-    simBoard[m.toR][m.toC] = simBoard[m.fromR][m.fromC];
-    simBoard[m.fromR][m.fromC] = null;
-
+    const simBoard = simulateMove(board, m);
     if (!isJieqiKingInCheck(simBoard, color)) {
       legal.push(m);
     }

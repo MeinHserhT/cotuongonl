@@ -1151,7 +1151,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
       const getPalette = () => (colorModeRef.current === 'light' ? LIGHT_PALETTE : DARK_PALETTE);
 
-      const resize = (reinitEntities = false) => {
+      const resize = (force = false) => {
         const rect = canvas.getBoundingClientRect();
         const cssW = Math.max(1, Math.round(rect.width || window.innerWidth));
         const cssH = Math.max(1, Math.round(rect.height || window.innerHeight));
@@ -1172,16 +1172,18 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
           pixels = new Uint32Array(imageData.data.buffer);
         }
 
-        const baked = bakePondFloor(bufW, bufH, getPalette());
-        baseBuffer = baked.baseBuffer;
-        beamMask = baked.beamMask;
+        if (force || sizeChanged) {
+          const baked = bakePondFloor(bufW, bufH, getPalette());
+          baseBuffer = baked.baseBuffer;
+          beamMask = baked.beamMask;
 
-        const isPortrait = cssH > cssW;
-        const flora = createEdgeFlora(isPortrait);
-        pads = flora.pads;
-        duckweed = flora.duckweed;
+          const isPortrait = cssH > cssW;
+          const flora = createEdgeFlora(isPortrait);
+          pads = flora.pads;
+          duckweed = flora.duckweed;
+        }
 
-        if (reinitEntities || koiList.length === 0) {
+        if (force || koiList.length === 0) {
           koiList = createKoiList(bufW, bufH);
           minnows = createMinnows(bufW, bufH);
         } else if (sizeChanged && prevW > 0 && prevH > 0) {
@@ -1463,6 +1465,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
       controllerRef.current = {
         spawnClickRipple: (clientX, clientY) => {
+          if (isReducedMotion) return;
           const pt = toBufferCoords(clientX, clientY);
           if (!pt) return;
           if (ripples.length > 14) ripples.shift();
@@ -1504,6 +1507,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
           }
         },
         triggerBoardEvent: (type, boardRect) => {
+          if (isReducedMotion) return;
           const canvasRect = canvas.getBoundingClientRect();
           if (canvasRect.width <= 0 || canvasRect.height <= 0) return;
 
@@ -1540,18 +1544,16 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
               delay: 0.14,
             });
 
-            if (!isReducedMotion) {
-              // Gently scatter nearby koi outward from behind the board
-              for (const fish of koiList) {
-                const dx = fish.spineX[0] - cx;
-                const dy = fish.spineY[0] - cy;
-                const dist = Math.hypot(dx, dy);
-                if (dist < Math.max(bufW, bufH) * 0.65) {
-                  const away = Math.atan2(dy || 1, dx || 1);
-                  fish.heading = away + Math.sin(fish.turnNoiseOffset) * 0.35;
-                  fish.scatterTimer = 1.6;
-                  fish.attractTimer = 0;
-                }
+            // Gently scatter nearby koi outward from behind the board
+            for (const fish of koiList) {
+              const dx = fish.spineX[0] - cx;
+              const dy = fish.spineY[0] - cy;
+              const dist = Math.hypot(dx, dy);
+              if (dist < Math.max(bufW, bufH) * 0.65) {
+                const away = Math.atan2(dy || 1, dx || 1);
+                fish.heading = away + Math.sin(fish.turnNoiseOffset) * 0.35;
+                fish.scatterTimer = 1.6;
+                fish.attractTimer = 0;
               }
             }
           } else {
@@ -1565,21 +1567,19 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
               delay: 0,
             });
 
-            if (!isReducedMotion) {
-              // Mild nudge to the closest 2 koi
-              const nearest = koiList
-                .map((fish) => ({
-                  fish,
-                  dist: Math.hypot(fish.spineX[0] - cx, fish.spineY[0] - cy),
-                }))
-                .sort((a, b) => a.dist - b.dist)
-                .slice(0, 2);
+            // Mild nudge to the closest 2 koi
+            const nearest = koiList
+              .map((fish) => ({
+                fish,
+                dist: Math.hypot(fish.spineX[0] - cx, fish.spineY[0] - cy),
+              }))
+              .sort((a, b) => a.dist - b.dist)
+              .slice(0, 2);
 
-              for (const { fish } of nearest) {
-                const away = Math.atan2(fish.spineY[0] - cy || 1, fish.spineX[0] - cx || 1);
-                fish.heading = fish.heading + angleDiff(away, fish.heading) * 0.35;
-                fish.scatterTimer = 0.75;
-              }
+            for (const { fish } of nearest) {
+              const away = Math.atan2(fish.spineY[0] - cy || 1, fish.spineX[0] - cx || 1);
+              fish.heading = fish.heading + angleDiff(away, fish.heading) * 0.35;
+              fish.scatterTimer = 0.75;
             }
           }
         },
@@ -1590,7 +1590,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
       let rafId: number | null = null;
       let lastFrameTime = 0;
       let simTime = 0;
-      const frameIntervalMs = 15; // Cap around ~60fps on high-refresh displays
+      const frameIntervalMs = 33; // Cap around ~30fps to cut main-thread CPU load while keeping pixel-art smooth
 
       const stopLoop = () => {
         if (rafId !== null) {
@@ -1600,14 +1600,14 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
       };
 
       const tick = (now: number) => {
-        if (isPageHidden) {
+        if (isPageHidden || isReducedMotion) {
           rafId = null;
           return;
         }
         rafId = requestAnimationFrame(tick);
 
         if (lastFrameTime === 0) {
-          lastFrameTime = now - 16;
+          lastFrameTime = now - frameIntervalMs;
         }
         if (now < lastFrameTime) {
           lastFrameTime = now;
@@ -1617,16 +1617,15 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
         const dt = Math.min(0.05, Math.max(0.008, elapsedMs / 1000));
         lastFrameTime = now;
-        const motionScale = isReducedMotion ? 0.55 : 1;
-        simTime += dt * motionScale;
+        simTime += dt;
 
-        updateSimulation(dt, simTime, motionScale);
+        updateSimulation(dt, simTime, 1);
         renderFrame(simTime);
       };
 
       const startLoop = () => {
         stopLoop();
-        if (!isPageHidden) {
+        if (!isPageHidden && !isReducedMotion) {
           lastFrameTime = 0;
           rafId = requestAnimationFrame(tick);
         }
@@ -1647,6 +1646,12 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
       const handleReducedMotion = (e: MediaQueryListEvent) => {
         isReducedMotion = e.matches;
+        if (isReducedMotion) {
+          stopLoop();
+          renderFrame(simTime);
+        } else {
+          startLoop();
+        }
       };
 
       const ro = new ResizeObserver(() => {

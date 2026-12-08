@@ -89,7 +89,6 @@ export type BotDifficulty = 'easy' | 'medium' | 'hard' | 'master';
 export function getRankTier(elo: number, isDark: boolean = true): {
   tier: RankTier;
   colorClass: string;
-  badge: string;
   minElo: number;
   nextThreshold: number;
   progressPercent: number;
@@ -98,7 +97,6 @@ export function getRankTier(elo: number, isDark: boolean = true): {
   let colorClass = isDark
     ? 'text-emerald-400 border-emerald-500/30 bg-emerald-950/40'
     : 'text-emerald-700 border-emerald-600/30 bg-emerald-50';
-  const badge = '';
   let minElo = 800;
   let nextThreshold = 1250;
 
@@ -135,7 +133,28 @@ export function getRankTier(elo: number, isDark: boolean = true): {
   const range = Math.max(1, nextThreshold - minElo);
   const progressPercent = Math.min(100, Math.max(0, Math.round(((elo - minElo) / range) * 100)));
 
-  return { tier, colorClass, badge, minElo, nextThreshold, progressPercent };
+  return { tier, colorClass, minElo, nextThreshold, progressPercent };
+}
+
+export function cloneBoardMatrix(board: (string | null)[][]): (string | null)[][] {
+  return board.map((row) => [...row]);
+}
+
+export function createEmptyBoardMatrix(): (string | null)[][] {
+  return Array.from({ length: 10 }, () => Array<string | null>(9).fill(null));
+}
+
+export function isValidBoardMatrix(val: unknown): val is (string | null)[][] {
+  return (
+    Array.isArray(val) &&
+    val.length === 10 &&
+    val.every(
+      (row) =>
+        Array.isArray(row) &&
+        row.length === 9 &&
+        row.every((cell) => cell === null || typeof cell === 'string')
+    )
+  );
 }
 
 export function boardToFen(board: (string | null)[][], turn: PieceColor): string {

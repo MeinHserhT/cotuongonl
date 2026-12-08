@@ -69,11 +69,6 @@ export enum OperationType {
   WRITE = 'write',
 }
 
-export interface FirestoreErrorInfo {
-  code: string;
-  operationType: OperationType;
-}
-
 function extractSafeFirestoreCode(error: unknown): string {
   if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') {
     const raw = error.code.toLowerCase();
@@ -112,10 +107,8 @@ function getSafeFirestoreErrorMessage(code: string, operationType: OperationType
 
 export function handleFirestoreError(
   error: unknown,
-  operationType: OperationType,
-  _path: string | null
+  operationType: OperationType
 ): never {
-  void _path;
   const code = extractSafeFirestoreCode(error);
   console.error(`[Firestore] ${operationType} failed (${code})`);
   throw new Error(getSafeFirestoreErrorMessage(code, operationType));
@@ -385,7 +378,6 @@ export async function saveGameState(
   userId: string,
   gameData: Omit<SavedGameData, 'id' | 'userId' | 'updatedAt'>
 ): Promise<string> {
-  const path = `users/${userId}/savedGames`;
   try {
     const savedCol = collection(db, 'users', userId, 'savedGames');
     const docRef = await addDoc(savedCol, {
@@ -395,7 +387,7 @@ export async function saveGameState(
     });
     return docRef.id;
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    handleFirestoreError(error, OperationType.CREATE);
   }
 }
 
@@ -415,11 +407,10 @@ export async function fetchUserSavedGames(userId: string): Promise<SavedGameData
 }
 
 export async function deleteSavedGame(userId: string, gameId: string): Promise<void> {
-  const path = `users/${userId}/savedGames/${gameId}`;
   try {
     const docRef = doc(db, 'users', userId, 'savedGames', gameId);
     await deleteDoc(docRef);
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    handleFirestoreError(error, OperationType.DELETE);
   }
 }

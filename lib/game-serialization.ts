@@ -3,7 +3,10 @@ import {
   INITIAL_BOARD,
   Move,
   MoveRecord,
-  PieceColor
+  PieceColor,
+  cloneBoardMatrix,
+  createEmptyBoardMatrix,
+  isValidBoardMatrix
 } from './xiangqi-types';
 import { formatNotation, isKingInCheck } from './xiangqi-rules';
 import {
@@ -47,25 +50,8 @@ export interface ReplayedSavedGame {
   turn: PieceColor;
 }
 
-function cloneMatrix(m: (string | null)[][]): (string | null)[][] {
-  return m.map((row) => [...row]);
-}
-
-function emptyMatrix(): (string | null)[][] {
-  return Array.from({ length: 10 }, () => Array<string | null>(9).fill(null));
-}
-
-function isValidBoardMatrix(val: unknown): val is (string | null)[][] {
-  return (
-    Array.isArray(val) &&
-    val.length === 10 &&
-    val.every(
-      (row) =>
-        Array.isArray(row) &&
-        row.length === 9 &&
-        row.every((cell) => cell === null || typeof cell === 'string')
-    )
-  );
+function isInBoardBounds(r: number, c: number): boolean {
+  return Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 10 && c >= 0 && c < 9;
 }
 
 /**
@@ -96,12 +82,7 @@ function normalizeParsedMoves(raw: unknown): CompactMoveTuple[] {
       const fromC = Number(item[1]);
       const toR = Number(item[2]);
       const toC = Number(item[3]);
-      if (
-        !Number.isInteger(fromR) ||
-        !Number.isInteger(fromC) ||
-        !Number.isInteger(toR) ||
-        !Number.isInteger(toC)
-      ) {
+      if (!isInBoardBounds(fromR, fromC) || !isInBoardBounds(toR, toC)) {
         continue;
       }
       result.push([
@@ -119,10 +100,12 @@ function normalizeParsedMoves(raw: unknown): CompactMoveTuple[] {
       const m = rec.move;
       if (
         !m ||
-        !Number.isInteger(m.fromR) ||
-        !Number.isInteger(m.fromC) ||
-        !Number.isInteger(m.toR) ||
-        !Number.isInteger(m.toC)
+        typeof m.fromR !== 'number' ||
+        typeof m.fromC !== 'number' ||
+        typeof m.toR !== 'number' ||
+        typeof m.toC !== 'number' ||
+        !isInBoardBounds(m.fromR, m.fromC) ||
+        !isInBoardBounds(m.toR, m.toC)
       ) {
         continue;
       }
@@ -165,14 +148,14 @@ export function replaySavedGame(
 
   const initialBoard = isJieqi
     ? createInitialJieqiVisibleBoard()
-    : cloneMatrix(INITIAL_BOARD);
+    : cloneBoardMatrix(INITIAL_BOARD);
 
   // For Jieqi, reconstruct exact ply-0 hiddenBoard by taking the saved end-of-game hiddenBoard
   // and backfilling every flipped or captured-while-hidden piece to its original unflipped square.
   // This is exact because an unflipped piece never moves before being revealed or captured.
   const initialHidden = isJieqi && isValidBoardMatrix(currentHiddenBoard)
-    ? cloneMatrix(currentHiddenBoard)
-    : emptyMatrix();
+    ? cloneBoardMatrix(currentHiddenBoard)
+    : createEmptyBoardMatrix();
 
   if (isJieqi) {
     for (const [fromR, fromC, toR, toC, piece, captured, revealedPiece, capturedActual] of tuples) {
@@ -186,8 +169,8 @@ export function replaySavedGame(
   }
 
   if (tuples.length === 0 && isValidBoardMatrix(fallbackBoard)) {
-    const startBoard = cloneMatrix(fallbackBoard);
-    const startHidden = cloneMatrix(initialHidden);
+    const startBoard = cloneBoardMatrix(fallbackBoard);
+    const startHidden = cloneBoardMatrix(initialHidden);
     return {
       board: startBoard,
       hiddenBoard: startHidden,
@@ -195,8 +178,8 @@ export function replaySavedGame(
       capturedRecords: [],
       undoSnapshots: [
         {
-          board: cloneMatrix(startBoard),
-          hiddenBoard: cloneMatrix(startHidden),
+          board: cloneBoardMatrix(startBoard),
+          hiddenBoard: cloneBoardMatrix(startHidden),
           capturedRecords: []
         }
       ],
@@ -204,14 +187,14 @@ export function replaySavedGame(
     };
   }
 
-  let curBoard = cloneMatrix(initialBoard);
-  let curHidden = cloneMatrix(initialHidden);
+  let curBoard = cloneBoardMatrix(initialBoard);
+  let curHidden = cloneBoardMatrix(initialHidden);
   const capturedRecords: ReplayCapturedPieceRecord[] = [];
   const moveHistory: MoveRecord[] = [];
   const undoSnapshots: LocalUndoSnapshot[] = [
     {
-      board: cloneMatrix(curBoard),
-      hiddenBoard: cloneMatrix(curHidden),
+      board: cloneBoardMatrix(curBoard),
+      hiddenBoard: cloneBoardMatrix(curHidden),
       capturedRecords: []
     }
   ];
@@ -221,7 +204,7 @@ export function replaySavedGame(
   for (let i = 0; i < tuples.length; i++) {
     const [fromR, fromC, toR, toC, savedPiece, savedCaptured, savedRevealed, savedCapturedActual] = tuples[i];
     const move: Move = { fromR, fromC, toR, toC };
-    const boardBefore = cloneMatrix(curBoard);
+    const boardBefore = cloneBoardMatrix(curBoard);
     const movingPiece = curBoard[fromR]?.[fromC] ?? savedPiece;
     const targetPiece = curBoard[toR]?.[toC] ?? savedCaptured;
     const nextTurn: PieceColor = curTurn === 'r' ? 'b' : 'r';
@@ -243,7 +226,7 @@ export function replaySavedGame(
       revealedPiece = res.revealedPiece ?? savedRevealed;
       capturedActual = res.capturedActual ?? savedCapturedActual ?? targetPiece;
     } else {
-      curBoard = cloneMatrix(curBoard);
+      curBoard = cloneBoardMatrix(curBoard);
       curBoard[toR][toC] = movingPiece;
       curBoard[fromR][fromC] = null;
       capturedActual = targetPiece;
@@ -273,12 +256,12 @@ export function replaySavedGame(
       revealedPiece,
       capturedActual,
       notation,
-      boardAfter: cloneMatrix(curBoard)
+      boardAfter: cloneBoardMatrix(curBoard)
     });
 
     undoSnapshots.push({
-      board: cloneMatrix(curBoard),
-      hiddenBoard: cloneMatrix(curHidden),
+      board: cloneBoardMatrix(curBoard),
+      hiddenBoard: cloneBoardMatrix(curHidden),
       capturedRecords: capturedRecords.map((rec) => ({ ...rec }))
     });
 

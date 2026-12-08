@@ -4,7 +4,7 @@ import {
   getAllLegalMoves,
   simulateMove
 } from './xiangqi-rules';
-import { getOpeningBookMove } from './xiangqi-openings';
+import { getOpeningBookMove } from './xiangqi-opening-book';
 
 // 64-bit Zobrist hashing via a pair of 32-bit unsigned integers
 

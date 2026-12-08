@@ -27,7 +27,6 @@ interface GameHeaderProps {
   userElo?: number;
   userName?: string;
   isOnlineGame?: boolean;
-  glassSurface?: boolean;
 }
 
 export const GameHeader: React.FC<GameHeaderProps> = React.memo(({

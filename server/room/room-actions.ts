@@ -42,6 +42,7 @@ export function handleRespondDraw(
 
   if (accept) {
     room.isGameOver = true;
+    room.finishedAt = Date.now();
     room.winner = 'draw';
     room.gameOverReason = 'Hai bên đã đồng ý hòa cờ!';
     clearRoomTimers(room);
@@ -75,6 +76,7 @@ export function handleResign(
 
   const winner: PieceColor = player.color === 'r' ? 'b' : 'r';
   room.isGameOver = true;
+  room.finishedAt = Date.now();
   room.winner = winner;
   const resigningName = player.color === 'r' ? 'Đỏ' : 'Đen';
   const winnerName = winner === 'r' ? 'Đỏ' : 'Đen';

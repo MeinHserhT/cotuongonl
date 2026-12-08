@@ -84,10 +84,11 @@ function rawDataToUtf8String(data: RawData): string {
   return Buffer.from(data).toString('utf8');
 }
 
+const RATE_LIMIT_PRUNE_INTERVAL_MS = 15_000;
+
 export class RoomManager {
   private readonly rooms = new Map<string, InternalRoom>();
   private readonly wsToSession = new Map<ClientSocket, RoomSession>();
-  private readonly wsToClientKey = new Map<ClientSocket, string>();
   private wsClientSeq = 0;
   private readonly httpClients = new HttpClientStore();
   private readonly leaderboard = new LeaderboardStore();
@@ -95,6 +96,7 @@ export class RoomManager {
   private readonly auth: RoomAuthManager;
   private readonly pendingWrites = new Set<Promise<void>>();
   private tickInterval: NodeJS.Timeout | null = null;
+  private lastRateLimitPruneAt = 0;
 
   constructor(options?: RoomManagerOptions) {
     const firebaseAdmin =
@@ -120,9 +122,9 @@ export class RoomManager {
       clearRoomTimers(room);
     }
     this.rateLimiter.clear();
+    this.lastRateLimitPruneAt = 0;
     this.auth.clear();
     this.wsToSession.clear();
-    this.wsToClientKey.clear();
     this.httpClients.clear();
   }
 
@@ -180,7 +182,10 @@ export class RoomManager {
       this.handleDisconnect(socket);
     });
 
-    this.rateLimiter.prune(now);
+    if (now - this.lastRateLimitPruneAt >= RATE_LIMIT_PRUNE_INTERVAL_MS) {
+      this.lastRateLimitPruneAt = now;
+      this.rateLimiter.prune(now);
+    }
 
     for (const [roomCode, room] of this.rooms.entries()) {
       if (shouldExpireRoom(room, now)) {
@@ -233,7 +238,6 @@ export class RoomManager {
 
   public handleConnection(ws: WebSocket, clientIp?: string): void {
     const wsClientKey = `ws:${++this.wsClientSeq}`;
-    this.wsToClientKey.set(ws, wsClientKey);
 
     ws.on('message', (data: RawData) => {
       if (getRawDataByteLength(data) > MAX_WS_PAYLOAD_BYTES) {
@@ -263,13 +267,12 @@ export class RoomManager {
       this.handleMessage(ws, validated.message);
     });
 
+    let cleanedUp = false;
     const cleanupClientKey = () => {
-      const key = this.wsToClientKey.get(ws);
-      if (key) {
-        this.wsToClientKey.delete(ws);
-        // Keep the IP bucket intact so rapid reconnects cannot bypass per-IP rate limits.
-        this.rateLimiter.deleteClient(key);
-      }
+      if (cleanedUp) return;
+      cleanedUp = true;
+      // Keep the IP bucket intact so rapid reconnects cannot bypass per-IP rate limits.
+      this.rateLimiter.deleteClient(wsClientKey);
     };
 
     ws.on('close', () => {

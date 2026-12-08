@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { flushSync } from 'react-dom';
 import { Menu, Moon, Sun, X } from 'lucide-react';
+import { BrandLogo } from '@/components/BrandLogo';
+import { useColorMode } from '@/components/game/useColorMode';
 import { DayNightSwitch } from '@/components/ui/DayNightSwitch';
 import { SmoothAnchorLink } from '@/components/ui/SmoothAnchorLink';
 
@@ -20,54 +21,11 @@ interface SeoPageShellProps {
   children: React.ReactNode;
 }
 
-type ThemeMode = 'dark' | 'light';
-
 const PRIMARY_NAV_ITEMS = [
   { href: '/co-up', label: 'Cờ Úp' },
   { href: '/luat-choi', label: 'Luật chơi' },
   { href: '/khai-cuoc', label: 'Khai cuộc' },
 ] as const;
-
-const themeListeners = new Set<() => void>();
-
-function emitThemeChange() {
-  themeListeners.forEach((listener) => listener());
-}
-
-function subscribeToTheme(listener: () => void) {
-  themeListeners.add(listener);
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === 'xiangqi_color_mode') {
-      const next: ThemeMode = event.newValue === 'light' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      document.documentElement.classList.remove('dark', 'light');
-      document.documentElement.classList.add(next);
-      emitThemeChange();
-    }
-  };
-  window.addEventListener('storage', handleStorage);
-  return () => {
-    themeListeners.delete(listener);
-    window.removeEventListener('storage', handleStorage);
-  };
-}
-
-function getClientThemeSnapshot(): ThemeMode {
-  try {
-    const attrTheme = document.documentElement.getAttribute('data-theme');
-    if (attrTheme === 'light' || attrTheme === 'dark') {
-      return attrTheme;
-    }
-    const saved = localStorage.getItem('xiangqi_color_mode');
-    return saved === 'light' ? 'light' : 'dark';
-  } catch {
-    return 'dark';
-  }
-}
-
-function getServerThemeSnapshot(): null {
-  return null;
-}
 
 export function SeoPageShell({
   breadcrumbs,
@@ -76,11 +34,7 @@ export function SeoPageShell({
   children,
 }: SeoPageShellProps) {
   const pathname = usePathname();
-  const colorMode = useSyncExternalStore(
-    subscribeToTheme,
-    getClientThemeSnapshot,
-    getServerThemeSnapshot
-  );
+  const { colorMode, handleToggleColorMode } = useColorMode();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -99,86 +53,6 @@ export function SeoPageShell({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [menuOpen]);
-
-  const handleToggleColorMode = useCallback(
-    (event?: React.MouseEvent<HTMLElement>) => {
-      const currentMode = colorMode ?? getClientThemeSnapshot();
-      const nextMode: ThemeMode = currentMode === 'dark' ? 'light' : 'dark';
-
-      if (typeof document === 'undefined' || typeof window === 'undefined') {
-        return;
-      }
-
-      const root = document.documentElement;
-      const commitTheme = () => {
-        root.setAttribute('data-theme', nextMode);
-        root.classList.remove('dark', 'light');
-        root.classList.add(nextMode);
-        try {
-          localStorage.setItem('xiangqi_color_mode', nextMode);
-        } catch {}
-        flushSync(emitThemeChange);
-      };
-
-      const commitThemeInstantly = () => {
-        root.classList.add('theme-switching');
-        commitTheme();
-        void root.offsetHeight;
-        requestAnimationFrame(() => root.classList.remove('theme-switching'));
-      };
-
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const target = event?.currentTarget;
-
-      if (reducedMotion || !target) {
-        commitThemeInstantly();
-        return;
-      }
-
-      const docWithVT = document as Document & {
-        startViewTransition?: (callback: () => void) => {
-          ready: Promise<void>;
-          finished: Promise<void>;
-        };
-      };
-
-      if (typeof docWithVT.startViewTransition === 'function') {
-        const rect = target.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        const endRadius = Math.hypot(
-          Math.max(x, window.innerWidth - x),
-          Math.max(y, window.innerHeight - y)
-        );
-        root.classList.add('theme-switching');
-        const transition = docWithVT.startViewTransition(commitTheme);
-        transition.ready
-          .then(() => {
-            root.classList.remove('theme-switching');
-            root.animate(
-              {
-                clipPath: [
-                  `circle(0px at ${x}px ${y}px)`,
-                  `circle(${endRadius}px at ${x}px ${y}px)`,
-                ],
-              },
-              {
-                duration: 480,
-                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-                pseudoElement: '::view-transition-new(root)',
-              }
-            );
-          })
-          .catch(() => {
-            root.classList.remove('theme-switching');
-          });
-        return;
-      }
-
-      commitThemeInstantly();
-    },
-    [colorMode]
-  );
 
   const isRouteActive = (href: string) =>
     href === '/khai-cuoc'
@@ -205,28 +79,7 @@ export function SeoPageShell({
             href="/"
             className="inline-flex items-center gap-2.5 min-h-[44px] font-heading font-bold text-[1.125rem] md:text-[1.25rem] tracking-[-0.02em] text-[var(--text-primary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease shrink-0"
           >
-            <svg
-              viewBox="0 0 64 64"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="w-8 h-8 rounded-full shrink-0"
-              aria-hidden="true"
-            >
-              <circle cx="32" cy="32" r="30" fill="#5C3A21" stroke="#C89D66" strokeWidth="2.5" />
-              <circle cx="32" cy="32" r="25.5" stroke="#A67B4B" strokeWidth="1" strokeOpacity="0.55" />
-              <text
-                x="32"
-                y="34"
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="#FDF6E9"
-                fontSize="32"
-                fontWeight="700"
-                className="font-piece"
-              >
-                將
-              </text>
-            </svg>
+            <BrandLogo className="w-8 h-8 rounded-full" />
             <span>Cờ Tướng Master</span>
           </Link>
 
@@ -253,20 +106,12 @@ export function SeoPageShell({
             })}
 
             <div className="pl-1 inline-flex items-center">
-              {colorMode ? (
-                <DayNightSwitch
-                  isDark={isDark}
-                  onToggle={handleToggleColorMode}
-                  size="sm"
-                  showNativeTitle
-                />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="inline-flex h-[44px] shrink-0"
-                  style={{ width: 'calc(24 * 3.1px)' }}
-                />
-              )}
+              <DayNightSwitch
+                isDark={isDark}
+                onToggle={handleToggleColorMode}
+                size="sm"
+                showNativeTitle
+              />
             </div>
 
             <Link
@@ -278,32 +123,28 @@ export function SeoPageShell({
           </nav>
 
           <div className="flex md:hidden items-center gap-2">
-            {colorMode ? (
-              <button
-                type="button"
-                onClick={handleToggleColorMode}
-                aria-label={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
-                aria-pressed={isDark}
-                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] transition-[background-color,border-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
-              >
-                <span className="relative w-4 h-4 inline-flex items-center justify-center">
-                  <Sun
-                    className={`w-4 h-4 theme-icon ui-ease ${
-                      isDark ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-75 absolute'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <Moon
-                    className={`w-4 h-4 theme-icon ui-ease ${
-                      isDark ? 'opacity-0 rotate-90 scale-75 absolute' : 'opacity-100 rotate-0 scale-100'
-                    }`}
-                    aria-hidden="true"
-                  />
-                </span>
-              </button>
-            ) : (
-              <span aria-hidden="true" className="inline-flex w-[44px] h-[44px] shrink-0" />
-            )}
+            <button
+              type="button"
+              onClick={handleToggleColorMode}
+              aria-label={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+              aria-pressed={isDark}
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] transition-[background-color,border-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              <span className="relative w-4 h-4 inline-flex items-center justify-center">
+                <Sun
+                  className={`w-4 h-4 theme-icon ui-ease ${
+                    isDark ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-75 absolute'
+                  }`}
+                  aria-hidden="true"
+                />
+                <Moon
+                  className={`w-4 h-4 theme-icon ui-ease ${
+                    isDark ? 'opacity-0 rotate-90 scale-75 absolute' : 'opacity-100 rotate-0 scale-100'
+                  }`}
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
 
             <button
               ref={menuButtonRef}

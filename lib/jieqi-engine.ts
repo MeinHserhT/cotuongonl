@@ -1,10 +1,62 @@
-import { PieceColor, Move, BotDifficulty, PIECES } from './xiangqi-types';
+import { PieceColor, Move, BotDifficulty, PIECES, cloneBoardMatrix } from './xiangqi-types';
 import {
   getAllJieqiLegalMoves,
   isPieceHidden,
+  isVirtualRevealedPiece,
   INITIAL_ROLE_BOARD
 } from './jieqi-rules';
-import { PST_HORSE, PST_CHARIOT, PST_CANNON, PST_SOLDIER } from './xiangqi-rules';
+
+const PST_HORSE = [
+  [0, -10,  0,  0,  0,  0,  0, -10,  0],
+  [0,   5, 10,  5,  5,  5, 10,   5,  0],
+  [4,  10, 15, 20, 20, 20, 15,  10,  4],
+  [6,  12, 18, 24, 24, 24, 18,  12,  6],
+  [8,  16, 22, 28, 28, 28, 22,  16,  8],
+  [6,  14, 20, 25, 25, 25, 20,  14,  6],
+  [4,  10, 14, 18, 18, 18, 14,  10,  4],
+  [2,   6,  8, 10, 10, 10,  8,   6,  2],
+  [0,   4,  4,  4,  0,  4,  4,   4,  0],
+  [0,  -4,  0,  0,  0,  0,  0,  -4,  0]
+];
+
+const PST_CHARIOT = [
+  [15, 20, 15, 15, 20, 15, 15, 20, 15],
+  [15, 20, 15, 15, 20, 15, 15, 20, 15],
+  [10, 15, 10, 10, 15, 10, 10, 15, 10],
+  [10, 15, 10, 10, 15, 10, 10, 15, 10],
+  [ 8, 12,  8,  8, 12,  8,  8, 12,  8],
+  [ 6, 10,  6,  6, 10,  6,  6, 10,  6],
+  [ 4,  8,  4,  4,  8,  4,  4,  8,  4],
+  [ 2,  6,  2,  2,  6,  2,  2,  6,  2],
+  [ 0,  4,  0,  0,  4,  0,  0,  4,  0],
+  [-2,  2, -2, -2,  2, -2, -2,  2, -2]
+];
+
+const PST_CANNON = [
+  [10, 10, 10, 15, 15, 15, 10, 10, 10],
+  [ 8,  8,  8, 12, 12, 12,  8,  8,  8],
+  [ 6,  6,  6, 10, 10, 10,  6,  6,  6],
+  [ 4,  4,  4,  8,  8,  8,  4,  4,  4],
+  [ 0,  0,  0,  4,  4,  4,  0,  0,  0],
+  [ 0,  0,  0,  0,  2,  0,  0,  0,  0],
+  [ 0,  2,  0,  0,  0,  0,  0,  2,  0],
+  [ 0,  4,  2,  0,  0,  0,  2,  4,  0],
+  [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+  [ 0,  0,  0,  0,  0,  0,  0,  0,  0]
+];
+
+const PST_SOLDIER = [
+  [30, 40, 50, 60, 70, 60, 50, 40, 30],
+  [25, 35, 45, 55, 60, 55, 45, 35, 25],
+  [20, 30, 40, 45, 50, 45, 40, 30, 20],
+  [15, 20, 25, 30, 35, 30, 25, 20, 15],
+  [10, 15, 20, 25, 25, 25, 20, 15, 10],
+  [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+  [ 0,  0, -2,  0,  4,  0, -2,  0,  0],
+  [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+  [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
+  [ 0,  0,  0,  0,  0,  0,  0,  0,  0]
+];
 
 const INITIAL_NON_KING_COUNTS: Record<string, number> = {
   r: 2,
@@ -31,7 +83,7 @@ function computeExpectedHiddenValues(board: (string | null)[][]): { r: number; b
   for (let r = 0; r < 10; r++) {
     for (let c = 0; c < 9; c++) {
       const code = board[r][c];
-      if (!code || isPieceHidden(code) || code === 'r_x' || code === 'b_x') continue;
+      if (!code || isPieceHidden(code) || isVirtualRevealedPiece(code)) continue;
       const info = PIECES[code];
       if (!info || info.type === 'k' || !(info.type in INITIAL_NON_KING_COUNTS)) continue;
       if (info.color === 'r') revealedRed[info.type]++;
@@ -59,10 +111,12 @@ function computeExpectedHiddenValues(board: (string | null)[][]): { r: number; b
 /**
  * Search-only fair move simulation for Jieqi lookahead.
  * Converts any moved unflipped piece ('r_u'/'b_u') into a virtual revealed placeholder ('r_x'/'b_x')
- * so lookahead never peeks at hiddenBoard and never re-applies INITIAL_ROLE_BOARD at the destination square.
+ * handled by getJieqiPseudoLegalMoves via a representative non-peeking movement profile,
+ * so lookahead never peeks at hiddenBoard, never re-applies INITIAL_ROLE_BOARD at the destination,
+ * and never paralyzes flipped pieces at depth >= 2.
  */
 function simulateFairJieqiMove(board: (string | null)[][], move: Move): (string | null)[][] {
-  const nextBoard = board.map((row) => [...row]);
+  const nextBoard = cloneBoardMatrix(board);
   const moving = nextBoard[move.fromR][move.fromC];
   if (!moving) return nextBoard;
 
@@ -97,7 +151,7 @@ export function evaluateJieqiBoard(board: (string | null)[][]): number {
         const val = (isRed ? expected.r : expected.b) + roleBonus;
         if (isRed) redScore += val;
         else blackScore += val;
-      } else if (pieceCode === 'r_x' || pieceCode === 'b_x') {
+      } else if (isVirtualRevealedPiece(pieceCode)) {
         const isRed = pieceCode === 'r_x';
         const advancementBonus = isRed ? (9 - r) * 6 : r * 6;
         const val = (isRed ? expected.r : expected.b) + 65 + advancementBonus;

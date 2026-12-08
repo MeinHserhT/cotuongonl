@@ -5,7 +5,9 @@ import {
   MoveNotation,
   RankTier,
   GameVariant,
-  INITIAL_BOARD
+  INITIAL_BOARD,
+  cloneBoardMatrix,
+  isValidBoardMatrix
 } from './xiangqi-types';
 import { createInitialJieqiVisibleBoard } from './jieqi-rules';
 
@@ -149,18 +151,6 @@ export type ServerMessage =
   | { type: 'ERROR'; message: string };
 
 export const CLIENT_ID_REGEX = /^[a-zA-Z0-9_-]{8,128}$/;
-
-function cloneBoardMatrix(board: (string | null)[][]): (string | null)[][] {
-  return board.map((row) => [...row]);
-}
-
-function isValidBoardMatrix(board: unknown): board is (string | null)[][] {
-  return (
-    Array.isArray(board) &&
-    board.length === 10 &&
-    board.every((row) => Array.isArray(row) && row.length === 9)
-  );
-}
 
 function isValidBoardCoord(r: unknown, c: unknown): boolean {
   return (

@@ -27,6 +27,7 @@ export class AudioEngine {
   private rawCaptureFetchPromise: Promise<ArrayBuffer | null> | null = null;
   private moveDecodePromise: Promise<AudioBuffer | null> | null = null;
   private captureDecodePromise: Promise<AudioBuffer | null> | null = null;
+  private woodClickBuffers = new Map<number, AudioBuffer>();
 
   constructor(existingCtx?: AudioContext | null) {
     if (existingCtx) {
@@ -35,12 +36,12 @@ export class AudioEngine {
     if (typeof window !== 'undefined') {
       try {
         this.moveAudioEl = new Audio('/sounds/move.mp3');
-        this.moveAudioEl.preload = 'auto';
+        this.moveAudioEl.preload = 'none';
         this.moveAudioEl.volume = 1.0;
         this.moveAudioEl.setAttribute('playsinline', 'true');
 
         this.captureAudioEl = new Audio('/sounds/capture.mp3');
-        this.captureAudioEl.preload = 'auto';
+        this.captureAudioEl.preload = 'none';
         this.captureAudioEl.volume = 1.0;
         this.captureAudioEl.setAttribute('playsinline', 'true');
       } catch {
@@ -102,6 +103,7 @@ export class AudioEngine {
           this.loadingCapture = false;
           this.moveDecodePromise = null;
           this.captureDecodePromise = null;
+          this.woodClickBuffers.clear();
           this.lastMoveLoadFailAt = -Infinity;
           this.lastCaptureLoadFailAt = -Infinity;
         }
@@ -513,10 +515,14 @@ export class AudioEngine {
     if (!this.ctx) return;
     const sampleRate = this.ctx.sampleRate;
     const bufferSize = Math.max(1, Math.floor(sampleRate * duration));
-    const buffer = this.ctx.createBuffer(1, bufferSize, sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
+    let buffer = this.woodClickBuffers.get(bufferSize);
+    if (!buffer || buffer.sampleRate !== sampleRate) {
+      buffer = this.ctx.createBuffer(1, bufferSize, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
+      }
+      this.woodClickBuffers.set(bufferSize, buffer);
     }
     const noise = this.ctx.createBufferSource();
     noise.buffer = buffer;

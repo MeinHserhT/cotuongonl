@@ -130,16 +130,14 @@ export function settleRoomMatchElo({
     name: redPlayerRef.name,
     email: redPlayerRef.email ?? null,
     photoURL: redPlayerRef.photoURL ?? null,
-    isAnonymous: Boolean(redPlayerRef.isAnonymous),
-    fallbackElo: room.redElo
+    isAnonymous: Boolean(redPlayerRef.isAnonymous)
   };
   const blackInput = {
     uid: blackPlayerRef.uid,
     name: blackPlayerRef.name,
     email: blackPlayerRef.email ?? null,
     photoURL: blackPlayerRef.photoURL ?? null,
-    isAnonymous: Boolean(blackPlayerRef.isAnonymous),
-    fallbackElo: room.blackElo
+    isAnonymous: Boolean(blackPlayerRef.isAnonymous)
   };
 
   const settledMatchIndex = room.matchIndex;

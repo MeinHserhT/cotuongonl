@@ -92,7 +92,6 @@ export function buildNewRoom(params: {
     redTimer: MATCH_TOTAL_TIME,
     blackTimer: MATCH_TOTAL_TIME,
     turnTimer: MOVE_TIME_LIMIT,
-    lastTimerTick: now,
     drawOffer: null,
     rematchRequested: null,
     chatMessages: [createRoomCreatedChat(roomCode, roomVariant, assignedColor)],
@@ -232,6 +231,7 @@ export function reconnectSeatedPlayerByToken(params: {
 
   targetPlayer.connected = true;
   targetPlayer.ws = ws;
+  room.bothDisconnectedAt = undefined;
   wsToSession.set(ws, { roomCode: room.roomCode, token: playerToken, isSpectator: false });
 
   const eloReconciled = verifiedAuth ? attachSeat(ws, verifiedAuth, { broadcast: false }) : false;
@@ -309,8 +309,8 @@ export function joinRoomOpenSeat(params: {
   room.isRanked = true;
   room.isGameStarted = true;
   room.matchStartedAt = now;
+  room.bothDisconnectedAt = undefined;
   room.eloSettled = false;
-  room.lastTimerTick = now;
 
   wsToSession.set(ws, { roomCode, token, isSpectator: false });
 
@@ -375,8 +375,9 @@ export function applyRematchToRoom(room: InternalRoom, auth: RoomAuthManager): v
   room.matchIndex += 1;
   room.createdAt = now;
   room.matchStartedAt = now;
+  room.finishedAt = undefined;
+  room.bothDisconnectedAt = undefined;
   room.eloSettled = false;
-  room.lastTimerTick = now;
 
   const rematchMsg = createRematchStartedChat(room.redPlayer, room.blackPlayer);
   pushRoomChat(room, rematchMsg);

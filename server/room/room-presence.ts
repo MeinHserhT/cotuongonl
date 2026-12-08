@@ -86,11 +86,16 @@ export function handleSocketDisconnect(params: {
     return;
   }
 
+  if (!room.redPlayer?.connected && !room.blackPlayer?.connected) {
+    room.bothDisconnectedAt = Date.now();
+  }
+
   broadcastOpponentPresence(room, player.color, false, DISCONNECT_GRACE_SECONDS);
 
   scheduleDisconnectGraceTimeout(room, player, rooms, {
     onForfeit: (winner, reason) => {
       room.isGameOver = true;
+      room.finishedAt = Date.now();
       room.winner = winner;
       room.gameOverReason = reason;
       clearRoomTimers(room);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   PieceColor,
   INITIAL_BOARD,
@@ -204,9 +204,7 @@ export function useXiangqiGame(
     timeLimit,
     setTimeLimit,
     topTimer,
-    setTopTimer,
     bottomTimer,
-    setBottomTimer,
     resetTimers,
     resetPerTurnTimersIfShort
   } = useGameTimers({
@@ -229,14 +227,16 @@ export function useXiangqiGame(
         board
       : board;
 
-  const cachedJieqi = getCachedJieqiRules();
-  const isCheck =
-    !isGameOver &&
-    (variant === 'jieqi'
-      ? jieqiRulesReady && cachedJieqi
+  const isCheck = useMemo(() => {
+    if (isGameOver) return false;
+    if (variant === 'jieqi') {
+      const cachedJieqi = getCachedJieqiRules();
+      return jieqiRulesReady && cachedJieqi
         ? cachedJieqi.isJieqiKingInCheck(displayBoard, turn)
-        : false
-      : isKingInCheck(displayBoard, turn));
+        : false;
+    }
+    return isKingInCheck(displayBoard, turn);
+  }, [isGameOver, variant, jieqiRulesReady, displayBoard, turn]);
 
   const executeMove = useCallback(
     (m: Move, isFromBot: boolean = false, isRemote: boolean = false) => {
@@ -689,7 +689,7 @@ export function useXiangqiGame(
       } catch (e) {
         console.error('AI Move calculation error:', e);
       } finally {
-        setIsAiThinking(false);
+        if (!isCancelled) setIsAiThinking(false);
       }
     }, thinkDelay);
 
@@ -913,13 +913,6 @@ export function useXiangqiGame(
     [clearPendingAnimations, timeLimit, setTimeLimit, resetTimers]
   );
 
-  const handleToggleVariant = useCallback(
-    (targetVariant: GameVariant) => {
-      startNewGame(gameMode, targetVariant);
-    },
-    [gameMode, startNewGame]
-  );
-
   const handleUndo = useCallback(() => {
     if (
       moveHistory.length === 0 ||
@@ -969,10 +962,6 @@ export function useXiangqiGame(
     [capturedRecords]
   );
 
-  const myPerspective: PieceColor = gameMode === 'pve-black' ? 'b' : 'r';
-  const { redPieces: capturedRed, blackPieces: capturedBlack } =
-    getCapturedPiecesForViewer(myPerspective);
-
   return {
     board,
     displayBoard,
@@ -981,7 +970,6 @@ export function useXiangqiGame(
     setHiddenBoard,
     variant,
     setVariant,
-    handleToggleVariant,
     justRevealedSquare,
     turn,
     setTurn,
@@ -1000,8 +988,6 @@ export function useXiangqiGame(
     setInspectMoveIndex,
     capturedRecords,
     setCapturedRecords,
-    capturedRed,
-    capturedBlack,
     getCapturedPiecesForViewer,
     isGameOver,
     setIsGameOver,
@@ -1015,9 +1001,7 @@ export function useXiangqiGame(
     timeLimit,
     setTimeLimit,
     topTimer,
-    setTopTimer,
     bottomTimer,
-    setBottomTimer,
     autoFlip,
     setAutoFlip,
     isFlipped,

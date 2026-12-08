@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { BotDifficulty, GameVariant, boardToFen } from '@/lib/xiangqi-types';
 import { copyToClipboard } from '@/lib/clipboard';
@@ -46,6 +46,11 @@ export function useGamePersistence({
   scrollToBoard,
   showToast
 }: UseGamePersistenceParams) {
+  const gameRef = useRef<XiangqiGameController>(game);
+  useEffect(() => {
+    gameRef.current = game;
+  }, [game]);
+
   const [copiedFen, setCopiedFen] = useState<boolean>(false);
   const currentFen = useMemo(
     () => boardToFen(game.displayBoard, game.turn),
@@ -232,7 +237,9 @@ export function useGamePersistence({
       }
 
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      if (game.moveHistory.length === 0) return;
+      const currentGame = gameRef.current;
+      const total = currentGame.moveHistory.length;
+      if (total === 0) return;
 
       const target = e.target as HTMLElement | null;
       if (
@@ -247,24 +254,24 @@ export function useGamePersistence({
       }
 
       e.preventDefault();
-      const total = game.moveHistory.length;
-      const curIdx = game.inspectMoveIndex !== null ? game.inspectMoveIndex : total - 1;
+      const curIdx =
+        currentGame.inspectMoveIndex !== null ? currentGame.inspectMoveIndex : total - 1;
       if (e.key === 'ArrowLeft') {
         if (curIdx > 0) {
-          game.setInspectMoveIndex(curIdx - 1);
+          currentGame.setInspectMoveIndex(curIdx - 1);
         }
-      } else if (e.key === 'ArrowRight' && game.inspectMoveIndex !== null) {
-        if (game.inspectMoveIndex + 1 >= total - 1) {
-          game.setInspectMoveIndex(null);
+      } else if (e.key === 'ArrowRight' && currentGame.inspectMoveIndex !== null) {
+        if (currentGame.inspectMoveIndex + 1 >= total - 1) {
+          currentGame.setInspectMoveIndex(null);
         } else {
-          game.setInspectMoveIndex(game.inspectMoveIndex + 1);
+          currentGame.setInspectMoveIndex(currentGame.inspectMoveIndex + 1);
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [anyOverlayOpen, drawerTab, onCloseDrawer, game]);
+  }, [anyOverlayOpen, drawerTab, onCloseDrawer]);
 
   return {
     copiedFen,
