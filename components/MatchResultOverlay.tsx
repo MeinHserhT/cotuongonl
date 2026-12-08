@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Pause, RotateCcw } from 'lucide-react';
+import { Pause, RotateCcw, BarChart3 } from 'lucide-react';
 
 export type MatchResultType = 'victory' | 'defeat' | 'draw';
 
-interface MatchResultOverlayProps {
+export interface MatchResultOverlayProps {
   type: MatchResultType;
+  onStartReview?: () => void;
 }
 
 interface FireworkParticle {
@@ -87,7 +88,7 @@ interface PetalParticle {
 
 const OVERLAY_DURATION_MS = 4500;
 
-export function MatchResultOverlay({ type }: MatchResultOverlayProps) {
+export function MatchResultOverlay({ type, onStartReview }: MatchResultOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
@@ -532,32 +533,49 @@ export function MatchResultOverlay({ type }: MatchResultOverlayProps) {
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
       </div>
 
-      {!prefersReducedMotion && (
-        <button
-          type="button"
-          onClick={() => {
-            if (isPlaying) {
-              setIsPlaying(false);
-            } else {
-              setReplayCount((c) => c + 1);
-              setIsPlaying(true);
-            }
-          }}
-          aria-label={isPlaying ? 'Tạm dừng hiệu ứng kết quả' : 'Phát lại hiệu ứng kết quả'}
-          className="fixed bottom-4 right-4 z-[60] pointer-events-auto inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-primary)] text-[13px] font-semibold shadow-[var(--shadow-surface)] hover:bg-[var(--bg-surface-active)] ui-ease transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
-        >
-          {isPlaying ? (
-            <>
-              <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Dừng hiệu ứng</span>
-            </>
-          ) : (
-            <>
-              <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Phát lại hiệu ứng</span>
-            </>
+      {(onStartReview || !prefersReducedMotion) && (
+        <div className="fixed bottom-4 right-4 z-[60] pointer-events-auto flex items-center gap-2">
+          {onStartReview && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsPlaying(false);
+                onStartReview();
+              }}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold shadow-[var(--shadow-surface)] ui-ease transition-[color,background-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
+            >
+              <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Phân tích ván đấu</span>
+            </button>
           )}
-        </button>
+          {!prefersReducedMotion && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isPlaying) {
+                  setIsPlaying(false);
+                } else {
+                  setReplayCount((c) => c + 1);
+                  setIsPlaying(true);
+                }
+              }}
+              aria-label={isPlaying ? 'Tạm dừng hiệu ứng kết quả' : 'Phát lại hiệu ứng kết quả'}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-primary)] text-[13px] font-semibold shadow-[var(--shadow-surface)] hover:bg-[var(--bg-surface-active)] ui-ease transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
+            >
+              {isPlaying ? (
+                <>
+                  <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Dừng hiệu ứng</span>
+                </>
+              ) : (
+                <>
+                  <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Phát lại hiệu ứng</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
       )}
     </>
   );

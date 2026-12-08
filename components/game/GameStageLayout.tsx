@@ -6,6 +6,10 @@ import { XiangqiBoard } from '@/components/XiangqiBoard';
 import { BoardSideTray } from '@/components/BoardSideTray';
 import { PlayerBlock } from '@/components/PlayerBlock';
 import { InGameActionBar } from '@/components/InGameActionBar';
+import { EvalBar } from '@/components/EvalBar';
+import { GameReviewPanel } from '@/components/GameReviewPanel';
+import type { Move } from '@/lib/xiangqi-types';
+import type { GameReviewSummary } from '@/lib/game-review';
 import type { UseXiangqiSocketReturn } from '@/hooks/useXiangqiSocket';
 import type { useXiangqiGame } from '@/hooks/useXiangqiGame';
 import { formatClockSeconds, type PlayerDisplayState } from './game-helpers';
@@ -48,6 +52,18 @@ export interface GameStageLayoutProps {
   onLeaveRoom: () => void;
   onToggleMovesDrawer: () => void;
   onToggleChatDrawer: () => void;
+  showEvalBarVisible: boolean;
+  evalScoreCp: number | null;
+  isEvalLoading: boolean;
+  bestMoveArrow: Move | null;
+  isReviewOpen: boolean;
+  isReviewing: boolean;
+  reviewProgress: { completed: number; total: number };
+  reviewSummary: GameReviewSummary | null;
+  activeReviewPly: number | null;
+  onSelectReviewPly: (ply: number) => void;
+  onCloseReview: () => void;
+  onStartReview: () => void;
 }
 
 const PAGE_H1_TITLE = 'Cờ Tướng - Xiangqi Master: Chơi Cờ Tướng và Cờ Úp Trực Tuyến';
@@ -85,7 +101,19 @@ export function GameStageLayout({
   onRequestRematch,
   onLeaveRoom,
   onToggleMovesDrawer,
-  onToggleChatDrawer
+  onToggleChatDrawer,
+  showEvalBarVisible,
+  evalScoreCp,
+  isEvalLoading,
+  bestMoveArrow,
+  isReviewOpen,
+  isReviewing,
+  reviewProgress,
+  reviewSummary,
+  activeReviewPly,
+  onSelectReviewPly,
+  onCloseReview,
+  onStartReview
 }: GameStageLayoutProps) {
   const { respondDraw } = socket;
   const handleAcceptDraw = useCallback(() => {
@@ -191,6 +219,12 @@ export function GameStageLayout({
     (isOnlineGame &&
       (!socket.roomState?.isGameStarted || game.turn !== socket.myColor || socket.isSpectator));
 
+  // Defense-in-depth anti-cheat guard: never show eval bar or best-move arrow during active online matches
+  const isActiveOnlineMatch = isOnlineGame && !game.isGameOver;
+  const effectiveShowEvalBar = !isActiveOnlineMatch && showEvalBarVisible;
+  const effectiveBestMoveArrow = isActiveOnlineMatch ? null : bestMoveArrow;
+  const effectiveShowReviewPanel = !isActiveOnlineMatch && isReviewOpen;
+
   return (
     <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto flex justify-center gap-2.5 sm:gap-3 xq-main-stage xq-modal-panel">
       <h1 className="sr-only">{PAGE_H1_TITLE}</h1>
@@ -210,12 +244,20 @@ export function GameStageLayout({
           />
         </div>
 
-        <div className="w-full flex items-stretch justify-center xq-board-row">
+        <div className="w-full flex items-stretch justify-center gap-1.5 xq-board-row">
           <div
             className={`xq-only-landscape xq-side-player-slot ${topReaction ? 'z-[45]' : ''}`}
           >
             <PlayerBlock {...topPlayerProps} orientation="vertical" />
           </div>
+
+          {effectiveShowEvalBar && (
+            <EvalBar
+              scoreCp={evalScoreCp}
+              isFlipped={game.isFlipped}
+              isLoading={isEvalLoading}
+            />
+          )}
 
           <XiangqiBoard
             boardRef={boardContainerRef}
@@ -226,6 +268,7 @@ export function GameStageLayout({
             selectedSquare={game.selectedSquare}
             validMoves={game.validMoves}
             lastMove={game.lastMove}
+            bestMoveArrow={effectiveBestMoveArrow}
             turn={game.turn}
             isCheck={game.isCheck}
             isInspecting={game.inspectMoveIndex !== null}
@@ -262,6 +305,20 @@ export function GameStageLayout({
           />
           <PlayerBlock {...bottomPlayerProps} orientation="horizontal" className="w-full" />
         </div>
+
+        {effectiveShowReviewPanel && (
+          <div className="w-full max-w-[560px]">
+            <GameReviewPanel
+              isReviewing={isReviewing}
+              progress={reviewProgress}
+              summary={reviewSummary}
+              activePly={activeReviewPly}
+              onSelectPly={onSelectReviewPly}
+              onClose={onCloseReview}
+              onStartReview={onStartReview}
+            />
+          </div>
+        )}
       </div>
 
       <InGameActionBar

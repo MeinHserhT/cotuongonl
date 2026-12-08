@@ -13,7 +13,8 @@ import {
   Smartphone,
   BookOpen,
   ChevronRight,
-  Fish
+  Fish,
+  BarChart3
 } from 'lucide-react';
 import { BoardTheme } from '@/lib/xiangqi-types';
 import { AggressiveToggle } from '@/components/ui/AggressiveToggle';
@@ -33,6 +34,8 @@ export interface SettingsMenuModalProps {
   onToggleWakeLock?: () => void;
   enableKoiPond?: boolean;
   onToggleKoiPond?: () => void;
+  showEvalBar?: boolean;
+  onToggleShowEvalBar?: () => void;
   colorMode: 'dark' | 'light';
   onToggleColorMode: (event?: React.MouseEvent<HTMLElement>) => void;
   boardTheme: BoardTheme;
@@ -77,6 +80,8 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
   onToggleWakeLock,
   enableKoiPond = true,
   onToggleKoiPond,
+  showEvalBar = false,
+  onToggleShowEvalBar,
   colorMode,
   onToggleColorMode,
   boardTheme,
@@ -148,6 +153,29 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                   ariaLabel="Bật tắt nền hồ cá Koi"
                   size="sm"
                 />
+              </div>
+            )}
+
+            {onToggleShowEvalBar && (
+              <div className="py-1 space-y-1">
+                <div className="flex items-center justify-between gap-3 min-h-[40px]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <BarChart3 className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+                    <span className="text-sm font-medium text-[var(--text-primary)]">
+                      Thanh đánh giá thế cờ (Eval Bar)
+                    </span>
+                  </div>
+                  <AggressiveToggle
+                    checked={showEvalBar}
+                    onChange={onToggleShowEvalBar}
+                    isDark={isDark}
+                    ariaLabel="Bật tắt thanh đánh giá thế cờ (Eval Bar)"
+                    size="sm"
+                  />
+                </div>
+                <p className="pl-6.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                  Chỉ bật khi chơi với Máy / 2 người; luôn khóa trong lúc đang đấu Online.
+                </p>
               </div>
             )}
           </div>

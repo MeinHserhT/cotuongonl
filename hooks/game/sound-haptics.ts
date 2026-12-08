@@ -6,6 +6,7 @@ export interface PersistedGameSettings {
   enablePieceAnimations?: boolean;
   enableHaptics?: boolean;
   enableWakeLock?: boolean;
+  showEvalBar?: boolean;
   theme?: BoardTheme;
 }
 
@@ -27,6 +28,9 @@ export function readPersistedGameSettings(): PersistedGameSettings {
 
     const savedWake = localStorage.getItem('xiangqi_enable_wakelock');
     if (savedWake !== null) result.enableWakeLock = savedWake === 'true';
+
+    const savedEvalBar = localStorage.getItem('xiangqi_show_eval_bar');
+    if (savedEvalBar !== null) result.showEvalBar = savedEvalBar === 'true';
 
     const savedTheme = localStorage.getItem('xiangqi_board_theme') as BoardTheme | null;
     if (savedTheme && VALID_BOARD_THEMES.has(savedTheme)) {

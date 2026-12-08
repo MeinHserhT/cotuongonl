@@ -132,6 +132,9 @@ export function useXiangqiGame(
     toggleEnableHaptics,
     enableWakeLock,
     toggleEnableWakeLock,
+    showEvalBar,
+    setShowEvalBar,
+    toggleShowEvalBar,
     boardShake,
     triggerBoardShake
   } = useGameSettings();
@@ -1025,6 +1028,9 @@ export function useXiangqiGame(
     toggleEnableHaptics,
     enableWakeLock,
     toggleEnableWakeLock,
+    showEvalBar,
+    setShowEvalBar,
+    toggleShowEvalBar,
     isCheck,
     executeMove,
     applyAuthoritativeMove,

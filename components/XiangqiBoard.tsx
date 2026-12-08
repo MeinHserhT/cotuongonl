@@ -112,6 +112,7 @@ interface XiangqiBoardProps {
   onHorseComplete: () => void;
   boardRef?: React.Ref<HTMLDivElement>;
   justRevealedSquare?: { r: number; c: number } | null;
+  bestMoveArrow?: Move | null;
 }
 
 export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
@@ -139,7 +140,8 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
   horseKickAnim,
   onHorseComplete,
   boardRef,
-  justRevealedSquare
+  justRevealedSquare,
+  bestMoveArrow = null
 }) => {
   const isZen = theme === 'zen';
   const isMarble = theme === 'marble';
@@ -642,6 +644,84 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
             </div>
           ))}
         </div>
+
+        {/* Best Move Arrow Overlay (AI Review / Hint) */}
+        {bestMoveArrow && (() => {
+          const fromDr = isFlipped ? 9 - bestMoveArrow.fromR : bestMoveArrow.fromR;
+          const fromDc = isFlipped ? 8 - bestMoveArrow.fromC : bestMoveArrow.fromC;
+          const toDr = isFlipped ? 9 - bestMoveArrow.toR : bestMoveArrow.toR;
+          const toDc = isFlipped ? 8 - bestMoveArrow.toC : bestMoveArrow.toC;
+
+          const x1 = 25 + fromDc * 50;
+          const y1 = 25 + fromDr * 50;
+          const x2 = 25 + toDc * 50;
+          const y2 = 25 + toDr * 50;
+
+          const dx = x2 - x1;
+          const dy = y2 - y1;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 1) return null;
+
+          const ux = dx / dist;
+          const uy = dy / dist;
+          const px = -uy;
+          const py = ux;
+
+          const startOff = Math.min(10, dist * 0.2);
+          const tipOff = Math.min(6, dist * 0.12);
+          const headLen = Math.min(20, dist * 0.42);
+          const headHalfW = 11;
+          const shaftHalfW = 4.2;
+
+          const sx = x1 + ux * startOff;
+          const sy = y1 + uy * startOff;
+          const tx = x2 - ux * tipOff;
+          const ty = y2 - uy * tipOff;
+          const bx = tx - ux * headLen;
+          const by = ty - uy * headLen;
+
+          const arrowPath = [
+            `M ${(sx + px * shaftHalfW).toFixed(2)} ${(sy + py * shaftHalfW).toFixed(2)}`,
+            `L ${(bx + px * shaftHalfW).toFixed(2)} ${(by + py * shaftHalfW).toFixed(2)}`,
+            `L ${(bx + px * headHalfW).toFixed(2)} ${(by + py * headHalfW).toFixed(2)}`,
+            `L ${tx.toFixed(2)} ${ty.toFixed(2)}`,
+            `L ${(bx - px * headHalfW).toFixed(2)} ${(by - py * headHalfW).toFixed(2)}`,
+            `L ${(bx - px * shaftHalfW).toFixed(2)} ${(by - py * shaftHalfW).toFixed(2)}`,
+            `L ${(sx - px * shaftHalfW).toFixed(2)} ${(sy - py * shaftHalfW).toFixed(2)}`,
+            'Z'
+          ].join(' ');
+
+          const arrowFill = isMarble ? '#F59E0B' : '#10B981';
+          const arrowStroke = isMarble ? '#78350F' : '#064E3B';
+
+          return (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 450 500"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none z-35"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <g opacity="0.86" style={{ filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.45))' }}>
+                <circle
+                  cx={x1}
+                  cy={y1}
+                  r="6.5"
+                  fill={arrowFill}
+                  stroke={arrowStroke}
+                  strokeWidth="1.8"
+                />
+                <path
+                  d={arrowPath}
+                  fill={arrowFill}
+                  stroke={arrowStroke}
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+              </g>
+            </svg>
+          );
+        })()}
 
         {/* Non-interactive Animation Layer */}
         <div className="absolute inset-0 pointer-events-none z-40">
