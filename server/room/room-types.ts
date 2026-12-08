@@ -65,12 +65,13 @@ export interface InternalRoom {
   redTimer: number;
   blackTimer: number;
   turnTimer: number;
-  lastTimerTick: number;
   drawOffer: PieceColor | null;
   rematchRequested: PieceColor | null;
   chatMessages: ChatMessage[];
   createdAt: number;
   matchStartedAt?: number;
+  finishedAt?: number;
+  bothDisconnectedAt?: number;
   matchIndex: number;
   eloSettled: boolean;
   redElo: number;
@@ -142,6 +143,18 @@ export function broadcastOpponentPresence(
   }
 }
 
+function sendBroadcastRecipient(
+  ws: ClientSocket,
+  msg: ServerMessage,
+  getSerialized: () => string
+): void {
+  if (typeof ws.sendObject === 'function') {
+    safeSend(ws, msg);
+  } else {
+    safeSend(ws, getSerialized());
+  }
+}
+
 export function broadcastPerRecipient(
   room: InternalRoom,
   buildMessage: (viewerColor: PieceColor | null) => ServerMessage
@@ -152,14 +165,21 @@ export function broadcastPerRecipient(
   if (room.blackPlayer?.ws && room.blackPlayer.connected) {
     safeSend(room.blackPlayer.ws, buildMessage('b'));
   }
-  // Spectators share one identical redacted payload, so serialize it lazily once.
+  // Spectators share one identical redacted payload, so build & serialize it lazily once.
+  let spectatorMsg: ServerMessage | null = null;
   let spectatorJson: string | null = null;
+  const getSpectatorJson = (): string => {
+    if (spectatorJson === null) {
+      spectatorJson = JSON.stringify(spectatorMsg);
+    }
+    return spectatorJson;
+  };
   for (const spec of room.spectators) {
     if (spec.ws && spec.connected) {
-      if (spectatorJson === null) {
-        spectatorJson = JSON.stringify(buildMessage(null));
+      if (spectatorMsg === null) {
+        spectatorMsg = buildMessage(null);
       }
-      safeSend(spec.ws, spectatorJson);
+      sendBroadcastRecipient(spec.ws, spectatorMsg, getSpectatorJson);
     }
   }
 }
@@ -172,16 +192,22 @@ export function broadcastRoomState(room: InternalRoom): void {
 }
 
 export function broadcastToRoom(room: InternalRoom, msg: ServerMessage): void {
-  const data = JSON.stringify(msg);
+  let serialized: string | null = null;
+  const getSerialized = (): string => {
+    if (serialized === null) {
+      serialized = JSON.stringify(msg);
+    }
+    return serialized;
+  };
   if (room.redPlayer?.ws && room.redPlayer.connected) {
-    safeSend(room.redPlayer.ws, data);
+    sendBroadcastRecipient(room.redPlayer.ws, msg, getSerialized);
   }
   if (room.blackPlayer?.ws && room.blackPlayer.connected) {
-    safeSend(room.blackPlayer.ws, data);
+    sendBroadcastRecipient(room.blackPlayer.ws, msg, getSerialized);
   }
   for (const spec of room.spectators) {
     if (spec.ws && spec.connected) {
-      safeSend(spec.ws, data);
+      sendBroadcastRecipient(spec.ws, msg, getSerialized);
     }
   }
 }

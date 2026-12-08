@@ -11,13 +11,12 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import { type GameVariant, type PieceColor, getRankTier } from '../lib/xiangqi-types';
 import type { UserProfileData } from '../lib/firebase';
+import { DEFAULT_PLAYER_ELO, clampElo } from './security';
+import { calculateEloDelta } from './leaderboard';
 
 const ADMIN_APP_NAME = 'xiangqi-server-admin';
 const FIRESTORE_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 const MAX_ID_TOKEN_LENGTH = 8192;
-const FIRESTORE_MIN_ELO = 500;
-const FIRESTORE_MAX_ELO = 4000;
-const DEFAULT_ELO = 1200;
 
 export interface VerifiedFirebaseUser {
   uid: string;
@@ -33,7 +32,6 @@ export interface RankedMatchPlayerInput {
   email?: string | null;
   photoURL?: string | null;
   isAnonymous?: boolean;
-  fallbackElo: number;
 }
 
 export interface PersistRankedMatchParams {
@@ -49,8 +47,14 @@ export interface PersistRankedMatchParams {
   playedAt?: string;
 }
 
+export interface UserElos {
+  standard: number;
+  jieqi: number;
+}
+
 export interface FirebaseAdminAdapter {
   verifyIdToken(token: string): Promise<VerifiedFirebaseUser | null>;
+  getUserElos?(uid: string): Promise<UserElos | null>;
   getUserElo?(uid: string, variant: GameVariant): Promise<number | null>;
   persistRankedMatch(params: PersistRankedMatchParams): Promise<boolean>;
 }
@@ -80,13 +84,6 @@ function getAdminSingletonState(): AdminSingletonState {
     };
   }
   return globalForFirebaseAdmin.__xiangqiFirebaseAdmin;
-}
-
-function clampFirestoreElo(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return DEFAULT_ELO;
-  }
-  return Math.min(FIRESTORE_MAX_ELO, Math.max(FIRESTORE_MIN_ELO, Math.round(value)));
 }
 
 function resolveFirestoreInstance(app: App): Firestore {
@@ -223,7 +220,7 @@ function getLazyAdminContext(): AdminContext | null {
 }
 
 function buildDefaultUserProfile(player: RankedMatchPlayerInput, nowIso: string): UserProfileData {
-  const defaultTier = getRankTier(DEFAULT_ELO).tier;
+  const defaultTier = getRankTier(DEFAULT_PLAYER_ELO).tier;
   const safeName = (player.name?.trim() || 'Kỳ thủ').slice(0, 90);
   const safeEmail =
     typeof player.email === 'string' && player.email.trim().length > 0
@@ -240,9 +237,9 @@ function buildDefaultUserProfile(player: RankedMatchPlayerInput, nowIso: string)
     createdAt: nowIso,
     updatedAt: nowIso,
     isAnonymous: Boolean(player.isAnonymous),
-    elo: DEFAULT_ELO,
-    eloStandard: DEFAULT_ELO,
-    eloJieqi: DEFAULT_ELO,
+    elo: DEFAULT_PLAYER_ELO,
+    eloStandard: DEFAULT_PLAYER_ELO,
+    eloJieqi: DEFAULT_PLAYER_ELO,
     rankTier: defaultTier,
     rankTierStandard: defaultTier,
     rankTierJieqi: defaultTier,
@@ -360,10 +357,7 @@ export async function verifyFirebaseIdToken(token: string): Promise<VerifiedFire
   }
 }
 
-export async function getUserEloFromFirestore(
-  uid: string,
-  variant: GameVariant
-): Promise<number | null> {
+export async function getUserElosFromFirestore(uid: string): Promise<UserElos | null> {
   if (typeof uid !== 'string' || !FIRESTORE_ID_REGEX.test(uid)) {
     return null;
   }
@@ -374,17 +368,25 @@ export async function getUserEloFromFirestore(
   try {
     const snap = await ctx.db.collection('users').doc(uid).get();
     if (!snap.exists) {
-      return DEFAULT_ELO;
+      return { standard: DEFAULT_PLAYER_ELO, jieqi: DEFAULT_PLAYER_ELO };
     }
     const data = (snap.data() || {}) as Partial<UserProfileData>;
-    const rawElo =
-      variant === 'jieqi'
-        ? (data.eloJieqi ?? DEFAULT_ELO)
-        : (data.eloStandard ?? data.elo ?? DEFAULT_ELO);
-    return clampFirestoreElo(rawElo);
+    return {
+      standard: clampElo(data.eloStandard ?? data.elo ?? DEFAULT_PLAYER_ELO),
+      jieqi: clampElo(data.eloJieqi ?? DEFAULT_PLAYER_ELO)
+    };
   } catch {
     return null;
   }
+}
+
+export async function getUserEloFromFirestore(
+  uid: string,
+  variant: GameVariant
+): Promise<number | null> {
+  const elos = await getUserElosFromFirestore(uid);
+  if (!elos) return null;
+  return variant === 'jieqi' ? elos.jieqi : elos.standard;
 }
 
 export async function persistRankedMatchTransaction(
@@ -438,24 +440,23 @@ export async function persistRankedMatchTransaction(
         ? ((blackSnap.data() || {}) as Partial<UserProfileData>)
         : blackDefaults;
 
-      const curRedElo = clampFirestoreElo(
+      const curRedElo = clampElo(
         isJieqi
-          ? (redData.eloJieqi ?? DEFAULT_ELO)
-          : (redData.eloStandard ?? redData.elo ?? DEFAULT_ELO)
+          ? (redData.eloJieqi ?? DEFAULT_PLAYER_ELO)
+          : (redData.eloStandard ?? redData.elo ?? DEFAULT_PLAYER_ELO)
       );
-      const curBlackElo = clampFirestoreElo(
+      const curBlackElo = clampElo(
         isJieqi
-          ? (blackData.eloJieqi ?? DEFAULT_ELO)
-          : (blackData.eloStandard ?? blackData.elo ?? DEFAULT_ELO)
+          ? (blackData.eloJieqi ?? DEFAULT_PLAYER_ELO)
+          : (blackData.eloStandard ?? blackData.elo ?? DEFAULT_PLAYER_ELO)
       );
 
       const rScore = params.winner === 'r' ? 1 : params.winner === 'draw' ? 0.5 : 0;
-      const expectedRed = 1 / (1 + Math.pow(10, (curBlackElo - curRedElo) / 400));
-      const redDelta = Math.round(32 * (rScore - expectedRed));
+      const redDelta = calculateEloDelta(curRedElo, curBlackElo, rScore);
       const blackDelta = -redDelta;
 
-      const nextRedElo = clampFirestoreElo(curRedElo + redDelta);
-      const nextBlackElo = clampFirestoreElo(curBlackElo + blackDelta);
+      const nextRedElo = clampElo(curRedElo + redDelta);
+      const nextBlackElo = clampElo(curBlackElo + blackDelta);
 
       const redResult: 'win' | 'loss' | 'draw' =
         params.winner === 'draw' ? 'draw' : params.winner === 'r' ? 'win' : 'loss';
@@ -542,6 +543,7 @@ export async function persistRankedMatchTransaction(
 export function createDefaultFirebaseAdminAdapter(): FirebaseAdminAdapter {
   return {
     verifyIdToken: verifyFirebaseIdToken,
+    getUserElos: getUserElosFromFirestore,
     getUserElo: getUserEloFromFirestore,
     persistRankedMatch: persistRankedMatchTransaction
   };

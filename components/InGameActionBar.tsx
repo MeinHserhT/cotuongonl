@@ -42,7 +42,6 @@ export interface InGameActionBarProps {
   muteOpponentReactions?: boolean;
   onToggleMuteOpponentReactions?: () => void;
   colorMode?: 'dark' | 'light';
-  glassSurface?: boolean;
 }
 
 export const InGameActionBar: React.FC<InGameActionBarProps> = React.memo(

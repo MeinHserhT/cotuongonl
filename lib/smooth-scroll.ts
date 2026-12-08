@@ -37,11 +37,10 @@ function resolveHeaderOffset(target: HTMLElement, explicitOffset?: number): numb
   return 0;
 }
 
-function getClampedTargetY(target: HTMLElement | null, explicitOffset?: number): number {
+function getClampedTargetY(target: HTMLElement | null, cachedOffset: number): number {
   const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
   if (!target) return 0;
-  const offset = resolveHeaderOffset(target, explicitOffset);
-  const rawY = window.scrollY + target.getBoundingClientRect().top - offset;
+  const rawY = window.scrollY + target.getBoundingClientRect().top - cachedOffset;
   return Math.min(maxY, Math.max(0, rawY));
 }
 
@@ -79,11 +78,11 @@ function animateScrollTo(
   cancelSmoothScroll();
 
   const startY = window.scrollY;
-  const initialDestY = getDestY();
-  const duration = computeScrollDuration(initialDestY - startY);
+  const destY = getDestY();
+  const duration = computeScrollDuration(destY - startY);
 
   if (duration === 0) {
-    window.scrollTo(0, initialDestY);
+    window.scrollTo(0, destY);
     onArrive?.();
     return;
   }
@@ -126,13 +125,12 @@ function animateScrollTo(
     const elapsed = now - startTime;
     const progress = Math.min(1, elapsed / duration);
     const eased = easeInOutCubic(progress);
-    const destY = getDestY();
     const nextY = startY + (destY - startY) * eased;
 
     window.scrollTo(0, nextY);
 
     if (progress >= 1) {
-      window.scrollTo(0, destY);
+      window.scrollTo(0, getDestY());
       cleanup();
       onArrive?.();
       return;
@@ -162,8 +160,10 @@ export function scrollToHash(hash: string, options: ScrollToHashOptions = {}): b
   const target = resolveTargetElement(normalizedHash);
   if (!target) return false;
 
+  const cachedHeaderOffset = resolveHeaderOffset(target, offsetPx);
+
   animateScrollTo(
-    () => getClampedTargetY(target, offsetPx),
+    () => getClampedTargetY(target, cachedHeaderOffset),
     () => {
       if (updateHistory && window.location.hash !== normalizedHash) {
         window.history.pushState(null, '', normalizedHash);

@@ -8,7 +8,6 @@ import { ModalShell } from './ui/ModalShell';
 export interface GameOverModalData {
   title: string;
   desc: string;
-  icon?: string;
   resultType?: MatchResultType;
   eloDelta?: number;
 }

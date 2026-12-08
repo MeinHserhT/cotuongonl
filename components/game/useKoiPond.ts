@@ -9,15 +9,18 @@ export function useKoiPond(params: {
 }) {
   const { boardContainerRef } = params;
   const pondControllerRef = useRef<KoiPondController | null>(null);
-  const [enableKoiPond, setEnableKoiPond] = useState<boolean>(true);
-  const enableKoiPondRef = useRef<boolean>(true);
+  const [enableKoiPond, setEnableKoiPond] = useState<boolean>(false);
+  const enableKoiPondRef = useRef<boolean>(false);
 
   const hydrateKoiPondFromStorage = useCallback(() => {
-    const savedPond = localStorage.getItem('xiangqi_enable_koi_pond');
-    if (savedPond !== null) {
-      const pondEnabled = savedPond === 'true';
+    try {
+      const savedPond = localStorage.getItem('xiangqi_enable_koi_pond');
+      const pondEnabled = savedPond !== 'false';
       enableKoiPondRef.current = pondEnabled;
       setEnableKoiPond(pondEnabled);
+    } catch {
+      enableKoiPondRef.current = true;
+      setEnableKoiPond(true);
     }
   }, []);
 

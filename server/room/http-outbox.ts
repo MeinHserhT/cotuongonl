@@ -31,11 +31,10 @@ export function hasRoomExitInBatch(
 
 export class HttpClientStore {
   private readonly clients = new Map<string, HttpClientEntry>();
-  private readonly httpSockets = new WeakSet<ClientSocket>();
   private readonly socketToClientId = new WeakMap<ClientSocket, string>();
 
   public isHttpSocket(ws: ClientSocket): boolean {
-    return this.httpSockets.has(ws);
+    return this.socketToClientId.has(ws);
   }
 
   public getClientId(ws: ClientSocket): string | undefined {
@@ -62,21 +61,26 @@ export class HttpClientStore {
       }
 
       const outbox: ServerMessage[] = [];
+      const pushToOutbox = (msg: ServerMessage) => {
+        outbox.push(msg);
+        if (outbox.length > HTTP_OUTBOX_MAX_LENGTH) {
+          outbox.shift();
+        }
+      };
+
       const socket: ClientSocket = {
+        sendObject: (msg: object) => {
+          pushToOutbox(msg as ServerMessage);
+        },
         send: (data: string) => {
           try {
-            const parsed = JSON.parse(data) as ServerMessage;
-            outbox.push(parsed);
-            if (outbox.length > HTTP_OUTBOX_MAX_LENGTH) {
-              outbox.shift();
-            }
+            pushToOutbox(JSON.parse(data) as ServerMessage);
           } catch {
             // Ignore malformed internal serialization.
           }
         }
       };
 
-      this.httpSockets.add(socket);
       this.socketToClientId.set(socket, clientId);
       client = { socket, outbox, lastSeen: now };
       this.clients.set(clientId, client);

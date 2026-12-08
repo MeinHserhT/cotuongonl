@@ -22,6 +22,7 @@ import { CreateRoomTab } from './lobby/CreateRoomTab';
 import { LeaderboardTab } from './lobby/LeaderboardTab';
 import { RoomCodeTab } from './lobby/RoomCodeTab';
 import { useSlideDirection } from '@/hooks/useSlideDirection';
+import { formatClockSeconds } from '@/components/game/game-helpers';
 
 export interface OnlineLobbyModalProps {
   isOpen: boolean;
@@ -225,12 +226,6 @@ export function OnlineLobbyModal({
     }
   };
 
-  const formatSearchTimer = (secs: number) => {
-    const mins = Math.floor(secs / 60).toString().padStart(2, '0');
-    const rem = (secs % 60).toString().padStart(2, '0');
-    return `${mins}:${rem}`;
-  };
-
   const tabs: Array<{
     id: 'ranked' | 'create' | 'lobby' | 'leaderboard' | 'code';
     label: string;
@@ -388,7 +383,7 @@ export function OnlineLobbyModal({
                 playerName={playerName}
                 onNameChange={handleNameChange}
                 isRankedSearching={isRankedSearching}
-                searchTimerLabel={formatSearchTimer(searchSeconds)}
+                searchTimerLabel={formatClockSeconds(searchSeconds, true)}
                 waitingRoomCode={roomState?.roomCode}
                 copiedCode={copiedCode}
                 onCopyCode={handleCopyCode}

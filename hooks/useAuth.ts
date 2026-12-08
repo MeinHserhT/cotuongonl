@@ -124,7 +124,7 @@ export function useAuth() {
     };
   }, [ensureAuthListener]);
 
-  const signInWithEmail = async (email: string, pass: string) => {
+  const signInWithEmail = useCallback(async (email: string, pass: string) => {
     setAuthError(null);
     try {
       const [{ signInWithEmailAndPassword }, { auth, getOrCreateUserProfile }] = await Promise.all([
@@ -144,9 +144,9 @@ export function useAuth() {
       setAuthError(friendlyMsg);
       throw new Error(friendlyMsg);
     }
-  };
+  }, [ensureAuthListener]);
 
-  const signUpWithEmail = async (email: string, pass: string, displayName: string) => {
+  const signUpWithEmail = useCallback(async (email: string, pass: string, displayName: string) => {
     setAuthError(null);
     try {
       const [{ createUserWithEmailAndPassword, updateProfile }, { auth, getOrCreateUserProfile }] = await Promise.all([
@@ -169,9 +169,9 @@ export function useAuth() {
       setAuthError(friendlyMsg);
       throw new Error(friendlyMsg);
     }
-  };
+  }, [ensureAuthListener]);
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
     try {
       const [{ signInWithPopup }, { auth, googleProvider, getOrCreateUserProfile, createDefaultProfile }] = await Promise.all([
@@ -196,9 +196,9 @@ export function useAuth() {
       setAuthError(friendlyMsg);
       throw new Error(friendlyMsg);
     }
-  };
+  }, [ensureAuthListener]);
 
-  const signInGuest = async () => {
+  const signInGuest = useCallback(async () => {
     setAuthError(null);
     try {
       const [{ signInAnonymously }, { auth, getOrCreateUserProfile, createDefaultProfile }] = await Promise.all([
@@ -223,9 +223,9 @@ export function useAuth() {
       setAuthError(friendlyMsg);
       throw new Error(friendlyMsg);
     }
-  };
+  }, [ensureAuthListener]);
 
-  const signOutUser = async () => {
+  const signOutUser = useCallback(async () => {
     setAuthError(null);
     try {
       const [{ signOut }, { auth }] = await Promise.all([
@@ -239,9 +239,9 @@ export function useAuth() {
     } catch (err: unknown) {
       console.error('Sign out error:', err);
     }
-  };
+  }, []);
 
-  const resetPassword = async (email: string) => {
+  const resetPassword = useCallback(async (email: string) => {
     setAuthError(null);
     try {
       const [{ sendPasswordResetEmail }, { auth }] = await Promise.all([
@@ -255,7 +255,7 @@ export function useAuth() {
       setAuthError(friendlyMsg);
       throw new Error(friendlyMsg);
     }
-  };
+  }, []);
 
   return {
     user,

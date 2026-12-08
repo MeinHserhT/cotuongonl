@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { Clock, Timer, ShieldAlert, Eye, Flame, Loader2 } from 'lucide-react';
-import { PIECES, BoardTheme, getRankTier } from '@/lib/xiangqi-types';
+import { BoardTheme, getRankTier } from '@/lib/xiangqi-types';
+import { CapturedPieceBadge } from '@/components/CapturedPieceBadge';
 import { ReactionBubble } from '@/components/ReactionBubble';
 import type { ActiveReactionDisplay } from '@/components/game/useMatchReactions';
 
@@ -23,8 +24,6 @@ export interface PlayerBlockProps {
   moveTimeLimit?: number;
   isCheck?: boolean;
   isAiThinking?: boolean;
-  gameMode?: 'pve-red' | 'pve-black' | 'pvp' | 'online';
-  otherPlayerName?: string;
   isInspecting?: boolean;
   inspectMoveIndex?: number | null;
   onExitInspect?: () => void;
@@ -34,7 +33,6 @@ export interface PlayerBlockProps {
   reactionSlot?: 'top' | 'bottom';
   colorMode?: 'dark' | 'light';
   orientation?: 'horizontal' | 'vertical';
-  glassSurface?: boolean;
   style?: React.CSSProperties;
   className?: string;
 }
@@ -246,80 +244,16 @@ export const PlayerBlock = React.memo(function PlayerBlock({
 
           <div className="flex-1 w-full min-h-0 overflow-y-auto overflow-x-hidden scrollbar-none flex flex-wrap items-start justify-center content-start gap-1.5 py-0.5">
             {capturedPieces.length > 0
-              ? capturedPieces.map((code, index) => {
-                  const piece = PIECES[code];
-                  if (!piece) return null;
-                  const isRedPiece = piece.color === 'r';
-                  const isLatest = index === capturedPieces.length - 1;
-                  const isHidden = code === 'r_u' || code === 'b_u';
-
-                  if (isHidden) {
-                    return (
-                      <div
-                        key={`vp-cap-${code}-${index}`}
-                        className={`piece-pop-in relative shrink-0 flex items-center justify-center ${isLatest ? 'z-25' : ''}`}
-                        title={`Quân úp bí ẩn (${isRedPiece ? 'Đỏ' : 'Đen'})`}
-                      >
-                        <div
-                          className={`w-[23px] h-[23px] sm:w-[25px] sm:h-[25px] rounded-full flex items-center justify-center select-none font-piece font-bold text-[11px] border-[1.5px] ${
-                            isLatest ? 'ring-2 ring-[var(--border-focus)]' : ''
-                          } ${
-                            isRedPiece
-                              ? 'bg-[#7F1D1D] text-[#FDE68A] border-[#F59E0B]'
-                              : 'bg-[#1E293B] text-[#E2E8F0] border-[#94A3B8]'
-                          }`}
-                        >
-                          <div
-                            className={`absolute inset-[1.5px] rounded-full pointer-events-none ${
-                              isRedPiece
-                                ? 'border border-dashed border-[#F59E0B]'
-                                : 'border border-solid border-[#94A3B8]'
-                            }`}
-                          />
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div
-                      key={`vp-cap-${code}-${index}`}
-                      className={`piece-pop-in relative shrink-0 flex items-center justify-center ${isLatest ? 'z-25' : ''}`}
-                      title={`${piece.nameVn} (Ăn ở nước #${index + 1})`}
-                    >
-                      <div
-                        className={`w-[23px] h-[23px] sm:w-[25px] sm:h-[25px] rounded-full flex items-center justify-center select-none font-serif font-black text-[11px] sm:text-[12px] border-[1.5px] ${
-                          isLatest ? 'ring-2 ring-[var(--border-focus)]' : ''
-                        } ${
-                          isRedPiece
-                            ? isZen
-                              ? 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fed7aa_100%)] text-[#991B1B] border-amber-300'
-                              : 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fecaca_100%)] text-[#B91C1C] border-red-300'
-                            : isZen
-                            ? 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#f1f5f9_65%,#94a3b8_100%)] text-[#0f172a] border-slate-300'
-                            : 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#f8fafc_65%,#cbd5e1_100%)] text-[#0f172a] border-slate-300'
-                        }`}
-                        style={{
-                          textShadow: isRedPiece
-                            ? '0 0.5px 1px rgba(255,255,255,0.9), 0 -0.5px 1px rgba(153,27,27,0.4)'
-                            : '0 0.5px 1px rgba(255,255,255,0.9), 0 -0.5px 1px rgba(0,0,0,0.5)'
-                        }}
-                      >
-                        <div className="absolute inset-[1.5px] rounded-full border border-slate-300/35 pointer-events-none" />
-                        <span
-                          aria-hidden="true"
-                          className="font-piece font-bold"
-                          style={{
-                            fontFamily:
-                              '"Iansui", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", serif'
-                          }}
-                        >
-                          {piece.nameCn}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })
+              ? capturedPieces.map((code, index) => (
+                  <CapturedPieceBadge
+                    key={`vp-cap-${code}-${index}`}
+                    code={code}
+                    index={index}
+                    isLatest={index === capturedPieces.length - 1}
+                    isZen={isZen}
+                    size="compact"
+                  />
+                ))
               : null}
           </div>
         </div>

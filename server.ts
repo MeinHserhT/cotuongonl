@@ -1,17 +1,11 @@
-import { createServer, type IncomingMessage } from 'http';
+import { createServer } from 'http';
 import { parse } from 'url';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import next from 'next';
-import { WebSocketServer, type WebSocket } from 'ws';
 import { getRoomManager } from './server/room-manager';
-import {
-  MAX_WS_PER_IP,
-  REMOTE_IP_HEADER,
-  isAllowedOrigin,
-  normalizeRemoteIp,
-  resolveClientIpFromNodeRequest
-} from './server/security';
+import { REMOTE_IP_HEADER, normalizeRemoteIp } from './server/security';
+import { attachWebSocketUpgrade, installGracefulShutdown } from './server/ws-upgrade';
 
 const parsedPort = Number.parseInt(process.env.PORT || '3000', 10);
 const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 3000;
@@ -36,7 +30,6 @@ app
   .prepare()
   .then(() => {
     const roomManager = getRoomManager();
-    const wsConnectionsPerIp = new Map<string, number>();
 
     const server = createServer((req, res) => {
       const parsedUrl = parse(req.url || '/', true);
@@ -51,85 +44,14 @@ app
       });
     });
 
-    const wss = new WebSocketServer({
-      noServer: true,
-      maxPayload: 16 * 1024 // 16KB hard buffer cap for WS frames
+    const wss = attachWebSocketUpgrade({
+      server,
+      roomManager,
+      dev,
+      ignorePathPrefixes: ['/_next']
     });
 
-    wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
-      const clientIp = resolveClientIpFromNodeRequest(req);
-      roomManager.handleConnection(ws, clientIp);
-    });
-
-    server.on('upgrade', (req, socket, head) => {
-      const { pathname } = parse(req.url || '/');
-      if (pathname === '/api/ws') {
-        const originHeader = req.headers.origin;
-        const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : null;
-        const forwardedHostHeader =
-          process.env.TRUST_PROXY === '1' && typeof req.headers['x-forwarded-host'] === 'string'
-            ? req.headers['x-forwarded-host'].split(',')[0]?.trim() || null
-            : null;
-
-        if (
-          originHeader !== undefined &&
-          (typeof originHeader !== 'string' ||
-            !isAllowedOrigin(originHeader, hostHeader, {
-              isDev: dev,
-              forwardedHost: forwardedHostHeader
-            }))
-        ) {
-          if (socket.writable) {
-            socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-          }
-          socket.destroy();
-          return;
-        }
-
-        const clientIp = resolveClientIpFromNodeRequest(req) ?? 'unknown';
-        const activeCount = wsConnectionsPerIp.get(clientIp) || 0;
-        if (activeCount >= MAX_WS_PER_IP) {
-          if (socket.writable) {
-            socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
-          }
-          socket.destroy();
-          return;
-        }
-
-        wsConnectionsPerIp.set(clientIp, activeCount + 1);
-        let released = false;
-        const release = () => {
-          if (released) return;
-          released = true;
-          const current = wsConnectionsPerIp.get(clientIp) || 0;
-          if (current <= 1) {
-            wsConnectionsPerIp.delete(clientIp);
-          } else {
-            wsConnectionsPerIp.set(clientIp, current - 1);
-          }
-        };
-
-        socket.once('close', release);
-        socket.once('error', release);
-
-        wss.handleUpgrade(req, socket, head, (ws) => {
-          ws.once('close', release);
-          ws.once('error', release);
-          wss.emit('connection', ws, req);
-        });
-      } else if (!pathname?.startsWith('/_next')) {
-        socket.destroy();
-      }
-    });
-
-    const shutdown = () => {
-      roomManager.destroy();
-      wss.close();
-      server.closeAllConnections?.();
-      server.close(() => process.exit(0));
-    };
-    process.once('SIGTERM', shutdown);
-    process.once('SIGINT', shutdown);
+    installGracefulShutdown(server, wss, roomManager);
 
     server.listen(port, '0.0.0.0', () => {
       console.log(`> Xiangqi Full-Stack Ready on http://0.0.0.0:${port}`);

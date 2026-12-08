@@ -9,6 +9,7 @@ import {
   BoardTheme
 } from '@/lib/xiangqi-types';
 import { findGeneral } from '@/lib/xiangqi-rules';
+import { isHiddenPieceCode } from '@/hooks/game/jieqi-loader';
 import type { CannonJumpData } from '@/components/CannonJumpAnimation';
 import type { ChariotChargeData } from '@/components/ChariotChargeAnimation';
 import type { HorseKickData } from '@/components/HorseKickAnimation';
@@ -80,6 +81,10 @@ function buildMarkerPath(cx: number, cy: number, hasLeft: boolean, hasRight: boo
   return p.trim();
 }
 
+const BOARD_MARKER_PATHS: string[] = BOARD_MARKERS.map((m) =>
+  buildMarkerPath(m.x, m.y, m.hasLeft, m.hasRight)
+);
+
 interface XiangqiBoardProps {
   board: (string | null)[][];
   theme: BoardTheme;
@@ -100,13 +105,10 @@ interface XiangqiBoardProps {
   landingEffect: { r: number; c: number; isCapture: boolean } | null;
   boardShake: 'check' | 'capture' | null;
   cannonJumpAnim: CannonJumpData | null;
-  onCannonImpact?: () => void;
   onCannonComplete: () => void;
   chariotChargeAnim: ChariotChargeData | null;
-  onChariotImpact?: () => void;
   onChariotComplete: () => void;
   horseKickAnim: HorseKickData | null;
-  onHorseImpact?: () => void;
   onHorseComplete: () => void;
   boardRef?: React.Ref<HTMLDivElement>;
   justRevealedSquare?: { r: number; c: number } | null;
@@ -131,13 +133,10 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
   landingEffect,
   boardShake,
   cannonJumpAnim,
-  onCannonImpact,
   onCannonComplete,
   chariotChargeAnim,
-  onChariotImpact,
   onChariotComplete,
   horseKickAnim,
-  onHorseImpact,
   onHorseComplete,
   boardRef,
   justRevealedSquare
@@ -426,10 +425,10 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
           <line x1="275" y1="375" x2="175" y2="475" stroke={gridStroke} strokeWidth={1.2} />
 
           {/* Traditional Star Markers */}
-          {BOARD_MARKERS.map((m, idx) => (
+          {BOARD_MARKER_PATHS.map((d, idx) => (
             <path
               key={`marker-${idx}`}
-              d={buildMarkerPath(m.x, m.y, m.hasLeft, m.hasRight)}
+              d={d}
               stroke={gridStroke}
               strokeWidth={1.2}
               fill="none"
@@ -498,7 +497,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                 const rankNumber = 10 - dr;
 
                 const cellAriaLabel = pieceInfo
-                  ? `${pieceCode === 'r_u' || pieceCode === 'b_u' ? `Quân úp ${sideLabel}` : `Quân ${pieceInfo.nameVn} ${sideLabel}`}, hàng ${rankNumber}, cột ${fileNumber}${isSelected ? ', đang chọn' : ''}${isCapturable ? ', có thể ăn' : ''}${isCheckedKing ? ', đang bị chiếu' : ''}`
+                  ? `${isHiddenPieceCode(pieceCode) ? `Quân úp ${sideLabel}` : `Quân ${pieceInfo.nameVn} ${sideLabel}`}, hàng ${rankNumber}, cột ${fileNumber}${isSelected ? ', đang chọn' : ''}${isCapturable ? ', có thể ăn' : ''}${isCheckedKing ? ', đang bị chiếu' : ''}`
                   : `Ô trống, hàng ${rankNumber}, cột ${fileNumber}${emptyValidMove ? ', nước đi hợp lệ' : ''}`;
 
                 return (
@@ -561,7 +560,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                       if (!piece) return null;
                       const isRed = piece.color === 'r';
                       const isKing = piece.type === 'k';
-                      const isHidden = pieceCode === 'r_u' || pieceCode === 'b_u';
+                      const isHidden = isHiddenPieceCode(pieceCode);
                       const isJustRevealed = justRevealedSquare?.r === r && justRevealedSquare?.c === c;
 
                       if (isHidden) {
@@ -651,7 +650,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
             const animPiece = PIECES[animatingPiece.pieceCode];
             const isRed = animPiece?.color === 'r';
             const isAnimKing = animPiece?.type === 'k';
-            const isHiddenAnim = animatingPiece.pieceCode === 'r_u' || animatingPiece.pieceCode === 'b_u';
+            const isHiddenAnim = isHiddenPieceCode(animatingPiece.pieceCode);
             const initPt = animatingPiece.trajectory.getPoint(0);
 
             const animKey = `${animatingPiece.move.fromR}-${animatingPiece.move.fromC}-${animatingPiece.move.toR}-${animatingPiece.move.toC}-${animatingPiece.startTime}`;
@@ -738,7 +737,6 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
           {cannonJumpAnim && (
             <CannonJumpAnimation
               data={cannonJumpAnim}
-              onImpact={onCannonImpact}
               onComplete={onCannonComplete}
             />
           )}
@@ -747,7 +745,6 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
           {chariotChargeAnim && (
             <ChariotChargeAnimation
               data={chariotChargeAnim}
-              onImpact={onChariotImpact}
               onComplete={onChariotComplete}
             />
           )}
@@ -756,7 +753,6 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
           {horseKickAnim && (
             <HorseKickAnimation
               data={horseKickAnim}
-              onImpact={onHorseImpact}
               onComplete={onHorseComplete}
             />
           )}

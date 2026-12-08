@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useCallback } from 'react';
 import { Play } from 'lucide-react';
 import { XiangqiBoard } from '@/components/XiangqiBoard';
 import { BoardSideTray } from '@/components/BoardSideTray';
@@ -87,6 +87,11 @@ export function GameStageLayout({
   onToggleMovesDrawer,
   onToggleChatDrawer
 }: GameStageLayoutProps) {
+  const { respondDraw } = socket;
+  const handleAcceptDraw = useCallback(() => {
+    respondDraw(true);
+  }, [respondDraw]);
+
   if (!isBoardVisible) {
     return (
       <main className="relative z-10 flex-1 w-full flex items-center justify-center p-4 pointer-events-none">
@@ -149,8 +154,6 @@ export function GameStageLayout({
     moveTimeLimit,
     isCheck: game.isCheck && game.turn === (isRedAtBottom ? 'b' : 'r'),
     isAiThinking: game.isAiThinking && isTopAi,
-    gameMode: game.gameMode,
-    otherPlayerName: bottomPlayerName,
     activeReaction: topReaction,
     reactionSlot: 'top' as const,
     colorMode
@@ -173,8 +176,6 @@ export function GameStageLayout({
     moveTimeLimit,
     isCheck: game.isCheck && game.turn === (isRedAtBottom ? 'r' : 'b'),
     isAiThinking: game.isAiThinking && isBottomAi,
-    gameMode: game.gameMode,
-    otherPlayerName: topPlayerName,
     isInspecting: game.inspectMoveIndex !== null,
     inspectMoveIndex: game.inspectMoveIndex,
     onExitInspect: onExitInspect,
@@ -274,8 +275,8 @@ export function GameStageLayout({
         onNewGame={onNewGame}
         onChangeMode={onOpenStartMenu}
         drawOfferedByOpponent={socket.incomingDrawOffer}
-        onOfferDraw={() => socket.offerDraw()}
-        onAcceptDraw={() => socket.respondDraw(true)}
+        onOfferDraw={socket.offerDraw}
+        onAcceptDraw={handleAcceptDraw}
         onRequestRematch={onRequestRematch}
         rematchRequestedByOpponent={rematchRequestedByOpponent}
         myRematchRequested={myRematchRequested}

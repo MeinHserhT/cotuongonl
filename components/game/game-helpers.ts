@@ -9,6 +9,8 @@ import { formatNotation, isKingInCheck } from '@/lib/xiangqi-rules';
 import type { LocalUndoSnapshot } from '@/lib/game-serialization';
 import type { UserProfileData } from '@/lib/firebase';
 import type { CapturedPieceRecord } from '@/hooks/useXiangqiGame';
+import { cloneBoard, createEmptyBoard, createUndoSnapshot } from '@/hooks/game/board-helpers';
+import { isHiddenPieceCode } from '@/hooks/game/jieqi-loader';
 import type { RoomState } from '@/lib/multiplayer-types';
 
 export type GameModeOption = 'pve-red' | 'pve-black' | 'pvp' | 'online';
@@ -57,8 +59,10 @@ export const DIFFICULTY_LABELS: Record<BotDifficulty, string> = {
   master: 'Kiện tướng'
 };
 
-export function formatClockSeconds(s: number): string {
-  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
+export function formatClockSeconds(s: number, padMinutes = false): string {
+  const mins = Math.floor(s / 60).toString();
+  const formattedMins = padMinutes ? mins.padStart(2, '0') : mins;
+  return `${formattedMins}:${(s % 60).toString().padStart(2, '0')}`;
 }
 
 export function normalizeSetupTimeLimit(limit: number): number {
@@ -91,7 +95,7 @@ export function buildOnlineCapturedRecords(moveHistory: MoveRecord[]): CapturedP
         id: `online_${i}_${rec.captured}`,
         actualCode: rec.capturedActual || rec.captured,
         capturedBy: i % 2 === 0 ? 'r' : 'b',
-        wasHidden: rec.captured.endsWith('_u')
+        wasHidden: isHiddenPieceCode(rec.captured)
       });
     }
   }
@@ -288,17 +292,11 @@ export async function buildOpeningPresetState(openingId: string): Promise<Openin
     moves: [{ fromR: 7, fromC: 7, toR: 7, toC: 4 }]
   };
 
-  const emptyHidden: (string | null)[][] = Array.from({ length: 10 }, () =>
-    Array<string | null>(9).fill(null)
-  );
-  const workingBoard: (string | null)[][] = INITIAL_BOARD.map((row) => [...row]);
+  const emptyHidden = createEmptyBoard();
+  const workingBoard = cloneBoard(INITIAL_BOARD);
   const presetRecords: MoveRecord[] = [];
   const presetUndoSnapshots: LocalUndoSnapshot[] = [
-    {
-      board: workingBoard.map((row) => [...row]),
-      hiddenBoard: emptyHidden.map((row) => [...row]),
-      capturedRecords: []
-    }
+    createUndoSnapshot(workingBoard, emptyHidden)
   ];
   let currentSide: PieceColor = 'r';
 
@@ -306,7 +304,7 @@ export async function buildOpeningPresetState(openingId: string): Promise<Openin
     const piece = workingBoard[move.fromR]?.[move.fromC];
     if (!piece) break;
     const captured = workingBoard[move.toR]?.[move.toC] ?? null;
-    const boardBefore = workingBoard.map((row) => [...row]);
+    const boardBefore = cloneBoard(workingBoard);
     workingBoard[move.toR][move.toC] = piece;
     workingBoard[move.fromR][move.fromC] = null;
     const nextSide: PieceColor = currentSide === 'r' ? 'b' : 'r';
@@ -317,13 +315,9 @@ export async function buildOpeningPresetState(openingId: string): Promise<Openin
       piece,
       captured,
       notation,
-      boardAfter: workingBoard.map((row) => [...row])
+      boardAfter: cloneBoard(workingBoard)
     });
-    presetUndoSnapshots.push({
-      board: workingBoard.map((row) => [...row]),
-      hiddenBoard: emptyHidden.map((row) => [...row]),
-      capturedRecords: []
-    });
+    presetUndoSnapshots.push(createUndoSnapshot(workingBoard, emptyHidden));
     currentSide = nextSide;
   }
 

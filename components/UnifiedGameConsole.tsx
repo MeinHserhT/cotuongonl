@@ -39,7 +39,6 @@ export interface UnifiedGameConsoleProps {
   spectatorCount?: number;
   roomCode?: string;
   colorMode?: 'dark' | 'light';
-  glassSurface?: boolean;
 }
 
 const QUICK_GREETINGS = [

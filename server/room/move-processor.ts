@@ -145,6 +145,7 @@ export function executeRoomMove({
     : getAllLegalMoves(nextBoard, nextTurn);
   if (nextLegalMoves.length === 0 && !room.isGameOver) {
     room.isGameOver = true;
+    room.finishedAt = Date.now();
     room.winner = player.color;
     const winnerName = player.color === 'r' ? 'Đỏ' : 'Đen';
     room.gameOverReason = inCheck
@@ -166,6 +167,7 @@ export function executeRoomMove({
 
     if (perpetual.status === 'loss') {
       room.isGameOver = true;
+      room.finishedAt = Date.now();
       room.winner = nextTurn;
       const checkerName = player.color === 'r' ? 'Đỏ' : 'Đen';
       const winnerName = nextTurn === 'r' ? 'Đỏ' : 'Đen';
@@ -174,6 +176,7 @@ export function executeRoomMove({
       settleElo(room, nextTurn);
     } else if (perpetual.status === 'mutual_draw') {
       room.isGameOver = true;
+      room.finishedAt = Date.now();
       room.winner = 'draw';
       room.gameOverReason =
         'Hòa cờ (Lưỡng chiếu lặp lại)! Cả hai bên liên tục chiếu Tướng không thay đổi thế cờ.';

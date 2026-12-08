@@ -1,56 +1,4 @@
-import { PieceColor, PieceType, PIECES, Move, MoveRecord, MoveNotation, boardToFen } from './xiangqi-types';
-
-export const PST_HORSE = [
-  [0, -10,  0,  0,  0,  0,  0, -10,  0],
-  [0,   5, 10,  5,  5,  5, 10,   5,  0],
-  [4,  10, 15, 20, 20, 20, 15,  10,  4],
-  [6,  12, 18, 24, 24, 24, 18,  12,  6],
-  [8,  16, 22, 28, 28, 28, 22,  16,  8],
-  [6,  14, 20, 25, 25, 25, 20,  14,  6],
-  [4,  10, 14, 18, 18, 18, 14,  10,  4],
-  [2,   6,  8, 10, 10, 10,  8,   6,  2],
-  [0,   4,  4,  4,  0,  4,  4,   4,  0],
-  [0,  -4,  0,  0,  0,  0,  0,  -4,  0]
-];
-
-export const PST_CHARIOT = [
-  [15, 20, 15, 15, 20, 15, 15, 20, 15],
-  [15, 20, 15, 15, 20, 15, 15, 20, 15],
-  [10, 15, 10, 10, 15, 10, 10, 15, 10],
-  [10, 15, 10, 10, 15, 10, 10, 15, 10],
-  [ 8, 12,  8,  8, 12,  8,  8, 12,  8],
-  [ 6, 10,  6,  6, 10,  6,  6, 10,  6],
-  [ 4,  8,  4,  4,  8,  4,  4,  8,  4],
-  [ 2,  6,  2,  2,  6,  2,  2,  6,  2],
-  [ 0,  4,  0,  0,  4,  0,  0,  4,  0],
-  [-2,  2, -2, -2,  2, -2, -2,  2, -2]
-];
-
-export const PST_CANNON = [
-  [10, 10, 10, 15, 15, 15, 10, 10, 10],
-  [ 8,  8,  8, 12, 12, 12,  8,  8,  8],
-  [ 6,  6,  6, 10, 10, 10,  6,  6,  6],
-  [ 4,  4,  4,  8,  8,  8,  4,  4,  4],
-  [ 0,  0,  0,  4,  4,  4,  0,  0,  0],
-  [ 0,  0,  0,  0,  2,  0,  0,  0,  0],
-  [ 0,  2,  0,  0,  0,  0,  0,  2,  0],
-  [ 0,  4,  2,  0,  0,  0,  2,  4,  0],
-  [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
-  [ 0,  0,  0,  0,  0,  0,  0,  0,  0]
-];
-
-export const PST_SOLDIER = [
-  [30, 40, 50, 60, 70, 60, 50, 40, 30],
-  [25, 35, 45, 55, 60, 55, 45, 35, 25],
-  [20, 30, 40, 45, 50, 45, 40, 30, 20],
-  [15, 20, 25, 30, 35, 30, 25, 20, 15],
-  [10, 15, 20, 25, 25, 25, 20, 15, 10],
-  [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
-  [ 0,  0, -2,  0,  4,  0, -2,  0,  0],
-  [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
-  [ 0,  0,  0,  0,  0,  0,  0,  0,  0],
-  [ 0,  0,  0,  0,  0,  0,  0,  0,  0]
-];
+import { PieceColor, PieceType, PIECES, Move, MoveRecord, MoveNotation, boardToFen, cloneBoardMatrix } from './xiangqi-types';
 
 export function isValidPos(r: number, c: number): boolean {
   return r >= 0 && r <= 9 && c >= 0 && c <= 8;
@@ -86,12 +34,25 @@ export function areGeneralsFacing(board: (string | null)[][]): boolean {
   return true;
 }
 
-export function getPseudoMoves(board: (string | null)[][], r: number, c: number): Move[] {
-  if (!isValidPos(r, c)) return [];
-  const code = board[r]?.[c];
-  if (!code || !PIECES[code]) return [];
-  const piece = PIECES[code];
-  const color = piece.color;
+function getPieceColor(code: string): PieceColor | null {
+  if (PIECES[code]) return PIECES[code].color;
+  if (code.startsWith('r_')) return 'r';
+  if (code.startsWith('b_')) return 'b';
+  return null;
+}
+
+/**
+ * Shared pseudo-legal move generator for standard Xiangqi piece rules
+ * (King, Advisor, Elephant, Horse, Rook, Cannon, Pawn).
+ * Reused by both standard Xiangqi and Jieqi (hidden roles & standard revealed pieces).
+ */
+export function getStandardPiecePseudoMoves(
+  board: (string | null)[][],
+  r: number,
+  c: number,
+  pieceType: Exclude<PieceType, 'u'>,
+  color: PieceColor
+): Move[] {
   const moves: Move[] = [];
 
   const addMove = (tr: number, tc: number) => {
@@ -99,12 +60,15 @@ export function getPseudoMoves(board: (string | null)[][], r: number, c: number)
     const target = board[tr]?.[tc];
     if (!target) {
       moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: null });
-    } else if (PIECES[target] && PIECES[target].color !== color) {
-      moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: target });
+    } else {
+      const targetColor = getPieceColor(target);
+      if (targetColor !== null && targetColor !== color) {
+        moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: target });
+      }
     }
   };
 
-  switch (piece.type) {
+  switch (pieceType) {
     case 'k': {
       const deltas = [[-1, 0], [1, 0], [0, -1], [0, 1]];
       for (const [dr, dc] of deltas) {
@@ -164,7 +128,8 @@ export function getPseudoMoves(board: (string | null)[][], r: number, c: number)
           if (!target) {
             moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: null });
           } else {
-            if (PIECES[target] && PIECES[target].color !== color) {
+            const targetColor = getPieceColor(target);
+            if (targetColor !== null && targetColor !== color) {
               moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: target });
             }
             break;
@@ -191,7 +156,8 @@ export function getPseudoMoves(board: (string | null)[][], r: number, c: number)
             }
           } else {
             if (target) {
-              if (PIECES[target] && PIECES[target].color !== color) {
+              const targetColor = getPieceColor(target);
+              if (targetColor !== null && targetColor !== color) {
                 moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, captured: target });
               }
               break;
@@ -214,11 +180,21 @@ export function getPseudoMoves(board: (string | null)[][], r: number, c: number)
       break;
     }
   }
+
   return moves;
 }
 
+export function getPseudoMoves(board: (string | null)[][], r: number, c: number): Move[] {
+  if (!isValidPos(r, c)) return [];
+  const code = board[r]?.[c];
+  if (!code || !PIECES[code]) return [];
+  const piece = PIECES[code];
+  if (piece.type === 'u') return [];
+  return getStandardPiecePseudoMoves(board, r, c, piece.type, piece.color);
+}
+
 export function simulateMove(board: (string | null)[][], m: Move): (string | null)[][] {
-  const next = board.map(row => [...row]);
+  const next = cloneBoardMatrix(board);
   next[m.toR][m.toC] = next[m.fromR][m.fromC];
   next[m.fromR][m.fromC] = null;
   return next;

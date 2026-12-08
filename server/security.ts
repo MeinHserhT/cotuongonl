@@ -34,6 +34,7 @@ const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export interface ClientSocket {
   send(data: string): void;
+  sendObject?(msg: object): void;
   readyState?: number;
 }
 
@@ -121,7 +122,6 @@ export function resolveClientIpFromHeaders(headers: {
 
 export interface AllowedOriginOptions {
   isDev?: boolean;
-  dev?: boolean;
   appUrl?: string;
   allowedOrigins?: string;
   forwardedHost?: string | null;
@@ -230,7 +230,7 @@ export function isAllowedOrigin(
   }
 
   // 5. Loopback origins allowed in local development only
-  const isDev = options?.isDev ?? options?.dev ?? process.env.NODE_ENV !== 'production';
+  const isDev = options?.isDev ?? process.env.NODE_ENV !== 'production';
   if (isDev) {
     const hostname = parsed.hostname.toLowerCase();
     if (
@@ -391,11 +391,16 @@ export function safeSend(
   ws: ClientSocket | null | undefined,
   payload: string | object
 ): boolean {
-  if (!ws || typeof ws.send !== 'function') return false;
+  if (!ws) return false;
   if (typeof ws.readyState === 'number' && ws.readyState !== WS_READY_STATE_OPEN) {
     return false;
   }
   try {
+    if (typeof payload !== 'string' && typeof ws.sendObject === 'function') {
+      ws.sendObject(payload);
+      return true;
+    }
+    if (typeof ws.send !== 'function') return false;
     const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload);
     ws.send(serialized);
     return true;

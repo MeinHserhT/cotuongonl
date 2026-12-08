@@ -21,7 +21,7 @@ export class RoomAuthManager {
   private readonly httpClientAuth = new Map<string, VerifiedFirebaseUser>();
   private readonly verifiedUidElo = new Map<string, Partial<Record<GameVariant, number>>>();
   private readonly pendingAuth = new Map<ClientSocket, Promise<void>>();
-  private readonly wsAuthSeq = new Map<ClientSocket, number>();
+  private wsAuthSeq = new WeakMap<ClientSocket, number>();
 
   constructor(private readonly firebaseAdmin: FirebaseAdminAdapter | null) {}
 
@@ -33,12 +33,77 @@ export class RoomAuthManager {
     return this.wsToAuth.get(ws);
   }
 
-  public getVerifiedElo(ws: ClientSocket, variant: GameVariant): number | undefined {
-    return this.wsToVerifiedElo.get(ws)?.[variant];
-  }
-
   public hasPendingAuth(ws: ClientSocket): boolean {
     return this.pendingAuth.has(ws);
+  }
+
+  private async prefetchVerifiedUidElos(
+    uid: string
+  ): Promise<Partial<Record<GameVariant, number>> | null> {
+    const cached = this.verifiedUidElo.get(uid);
+    if (cached) {
+      return cached;
+    }
+
+    const adapter = this.firebaseAdmin;
+    if (!adapter) return null;
+
+    const elos: Partial<Record<GameVariant, number>> = {};
+    if (typeof adapter.getUserElos === 'function') {
+      const fetched = await adapter.getUserElos(uid);
+      if (fetched) {
+        if (typeof fetched.standard === 'number' && Number.isFinite(fetched.standard)) {
+          elos.standard = clampElo(fetched.standard);
+        }
+        if (typeof fetched.jieqi === 'number' && Number.isFinite(fetched.jieqi)) {
+          elos.jieqi = clampElo(fetched.jieqi);
+        }
+      }
+    } else if (typeof adapter.getUserElo === 'function') {
+      const [stdElo, jqElo] = await Promise.all([
+        adapter.getUserElo(uid, 'standard'),
+        adapter.getUserElo(uid, 'jieqi')
+      ]);
+      if (typeof stdElo === 'number' && Number.isFinite(stdElo)) {
+        elos.standard = clampElo(stdElo);
+      }
+      if (typeof jqElo === 'number' && Number.isFinite(jqElo)) {
+        elos.jieqi = clampElo(jqElo);
+      }
+    } else {
+      return null;
+    }
+
+    if (elos.standard === undefined && elos.jieqi === undefined) {
+      return null;
+    }
+
+    if (!this.verifiedUidElo.has(uid) && this.verifiedUidElo.size >= MAX_HTTP_CLIENTS) {
+      const oldestUid = this.verifiedUidElo.keys().next().value;
+      if (oldestUid !== undefined) this.verifiedUidElo.delete(oldestUid);
+    }
+    this.verifiedUidElo.set(uid, elos);
+    return elos;
+  }
+
+  private applyVerifiedAuthToSocket(
+    socket: ClientSocket,
+    verified: VerifiedFirebaseUser | null
+  ): void {
+    if (verified && verified.uid) {
+      const prevUid = this.wsToAuth.get(socket)?.uid;
+      if (prevUid !== verified.uid) {
+        this.wsToVerifiedElo.delete(socket);
+      }
+      this.wsToAuth.set(socket, verified);
+      const cachedElos = this.verifiedUidElo.get(verified.uid);
+      if (cachedElos) {
+        this.wsToVerifiedElo.set(socket, { ...cachedElos });
+      }
+    } else {
+      this.wsToAuth.delete(socket);
+      this.wsToVerifiedElo.delete(socket);
+    }
   }
 
   public async verifyAuthToken(token: string): Promise<VerifiedFirebaseUser | null> {
@@ -47,29 +112,9 @@ export class RoomAuthManager {
     }
     try {
       const verified = await this.firebaseAdmin.verifyIdToken(token);
-      if (verified?.uid && typeof this.firebaseAdmin.getUserElo === 'function') {
+      if (verified?.uid) {
         try {
-          const [stdElo, jqElo] = await Promise.all([
-            this.firebaseAdmin.getUserElo(verified.uid, 'standard'),
-            this.firebaseAdmin.getUserElo(verified.uid, 'jieqi')
-          ]);
-          const elos: Partial<Record<GameVariant, number>> = {};
-          if (typeof stdElo === 'number' && Number.isFinite(stdElo)) {
-            elos.standard = clampElo(stdElo);
-          }
-          if (typeof jqElo === 'number' && Number.isFinite(jqElo)) {
-            elos.jieqi = clampElo(jqElo);
-          }
-          if (elos.standard !== undefined || elos.jieqi !== undefined) {
-            if (
-              !this.verifiedUidElo.has(verified.uid) &&
-              this.verifiedUidElo.size >= MAX_HTTP_CLIENTS
-            ) {
-              const oldestUid = this.verifiedUidElo.keys().next().value;
-              if (oldestUid !== undefined) this.verifiedUidElo.delete(oldestUid);
-            }
-            this.verifiedUidElo.set(verified.uid, elos);
-          }
+          await this.prefetchVerifiedUidElos(verified.uid);
         } catch {
           // Optional Elo prefetch failures fall back to client-reported Elo.
         }
@@ -99,15 +144,7 @@ export class RoomAuthManager {
       this.httpClientAuth.set(clientId, verifiedUser);
 
       if (existingSocket) {
-        const prevUid = this.wsToAuth.get(existingSocket)?.uid;
-        if (prevUid !== verifiedUser.uid) {
-          this.wsToVerifiedElo.delete(existingSocket);
-        }
-        this.wsToAuth.set(existingSocket, verifiedUser);
-        const cachedElos = this.verifiedUidElo.get(verifiedUser.uid);
-        if (cachedElos) {
-          this.wsToVerifiedElo.set(existingSocket, { ...cachedElos });
-        }
+        this.applyVerifiedAuthToSocket(existingSocket, verifiedUser);
         if (!options?.deferSeatAttach) {
           onAttachSeat(existingSocket, verifiedUser);
         }
@@ -115,8 +152,7 @@ export class RoomAuthManager {
     } else {
       this.httpClientAuth.delete(clientId);
       if (existingSocket) {
-        this.wsToAuth.delete(existingSocket);
-        this.wsToVerifiedElo.delete(existingSocket);
+        this.applyVerifiedAuthToSocket(existingSocket, null);
       }
     }
   }
@@ -127,23 +163,10 @@ export class RoomAuthManager {
     hasRoomExit: boolean,
     onAttachSeat: (ws: ClientSocket, verified: VerifiedFirebaseUser) => void
   ): void {
-    const boundAuth = this.httpClientAuth.get(clientId);
-    if (boundAuth) {
-      const prevUid = this.wsToAuth.get(socket)?.uid;
-      if (prevUid !== boundAuth.uid) {
-        this.wsToVerifiedElo.delete(socket);
-      }
-      this.wsToAuth.set(socket, boundAuth);
-      const cachedElos = this.verifiedUidElo.get(boundAuth.uid);
-      if (cachedElos) {
-        this.wsToVerifiedElo.set(socket, { ...cachedElos });
-      }
-      if (!hasRoomExit) {
-        onAttachSeat(socket, boundAuth);
-      }
-    } else {
-      this.wsToAuth.delete(socket);
-      this.wsToVerifiedElo.delete(socket);
+    const boundAuth = this.httpClientAuth.get(clientId) ?? null;
+    this.applyVerifiedAuthToSocket(socket, boundAuth);
+    if (boundAuth && !hasRoomExit) {
+      onAttachSeat(socket, boundAuth);
     }
   }
 
@@ -245,29 +268,17 @@ export class RoomAuthManager {
             this.wsToVerifiedElo.delete(ws);
           }
           this.wsToAuth.set(ws, verified);
-          if (typeof adapter.getUserElo === 'function') {
-            try {
-              const [stdElo, jqElo] = await Promise.all([
-                adapter.getUserElo(verified.uid, 'standard'),
-                adapter.getUserElo(verified.uid, 'jieqi')
-              ]);
-              if (this.wsAuthSeq.get(ws) !== seq) return;
-              if (typeof ws.readyState === 'number' && ws.readyState !== 1) return;
-              const elos: Partial<Record<GameVariant, number>> = {};
-              if (typeof stdElo === 'number' && Number.isFinite(stdElo)) {
-                elos.standard = clampElo(stdElo);
-              }
-              if (typeof jqElo === 'number' && Number.isFinite(jqElo)) {
-                elos.jieqi = clampElo(jqElo);
-              }
-              if (elos.standard !== undefined || elos.jieqi !== undefined) {
-                this.wsToVerifiedElo.set(ws, elos);
-              } else {
-                this.wsToVerifiedElo.delete(ws);
-              }
-            } catch {
-              // Optional Elo lookup failure leaves verified uid attached.
+          try {
+            const elos = await this.prefetchVerifiedUidElos(verified.uid);
+            if (this.wsAuthSeq.get(ws) !== seq) return;
+            if (typeof ws.readyState === 'number' && ws.readyState !== 1) return;
+            if (elos) {
+              this.wsToVerifiedElo.set(ws, { ...elos });
+            } else {
+              this.wsToVerifiedElo.delete(ws);
             }
+          } catch {
+            // Optional Elo lookup failure leaves verified uid attached.
           }
           if (this.wsAuthSeq.get(ws) !== seq) return;
           if (typeof ws.readyState === 'number' && ws.readyState !== 1) return;
@@ -369,6 +380,6 @@ export class RoomAuthManager {
     this.httpClientAuth.clear();
     this.verifiedUidElo.clear();
     this.pendingAuth.clear();
-    this.wsAuthSeq.clear();
+    this.wsAuthSeq = new WeakMap<ClientSocket, number>();
   }
 }

@@ -31,6 +31,37 @@ function buildOnlineMatchKey(roomState: RoomState): string {
   return `${roomState.roomCode}_${roomState.moveHistory.length}_${roomState.winner}`;
 }
 
+function persistLocalRankedResult(params: {
+  currentElo: number;
+  delta: number;
+  winner: PieceColor | 'draw';
+  myColor: PieceColor | null;
+  eloStorageKeys: string[];
+  statsStorageKey: string;
+  onEloChange: (elo: number) => void;
+  onStatsChange: (stats: LocalVariantStats) => void;
+}): void {
+  const nextElo = Math.min(3000, Math.max(800, params.currentElo + params.delta));
+  try {
+    for (const key of params.eloStorageKeys) {
+      localStorage.setItem(key, nextElo.toString());
+    }
+    const statsStr = localStorage.getItem(params.statsStorageKey);
+    const stats: LocalVariantStats = statsStr ? JSON.parse(statsStr) : { ...EMPTY_STATS };
+    stats.games++;
+    if (params.winner === params.myColor) stats.wins++;
+    else if (params.winner === 'draw') stats.draws++;
+    else stats.losses++;
+    localStorage.setItem(params.statsStorageKey, JSON.stringify(stats));
+    queueMicrotask(() => {
+      params.onEloChange(nextElo);
+      params.onStatsChange(stats);
+    });
+  } catch {
+    queueMicrotask(() => params.onEloChange(nextElo));
+  }
+}
+
 export function useOnlineMatchSync({
   game,
   gameRef,
@@ -48,6 +79,22 @@ export function useOnlineMatchSync({
   const [localStatsStandard, setLocalStatsStandard] = useState<LocalVariantStats>(EMPTY_STATS);
   const [localStatsJieqi, setLocalStatsJieqi] = useState<LocalVariantStats>(EMPTY_STATS);
 
+  const localEloStandardRef = useRef<number>(localEloStandard);
+  const localEloJieqiRef = useRef<number>(localEloJieqi);
+  const profileRef = useRef<UserProfileData | null>(profile);
+
+  useEffect(() => {
+    localEloStandardRef.current = localEloStandard;
+  }, [localEloStandard]);
+
+  useEffect(() => {
+    localEloJieqiRef.current = localEloJieqi;
+  }, [localEloJieqi]);
+
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
+
   const prevOnlineRoomKeyRef = useRef<string | null>(null);
   const recordedOnlineMatchIdRef = useRef<string | null>(null);
   const dismissedOnlineModalMatchRef = useRef<string | null>(null);
@@ -61,24 +108,36 @@ export function useOnlineMatchSync({
   }, [game.moveHistory.length, game.gameMode, game.variant]);
 
   const hydrateLocalStatsFromStorage = useCallback(() => {
-    const savedStd = localStorage.getItem('xq_player_elo_standard') || localStorage.getItem('xq_player_elo');
-    if (savedStd) {
-      const parsedStd = parseInt(savedStd, 10);
-      if (Number.isFinite(parsedStd) && parsedStd >= 800 && parsedStd <= 4000) {
-        setLocalEloStandard(parsedStd);
+    try {
+      const savedStd = localStorage.getItem('xq_player_elo_standard') || localStorage.getItem('xq_player_elo');
+      if (savedStd) {
+        const parsedStd = parseInt(savedStd, 10);
+        if (Number.isFinite(parsedStd) && parsedStd >= 800 && parsedStd <= 4000) {
+          setLocalEloStandard(parsedStd);
+        }
       }
-    }
-    const savedJq = localStorage.getItem('xq_player_elo_jieqi');
-    if (savedJq) {
-      const parsedJq = parseInt(savedJq, 10);
-      if (Number.isFinite(parsedJq) && parsedJq >= 800 && parsedJq <= 4000) {
-        setLocalEloJieqi(parsedJq);
+      const savedJq = localStorage.getItem('xq_player_elo_jieqi');
+      if (savedJq) {
+        const parsedJq = parseInt(savedJq, 10);
+        if (Number.isFinite(parsedJq) && parsedJq >= 800 && parsedJq <= 4000) {
+          setLocalEloJieqi(parsedJq);
+        }
       }
+    } catch {
+      // localStorage unavailable
     }
-    const statsStd = localStorage.getItem('xq_player_stats_standard');
-    if (statsStd) setLocalStatsStandard(JSON.parse(statsStd));
-    const statsJq = localStorage.getItem('xq_player_stats_jieqi');
-    if (statsJq) setLocalStatsJieqi(JSON.parse(statsJq));
+    try {
+      const statsStd = localStorage.getItem('xq_player_stats_standard');
+      if (statsStd) setLocalStatsStandard(JSON.parse(statsStd));
+    } catch {
+      // Ignore corrupted standard stats JSON
+    }
+    try {
+      const statsJq = localStorage.getItem('xq_player_stats_jieqi');
+      if (statsJq) setLocalStatsJieqi(JSON.parse(statsJq));
+    } catch {
+      // Ignore corrupted jieqi stats JSON
+    }
   }, []);
 
   const markOnlineModalDismissed = useCallback((roomState: RoomState | null) => {
@@ -143,47 +202,34 @@ export function useOnlineMatchSync({
 
         const matchVariant = rs.variant || g.variant;
         const isJieqi = matchVariant === 'jieqi';
+        const currentProfile = profileRef.current;
 
-        if (isJieqi) {
-          const currentLocalElo = profile?.eloJieqi ?? localEloJieqi;
-          const nextElo = Math.min(3000, Math.max(800, currentLocalElo + delta));
-          try {
-            localStorage.setItem('xq_player_elo_jieqi', nextElo.toString());
-            const statsStr = localStorage.getItem('xq_player_stats_jieqi');
-            const stats: LocalVariantStats = statsStr ? JSON.parse(statsStr) : { ...EMPTY_STATS };
-            stats.games++;
-            if (winner === myC) stats.wins++;
-            else if (winner === 'draw') stats.draws++;
-            else stats.losses++;
-            localStorage.setItem('xq_player_stats_jieqi', JSON.stringify(stats));
-            queueMicrotask(() => {
-              setLocalEloJieqi(nextElo);
-              setLocalStatsJieqi(stats);
-            });
-          } catch {
-            queueMicrotask(() => setLocalEloJieqi(nextElo));
-          }
-        } else {
-          const currentLocalElo = profile?.eloStandard ?? profile?.elo ?? localEloStandard;
-          const nextElo = Math.min(3000, Math.max(800, currentLocalElo + delta));
-          try {
-            localStorage.setItem('xq_player_elo_standard', nextElo.toString());
-            localStorage.setItem('xq_player_elo', nextElo.toString());
-            const statsStr = localStorage.getItem('xq_player_stats_standard');
-            const stats: LocalVariantStats = statsStr ? JSON.parse(statsStr) : { ...EMPTY_STATS };
-            stats.games++;
-            if (winner === myC) stats.wins++;
-            else if (winner === 'draw') stats.draws++;
-            else stats.losses++;
-            localStorage.setItem('xq_player_stats_standard', JSON.stringify(stats));
-            queueMicrotask(() => {
-              setLocalEloStandard(nextElo);
-              setLocalStatsStandard(stats);
-            });
-          } catch {
-            queueMicrotask(() => setLocalEloStandard(nextElo));
-          }
-        }
+        persistLocalRankedResult(
+          isJieqi
+            ? {
+                currentElo: currentProfile?.eloJieqi ?? localEloJieqiRef.current,
+                delta,
+                winner,
+                myColor: myC,
+                eloStorageKeys: ['xq_player_elo_jieqi'],
+                statsStorageKey: 'xq_player_stats_jieqi',
+                onEloChange: setLocalEloJieqi,
+                onStatsChange: setLocalStatsJieqi
+              }
+            : {
+                currentElo:
+                  currentProfile?.eloStandard ??
+                  currentProfile?.elo ??
+                  localEloStandardRef.current,
+                delta,
+                winner,
+                myColor: myC,
+                eloStorageKeys: ['xq_player_elo_standard', 'xq_player_elo'],
+                statsStorageKey: 'xq_player_stats_standard',
+                onEloChange: setLocalEloStandard,
+                onStatsChange: setLocalStatsStandard
+              }
+        );
 
         // Ranked Elo is persisted authoritatively by firebase-admin; the client refreshes its profile snapshot.
         if (user) {
@@ -257,11 +303,6 @@ export function useOnlineMatchSync({
     socket.myColor,
     socket.isSpectator,
     user,
-    profile?.elo,
-    profile?.eloStandard,
-    profile?.eloJieqi,
-    localEloStandard,
-    localEloJieqi,
     refreshProfile,
     onProfileRefreshTick,
     onOnlineGameStarted,
