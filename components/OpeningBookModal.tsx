@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   X,
   BookOpen,
@@ -9,7 +10,8 @@ import {
   ChevronRight,
   Flame,
   CheckCircle2,
-  Bookmark
+  Bookmark,
+  GraduationCap
 } from 'lucide-react';
 import { OPENING_CATALOG, OpeningInfo } from '@/lib/xiangqi-openings';
 import { ModalShell } from './ui/ModalShell';
@@ -230,8 +232,16 @@ export function OpeningBookModal({
                 </p>
               </div>
 
-              {onSelectOpeningForNewGame && (
-                <div className="pt-4 flex justify-end">
+              <div className="pt-4 flex flex-wrap items-center justify-end gap-2.5">
+                <Link
+                  href={`/khai-cuoc/${selected.id}#luyen-tap`}
+                  onClick={onClose}
+                  className="ui-ease min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold text-sm transition-[background-color,color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                >
+                  <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Luyện từng nước</span>
+                </Link>
+                {onSelectOpeningForNewGame && (
                   <button
                     type="button"
                     onClick={() => {
@@ -243,8 +253,8 @@ export function OpeningBookModal({
                     <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Luyện tập thế cờ này với máy</span>
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}

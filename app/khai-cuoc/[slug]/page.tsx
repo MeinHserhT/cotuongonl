@@ -2,8 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SeoPageShell } from '@/components/SeoPageShell';
+import { InteractiveTrainerBoard } from '@/components/InteractiveTrainerBoard';
 import { SmoothAnchorLink } from '@/components/ui/SmoothAnchorLink';
 import { OPENING_CATALOG, OPENING_PRACTICE_PRESETS } from '@/lib/xiangqi-openings';
+import { INITIAL_BOARD } from '@/lib/xiangqi-types';
 import { OPENING_CATEGORIES, getOpeningCategory } from '@/lib/xiangqi-rules-content';
 import { SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
 
@@ -163,6 +165,14 @@ export default async function KhaiCuocDetailPage({
             aria-label="Mục lục bài phân tích"
             className="mt-4 border-y border-[var(--border-default)] flex flex-wrap items-center gap-x-6 gap-y-1 text-[length:var(--text-step-sm)]"
           >
+            {preset && preset.moves.length > 0 && (
+              <SmoothAnchorLink
+                href="#luyen-tap"
+                className="min-h-[44px] inline-flex items-center font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Luyện từng nước
+              </SmoothAnchorLink>
+            )}
             <SmoothAnchorLink
               href="#nguyen-tac"
               className="min-h-[44px] inline-flex items-center font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
@@ -185,6 +195,37 @@ export default async function KhaiCuocDetailPage({
             )}
           </nav>
         </header>
+
+        {preset && preset.moves.length > 0 && (
+          <section
+            id="luyen-tap"
+            aria-labelledby="practice-heading"
+            className="space-y-4 scroll-mt-20"
+          >
+            <div className="space-y-1.5">
+              <h2
+                id="practice-heading"
+                className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
+              >
+                Luyện đi từng nước: {opening.nameVn}
+              </h2>
+              <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+                Thực hành trực tiếp các nước khai cuộc chuẩn của {opening.nameVn} ngay trên bàn cờ
+                tương tác ({practiceSideLabel}).
+              </p>
+            </div>
+            <InteractiveTrainerBoard
+              mode="opening"
+              itemId={opening.id}
+              title={`Luyện tập ${opening.nameVn}`}
+              subtitle={`${opening.nameCn} · ${practiceSideLabel}`}
+              initialBoard={INITIAL_BOARD}
+              playerSide={preset.mode === 'pve-black' ? 'b' : 'r'}
+              solution={preset.moves}
+              explanation={opening.description}
+            />
+          </section>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-8 lg:gap-12 items-start">
           <section
