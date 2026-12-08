@@ -9,6 +9,7 @@ export function useGameSettings() {
   const [enablePieceAnimations, setEnablePieceAnimations] = useState<boolean>(true);
   const [enableHaptics, setEnableHaptics] = useState<boolean>(true);
   const [enableWakeLock, setEnableWakeLock] = useState<boolean>(true);
+  const [showEvalBar, setShowEvalBarState] = useState<boolean>(false);
   const [theme, setThemeState] = useState<BoardTheme>('imperial');
   const [boardShake, setBoardShake] = useState<'check' | 'capture' | null>(null);
 
@@ -35,6 +36,9 @@ export function useGameSettings() {
       }
       if (saved.enableWakeLock !== undefined) {
         setEnableWakeLock(saved.enableWakeLock);
+      }
+      if (saved.showEvalBar !== undefined) {
+        setShowEvalBarState(saved.showEvalBar);
       }
       if (saved.theme !== undefined) {
         setThemeState(saved.theme);
@@ -92,6 +96,18 @@ export function useGameSettings() {
     });
   }, []);
 
+  const setShowEvalBar = useCallback((next: boolean | ((prev: boolean) => boolean)) => {
+    setShowEvalBarState((prev) => {
+      const resolved = typeof next === 'function' ? next(prev) : next;
+      persistGameSetting('xiangqi_show_eval_bar', String(resolved));
+      return resolved;
+    });
+  }, []);
+
+  const toggleShowEvalBar = useCallback(() => {
+    setShowEvalBar((prev) => !prev);
+  }, [setShowEvalBar]);
+
   const triggerBoardShake = useCallback((type: 'check' | 'capture') => {
     if (!enableHapticsRef.current) {
       setBoardShake(null);
@@ -122,6 +138,9 @@ export function useGameSettings() {
     toggleEnableHaptics,
     enableWakeLock,
     toggleEnableWakeLock,
+    showEvalBar,
+    setShowEvalBar,
+    toggleShowEvalBar,
     boardShake,
     triggerBoardShake
   };

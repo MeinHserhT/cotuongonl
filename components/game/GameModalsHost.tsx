@@ -167,6 +167,7 @@ export interface GameModalsHostProps {
   showToast: (msg: string) => void;
   onSendReaction: (reactionId: string) => void;
   isReactionOnCooldown: boolean;
+  onStartReview?: () => void;
 }
 
 export function GameModalsHost({
@@ -257,7 +258,8 @@ export function GameModalsHost({
   onToggleColorMode,
   showToast,
   onSendReaction,
-  isReactionOnCooldown
+  isReactionOnCooldown,
+  onStartReview
 }: GameModalsHostProps) {
   return (
     <>
@@ -325,6 +327,7 @@ export function GameModalsHost({
           rematchRequestedByOpponent={rematchRequestedByOpponent}
           myRematchRequested={myRematchRequested}
           onCreateOnlineRoom={onCreateOnlineRoom}
+          onStartReview={onStartReview}
         />
       )}
 
@@ -488,6 +491,8 @@ export function GameModalsHost({
           onToggleWakeLock={game.toggleEnableWakeLock}
           enableKoiPond={enableKoiPond}
           onToggleKoiPond={onToggleKoiPond}
+          showEvalBar={game.showEvalBar}
+          onToggleShowEvalBar={game.toggleShowEvalBar}
           colorMode={colorMode}
           onToggleColorMode={onToggleColorMode}
           boardTheme={game.theme}

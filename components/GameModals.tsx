@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Flag, Handshake, X, Trophy, ShieldAlert, Scale, Swords, Plus, Layers } from 'lucide-react';
+import { Flag, Handshake, X, Trophy, ShieldAlert, Scale, Swords, Plus, Layers, BarChart3 } from 'lucide-react';
 import { MatchResultType, MatchResultOverlay } from './MatchResultOverlay';
 import { ModalShell } from './ui/ModalShell';
 
@@ -22,6 +22,7 @@ export interface GameOverModalProps {
   rematchRequestedByOpponent?: boolean;
   myRematchRequested?: boolean;
   onCreateOnlineRoom?: () => void;
+  onStartReview?: () => void;
 }
 
 export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
@@ -33,7 +34,8 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
   onRematch,
   rematchRequestedByOpponent = false,
   myRematchRequested = false,
-  onCreateOnlineRoom
+  onCreateOnlineRoom,
+  onStartReview
 }) => {
   if (!modalData) return null;
 
@@ -117,6 +119,19 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
         )}
 
         <div className="flex flex-col gap-2 relative z-20">
+          {onStartReview && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onStartReview();
+              }}
+              className="ui-ease w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[var(--bg-surface-active)] hover:bg-[var(--accent)] text-[var(--text-accent)] hover:text-[var(--text-inverse)] font-bold text-sm border border-[var(--border-strong)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-2"
+            >
+              <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Phân tích ván đấu</span>
+            </button>
+          )}
           {isOnline ? (
             <div className="flex flex-col gap-2">
               {!isSpectator && rematchRequestedByOpponent && (

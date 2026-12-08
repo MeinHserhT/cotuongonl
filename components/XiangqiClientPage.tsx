@@ -1,8 +1,14 @@
 'use client';
 
-import React, { useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { PieceColor, Move, MoveNotation } from '@/lib/xiangqi-types';
+import {
+  summarizeGameReview,
+  type GameReviewSummary,
+  type MoveReviewItem
+} from '@/lib/game-review';
+import { evaluatePositionAsync, reviewGameAsync } from '@/lib/ai-worker-client';
 import { useAuth } from '@/hooks/useAuth';
 import type { UseXiangqiSocketReturn } from '@/hooks/useXiangqiSocket';
 import { useLazyXiangqiSocket } from '@/hooks/useLazyXiangqiSocket';
@@ -423,12 +429,238 @@ export function XiangqiClientPage() {
     audioRef
   });
 
+  const [isReviewOpen, setIsReviewOpen] = useState<boolean>(false);
+  const [isReviewing, setIsReviewing] = useState<boolean>(false);
+  const [reviewProgress, setReviewProgress] = useState<{ completed: number; total: number }>({
+    completed: 0,
+    total: 0
+  });
+  const [reviewSummary, setReviewSummary] = useState<GameReviewSummary | null>(null);
+  const [liveEvalCp, setLiveEvalCp] = useState<number | null>(null);
+  const [isLiveEvalLoading, setIsLiveEvalLoading] = useState<boolean>(false);
+  const reviewAbortRef = useRef<AbortController | null>(null);
+  const liveEvalSeqRef = useRef<number>(0);
+
+  const resetReviewState = useCallback(() => {
+    reviewAbortRef.current?.abort();
+    reviewAbortRef.current = null;
+    liveEvalSeqRef.current += 1;
+    setIsReviewOpen(false);
+    setIsReviewing(false);
+    setReviewProgress({ completed: 0, total: 0 });
+    setReviewSummary(null);
+    setLiveEvalCp(null);
+    setIsLiveEvalLoading(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      reviewAbortRef.current?.abort();
+      reviewAbortRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    reviewAbortRef.current?.abort();
+    reviewAbortRef.current = null;
+    liveEvalSeqRef.current += 1;
+    queueMicrotask(() => {
+      setIsReviewOpen(false);
+      setIsReviewing(false);
+      setReviewProgress({ completed: 0, total: 0 });
+      setReviewSummary(null);
+      setLiveEvalCp(null);
+      setIsLiveEvalLoading(false);
+    });
+  }, [game.gameMode, game.variant]);
+
+  useEffect(() => {
+    if (!game.isGameOver && isReviewOpen) {
+      reviewAbortRef.current?.abort();
+      reviewAbortRef.current = null;
+      queueMicrotask(() => {
+        setIsReviewOpen(false);
+        setIsReviewing(false);
+        setReviewProgress({ completed: 0, total: 0 });
+        setReviewSummary(null);
+      });
+    }
+  }, [game.isGameOver, isReviewOpen]);
+
+  // Strict Anti-Cheat Rule:
+  // - Live Eval Bar ONLY runs for Standard local games (never during Online matches).
+  // - During active Online matches (gameMode === 'online' && !isGameOver), Eval Bar & bestMoveArrow are strictly disabled.
+  const isActiveOnlineMatch = game.gameMode === 'online' && !game.isGameOver;
+  const canRunLiveEval =
+    ui.isBoardVisible &&
+    game.variant === 'standard' &&
+    game.showEvalBar &&
+    game.gameMode !== 'online' &&
+    !isReviewOpen;
+
+  useEffect(() => {
+    if (!canRunLiveEval) {
+      liveEvalSeqRef.current += 1;
+      queueMicrotask(() => {
+        setIsLiveEvalLoading(false);
+        if (isActiveOnlineMatch || game.variant !== 'standard' || !game.showEvalBar) {
+          setLiveEvalCp(null);
+        }
+      });
+      return;
+    }
+
+    if (game.animatingPiece) {
+      return;
+    }
+
+    let cancelled = false;
+    const reqSeq = ++liveEvalSeqRef.current;
+    const evalTurn: PieceColor =
+      game.inspectMoveIndex !== null
+        ? game.inspectMoveIndex % 2 === 0
+          ? 'b'
+          : 'r'
+        : game.turn;
+
+    const timer = setTimeout(() => {
+      if (cancelled || liveEvalSeqRef.current !== reqSeq) return;
+      setIsLiveEvalLoading(true);
+      void evaluatePositionAsync(game.displayBoard, evalTurn, 140)
+        .then((res) => {
+          if (cancelled || liveEvalSeqRef.current !== reqSeq) return;
+          setLiveEvalCp(res.scoreCp);
+          setIsLiveEvalLoading(false);
+        })
+        .catch(() => {
+          if (cancelled || liveEvalSeqRef.current !== reqSeq) return;
+          setIsLiveEvalLoading(false);
+        });
+    }, 100);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    canRunLiveEval,
+    isActiveOnlineMatch,
+    game.variant,
+    game.showEvalBar,
+    game.animatingPiece,
+    game.displayBoard,
+    game.inspectMoveIndex,
+    game.turn
+  ]);
+
+  const canStartPostGameReview =
+    game.variant === 'standard' && game.isGameOver && game.moveHistory.length > 0;
+
+  const handleStartReview = useCallback(() => {
+    if (game.variant !== 'standard' || !game.isGameOver || game.moveHistory.length === 0) {
+      return;
+    }
+    markOnlineModalDismissed(socket.roomState);
+    game.setModalData(null);
+
+    reviewAbortRef.current?.abort();
+    const controller = new AbortController();
+    reviewAbortRef.current = controller;
+
+    const movesSnapshot = [...game.moveHistory];
+    const streamedItems: MoveReviewItem[] = [];
+
+    setIsReviewOpen(true);
+    setIsReviewing(true);
+    setReviewSummary(null);
+    setReviewProgress({ completed: 0, total: movesSnapshot.length });
+
+    void reviewGameAsync({
+      moveHistory: movesSnapshot,
+      onProgress: (ev) => {
+        if (controller.signal.aborted) return;
+        streamedItems.push(ev.item);
+        setReviewProgress({ completed: ev.completed, total: ev.total });
+        setReviewSummary(summarizeGameReview([...streamedItems]));
+      },
+      signal: controller.signal
+    })
+      .then((summary) => {
+        if (controller.signal.aborted) return;
+        if (summary) {
+          setReviewSummary(summary);
+        }
+        setIsReviewing(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setIsReviewing(false);
+      });
+  }, [game, markOnlineModalDismissed, socket.roomState]);
+
+  const handleCloseReview = useCallback(() => {
+    reviewAbortRef.current?.abort();
+    reviewAbortRef.current = null;
+    setIsReviewOpen(false);
+    setIsReviewing(false);
+    setInspectMoveIndex(null);
+  }, [setInspectMoveIndex]);
+
+  const handleSelectReviewPly = useCallback(
+    (ply: number) => {
+      if (game.moveHistory.length === 0) return;
+      const clampedIdx = Math.max(0, Math.min(game.moveHistory.length - 1, ply - 1));
+      setInspectMoveIndex(clampedIdx);
+    },
+    [game.moveHistory.length, setInspectMoveIndex]
+  );
+
+  const activeReviewPly =
+    isReviewOpen && game.inspectMoveIndex !== null ? game.inspectMoveIndex + 1 : null;
+
+  const activeReviewItem = useMemo(() => {
+    if (!isReviewOpen || !reviewSummary || activeReviewPly === null) return null;
+    return reviewSummary.items.find((it) => it.ply === activeReviewPly) ?? null;
+  }, [isReviewOpen, reviewSummary, activeReviewPly]);
+
+  const showEvalBarVisible =
+    !isActiveOnlineMatch &&
+    game.variant === 'standard' &&
+    ((game.showEvalBar && game.gameMode !== 'online') || (isReviewOpen && game.isGameOver));
+
+  const evalScoreCp = useMemo(() => {
+    if (isActiveOnlineMatch) return null;
+    if (isReviewOpen) {
+      if (activeReviewItem) return activeReviewItem.evalAfterCp;
+      if (reviewSummary && reviewSummary.items.length > 0) {
+        return reviewSummary.items[reviewSummary.items.length - 1].evalAfterCp;
+      }
+      return null;
+    }
+    return liveEvalCp;
+  }, [isActiveOnlineMatch, isReviewOpen, activeReviewItem, reviewSummary, liveEvalCp]);
+
+  const isEvalLoading = isActiveOnlineMatch
+    ? false
+    : isReviewOpen
+    ? isReviewing
+    : isLiveEvalLoading;
+
+  const bestMoveArrow = useMemo<Move | null>(() => {
+    if (isActiveOnlineMatch) return null;
+    if (!isReviewOpen || game.variant !== 'standard' || !game.isGameOver) return null;
+    if (!activeReviewItem) return null;
+    if (activeReviewItem.classification === 'best' || !activeReviewItem.bestMove) return null;
+    return activeReviewItem.bestMove;
+  }, [isActiveOnlineMatch, isReviewOpen, game.variant, game.isGameOver, activeReviewItem]);
+
   const handleCloseGameOverModal = useCallback(() => {
     markOnlineModalDismissed(socket.roomState);
     game.setModalData(null);
   }, [markOnlineModalDismissed, socket.roomState, game]);
 
   const handleGameOverNewGame = useCallback(() => {
+    resetReviewState();
     clearReactions();
     if (socket.roomState) {
       markOnlineModalDismissed(socket.roomState);
@@ -446,17 +678,19 @@ export function XiangqiClientPage() {
       showToast('Đã bắt đầu ván mới');
     }
     scrollToBoard();
-  }, [clearReactions, markOnlineModalDismissed, socket, game, setDrawerTab, showToast, scrollToBoard]);
+  }, [resetReviewState, clearReactions, markOnlineModalDismissed, socket, game, setDrawerTab, showToast, scrollToBoard]);
 
   const handleGameOverRematch = useCallback(() => {
     if (socket.isSpectator) return;
+    resetReviewState();
     clearReactions();
     markOnlineModalDismissed(socket.roomState);
     socket.requestRematch();
     showToast('Đã gửi lời mời đấu lại');
-  }, [clearReactions, markOnlineModalDismissed, socket, showToast]);
+  }, [resetReviewState, clearReactions, markOnlineModalDismissed, socket, showToast]);
 
   const handleCreateOnlineRoom = useCallback(() => {
+    resetReviewState();
     clearReactions();
     if (socket.roomState) {
       markOnlineModalDismissed(socket.roomState);
@@ -469,6 +703,7 @@ export function XiangqiClientPage() {
     setLobbyInitialTab('create');
     setIsOnlineModalOpen(true);
   }, [
+    resetReviewState,
     clearReactions,
     markOnlineModalDismissed,
     socket,
@@ -480,12 +715,13 @@ export function XiangqiClientPage() {
   ]);
 
   const handleLeaveOnlineRoom = useCallback(() => {
+    resetReviewState();
     clearReactions();
     socket.leaveRoom();
     setDrawerTab(null);
     game.setGameMode('pve-red');
     game.startNewGame('pve-red');
-  }, [clearReactions, socket, game, setDrawerTab]);
+  }, [resetReviewState, clearReactions, socket, game, setDrawerTab]);
 
   const handleConfirmResign = useCallback(() => {
     if (isOnlineGame) {
@@ -510,6 +746,7 @@ export function XiangqiClientPage() {
       showToast('Hãy chọn chế độ chơi trước khi bắt đầu.');
       return;
     }
+    resetReviewState();
     clearReactions();
     setDrawerTab(null);
     if (ui.draftGameMode === 'online') {
@@ -537,6 +774,7 @@ export function XiangqiClientPage() {
     ui.draftAutoFlip,
     ui.draftVariant,
     ui.draftTimeLimit,
+    resetReviewState,
     clearReactions,
     setDrawerTab,
     setStartMenuOpen,
@@ -551,18 +789,20 @@ export function XiangqiClientPage() {
 
   const handleResumeSavedGameWithReset = useCallback(
     async (savedGame: Parameters<typeof handleResumeSavedGame>[0]) => {
+      resetReviewState();
       clearReactions();
       await handleResumeSavedGame(savedGame);
     },
-    [clearReactions, handleResumeSavedGame]
+    [resetReviewState, clearReactions, handleResumeSavedGame]
   );
 
   const handleSelectOpeningWithReset = useCallback(
     async (openingId: string) => {
+      resetReviewState();
       clearReactions();
       await handleSelectOpeningForNewGame(openingId);
     },
-    [clearReactions, handleSelectOpeningForNewGame]
+    [resetReviewState, clearReactions, handleSelectOpeningForNewGame]
   );
 
   const rematchRequested = socket.roomState?.rematchRequested || null;
@@ -663,6 +903,18 @@ export function XiangqiClientPage() {
         onLeaveRoom={handleLeaveOnlineRoom}
         onToggleMovesDrawer={handleToggleMovesDrawer}
         onToggleChatDrawer={handleToggleChatDrawer}
+        showEvalBarVisible={showEvalBarVisible}
+        evalScoreCp={evalScoreCp}
+        isEvalLoading={isEvalLoading}
+        bestMoveArrow={bestMoveArrow}
+        isReviewOpen={isReviewOpen}
+        isReviewing={isReviewing}
+        reviewProgress={reviewProgress}
+        reviewSummary={reviewSummary}
+        activeReviewPly={activeReviewPly}
+        onSelectReviewPly={handleSelectReviewPly}
+        onCloseReview={handleCloseReview}
+        onStartReview={handleStartReview}
       />
 
       <GameModalsHost
@@ -754,6 +1006,7 @@ export function XiangqiClientPage() {
         showToast={showToast}
         onSendReaction={sendReaction}
         isReactionOnCooldown={isReactionOnCooldown}
+        onStartReview={canStartPostGameReview ? handleStartReview : undefined}
       />
 
       <GameStatusBanners toastMsg={ui.toastMsg} />
