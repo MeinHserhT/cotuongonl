@@ -124,6 +124,145 @@ const DARK_PALETTE: PondPalette = {
   minnowCoral: [182, 104, 120],
 };
 
+type TimeOfDayPeriod = 'morning' | 'noon' | 'afternoon' | 'night';
+
+type WaterThemeFields = Pick<
+  PondPalette,
+  | 'waterDeep'
+  | 'waterMid'
+  | 'waterShallow'
+  | 'beamPeak'
+  | 'caustic'
+  | 'causticAlphaBase'
+  | 'causticAlphaBeam'
+  | 'speckDark'
+  | 'speckLight'
+  | 'shadow'
+  | 'shadowAlpha'
+  | 'rippleCrest'
+  | 'rippleTrough'
+>;
+
+const LIGHT_TIME_OVERRIDES: Record<TimeOfDayPeriod, Partial<WaterThemeFields>> = {
+  // Sáng (05:00 - 10:59): xanh ngọc sương sớm mát lành
+  morning: {
+    waterDeep: [38, 98, 96],
+    waterMid: [68, 144, 138],
+    waterShallow: [118, 194, 184],
+    beamPeak: [176, 232, 218],
+    caustic: [224, 252, 244],
+    causticAlphaBase: 42,
+    causticAlphaBeam: 100,
+    speckDark: [28, 74, 72],
+    speckLight: [98, 170, 162],
+    shadow: [16, 48, 50],
+    shadowAlpha: 108,
+    rippleCrest: [236, 255, 250],
+    rippleTrough: [32, 86, 84],
+  },
+  // Trưa (11:00 - 15:59): xanh ngọc bích trong vắt dưới nắng trưa
+  noon: {},
+  // Chiều (16:00 - 18:59): xanh rêu pha nắng vàng hoàng hôn ấm
+  afternoon: {
+    waterDeep: [54, 84, 74],
+    waterMid: [92, 128, 108],
+    waterShallow: [148, 174, 138],
+    beamPeak: [224, 206, 152],
+    caustic: [255, 234, 186],
+    causticAlphaBase: 42,
+    causticAlphaBeam: 106,
+    speckDark: [40, 62, 54],
+    speckLight: [128, 154, 122],
+    shadow: [26, 42, 38],
+    shadowAlpha: 116,
+    rippleCrest: [255, 242, 208],
+    rippleTrough: [44, 72, 64],
+  },
+  // Tối (19:00 - 04:59): xanh lam trầm ánh trăng dịu
+  night: {
+    waterDeep: [24, 54, 74],
+    waterMid: [42, 82, 108],
+    waterShallow: [70, 118, 148],
+    beamPeak: [114, 166, 198],
+    caustic: [176, 222, 248],
+    causticAlphaBase: 32,
+    causticAlphaBeam: 84,
+    speckDark: [16, 38, 54],
+    speckLight: [56, 98, 126],
+    shadow: [10, 24, 38],
+    shadowAlpha: 132,
+    rippleCrest: [202, 234, 252],
+    rippleTrough: [18, 44, 62],
+  },
+};
+
+const DARK_TIME_OVERRIDES: Record<TimeOfDayPeriod, Partial<WaterThemeFields>> = {
+  // Sáng (05:00 - 10:59): xanh ngọc lam sương sớm trầm
+  morning: {
+    waterDeep: [10, 28, 30],
+    waterMid: [18, 50, 52],
+    waterShallow: [30, 78, 80],
+    beamPeak: [52, 114, 112],
+    caustic: [122, 202, 198],
+    causticAlphaBase: 26,
+    causticAlphaBeam: 74,
+    speckDark: [6, 18, 20],
+    speckLight: [26, 66, 68],
+    shadow: [4, 12, 14],
+    shadowAlpha: 140,
+    rippleCrest: [158, 228, 224],
+    rippleTrough: [8, 24, 26],
+  },
+  // Trưa (11:00 - 15:59): xanh ngọc đậm đặc trưng
+  noon: {},
+  // Chiều (16:00 - 18:59): mặt hồ trầm ấm ánh hoàng hôn
+  afternoon: {
+    waterDeep: [20, 24, 22],
+    waterMid: [38, 44, 36],
+    waterShallow: [64, 68, 52],
+    beamPeak: [108, 96, 66],
+    caustic: [198, 170, 118],
+    causticAlphaBase: 24,
+    causticAlphaBeam: 72,
+    speckDark: [12, 16, 14],
+    speckLight: [52, 56, 44],
+    shadow: [10, 12, 11],
+    shadowAlpha: 148,
+    rippleCrest: [224, 198, 148],
+    rippleTrough: [16, 20, 18],
+  },
+  // Tối (19:00 - 04:59): xanh lam đêm sâu ánh trăng bạc
+  night: {
+    waterDeep: [7, 15, 28],
+    waterMid: [13, 28, 48],
+    waterShallow: [22, 46, 74],
+    beamPeak: [38, 72, 110],
+    caustic: [108, 162, 214],
+    causticAlphaBase: 22,
+    causticAlphaBeam: 68,
+    speckDark: [4, 10, 20],
+    speckLight: [18, 38, 62],
+    shadow: [3, 7, 15],
+    shadowAlpha: 152,
+    rippleCrest: [148, 198, 242],
+    rippleTrough: [5, 13, 24],
+  },
+};
+
+function getTimeOfDayPeriod(date: Date = new Date()): TimeOfDayPeriod {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 11) return 'morning';
+  if (hour >= 11 && hour < 16) return 'noon';
+  if (hour >= 16 && hour < 19) return 'afternoon';
+  return 'night';
+}
+
+function resolvePondPalette(colorMode: 'dark' | 'light', period: TimeOfDayPeriod): PondPalette {
+  const base = colorMode === 'light' ? LIGHT_PALETTE : DARK_PALETTE;
+  const overrides = colorMode === 'light' ? LIGHT_TIME_OVERRIDES[period] : DARK_TIME_OVERRIDES[period];
+  return { ...base, ...overrides };
+}
+
 type KoiVariety = 'kohaku' | 'sanke' | 'showa' | 'ogon';
 
 interface KoiSpot {
@@ -1149,7 +1288,17 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
       let duckweed: DuckweedDot[] = [];
       const ripples: WaterRipple[] = [];
 
-      const getPalette = () => (colorModeRef.current === 'light' ? LIGHT_PALETTE : DARK_PALETTE);
+      let currentTimeOfDay: TimeOfDayPeriod = getTimeOfDayPeriod();
+      let cachedColorMode: 'dark' | 'light' = colorModeRef.current;
+      let cachedPalette: PondPalette = resolvePondPalette(cachedColorMode, currentTimeOfDay);
+
+      const getPalette = (): PondPalette => {
+        if (cachedColorMode !== colorModeRef.current) {
+          cachedColorMode = colorModeRef.current;
+          cachedPalette = resolvePondPalette(cachedColorMode, currentTimeOfDay);
+        }
+        return cachedPalette;
+      };
 
       const resize = (force = false) => {
         const rect = canvas.getBoundingClientRect();
@@ -1465,7 +1614,6 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
       controllerRef.current = {
         spawnClickRipple: (clientX, clientY) => {
-          if (isReducedMotion) return;
           const pt = toBufferCoords(clientX, clientY);
           if (!pt) return;
           if (ripples.length > 14) ripples.shift();
@@ -1507,7 +1655,6 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
           }
         },
         triggerBoardEvent: (type, boardRect) => {
-          if (isReducedMotion) return;
           const canvasRect = canvas.getBoundingClientRect();
           if (canvasRect.width <= 0 || canvasRect.height <= 0) return;
 
@@ -1544,16 +1691,18 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
               delay: 0.14,
             });
 
-            // Gently scatter nearby koi outward from behind the board
-            for (const fish of koiList) {
-              const dx = fish.spineX[0] - cx;
-              const dy = fish.spineY[0] - cy;
-              const dist = Math.hypot(dx, dy);
-              if (dist < Math.max(bufW, bufH) * 0.65) {
-                const away = Math.atan2(dy || 1, dx || 1);
-                fish.heading = away + Math.sin(fish.turnNoiseOffset) * 0.35;
-                fish.scatterTimer = 1.6;
-                fish.attractTimer = 0;
+            if (!isReducedMotion) {
+              // Gently scatter nearby koi outward from behind the board
+              for (const fish of koiList) {
+                const dx = fish.spineX[0] - cx;
+                const dy = fish.spineY[0] - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist < Math.max(bufW, bufH) * 0.65) {
+                  const away = Math.atan2(dy || 1, dx || 1);
+                  fish.heading = away + Math.sin(fish.turnNoiseOffset) * 0.35;
+                  fish.scatterTimer = 1.6;
+                  fish.attractTimer = 0;
+                }
               }
             }
           } else {
@@ -1567,19 +1716,21 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
               delay: 0,
             });
 
-            // Mild nudge to the closest 2 koi
-            const nearest = koiList
-              .map((fish) => ({
-                fish,
-                dist: Math.hypot(fish.spineX[0] - cx, fish.spineY[0] - cy),
-              }))
-              .sort((a, b) => a.dist - b.dist)
-              .slice(0, 2);
+            if (!isReducedMotion) {
+              // Mild nudge to the closest 2 koi
+              const nearest = koiList
+                .map((fish) => ({
+                  fish,
+                  dist: Math.hypot(fish.spineX[0] - cx, fish.spineY[0] - cy),
+                }))
+                .sort((a, b) => a.dist - b.dist)
+                .slice(0, 2);
 
-            for (const { fish } of nearest) {
-              const away = Math.atan2(fish.spineY[0] - cy || 1, fish.spineX[0] - cx || 1);
-              fish.heading = fish.heading + angleDiff(away, fish.heading) * 0.35;
-              fish.scatterTimer = 0.75;
+              for (const { fish } of nearest) {
+                const away = Math.atan2(fish.spineY[0] - cy || 1, fish.spineX[0] - cx || 1);
+                fish.heading = fish.heading + angleDiff(away, fish.heading) * 0.35;
+                fish.scatterTimer = 0.75;
+              }
             }
           }
         },
@@ -1600,7 +1751,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
       };
 
       const tick = (now: number) => {
-        if (isPageHidden || isReducedMotion) {
+        if (isPageHidden) {
           rafId = null;
           return;
         }
@@ -1617,15 +1768,16 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
         const dt = Math.min(0.05, Math.max(0.008, elapsedMs / 1000));
         lastFrameTime = now;
-        simTime += dt;
+        const motionScale = isReducedMotion ? 0.55 : 1;
+        simTime += dt * motionScale;
 
-        updateSimulation(dt, simTime, 1);
+        updateSimulation(dt, simTime, motionScale);
         renderFrame(simTime);
       };
 
       const startLoop = () => {
         stopLoop();
-        if (!isPageHidden && !isReducedMotion) {
+        if (!isPageHidden) {
           lastFrameTime = 0;
           rafId = requestAnimationFrame(tick);
         }
@@ -1633,25 +1785,34 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
       rebakeRef.current = () => {
         if (bufW <= 0 || bufH <= 0) return;
-        const baked = bakePondFloor(bufW, bufH, getPalette());
+        cachedColorMode = colorModeRef.current;
+        cachedPalette = resolvePondPalette(cachedColorMode, currentTimeOfDay);
+        const baked = bakePondFloor(bufW, bufH, cachedPalette);
         baseBuffer = baked.baseBuffer;
         beamMask = baked.beamMask;
         renderFrame(simTime);
       };
 
+      const syncTimeOfDay = () => {
+        const nextPeriod = getTimeOfDayPeriod();
+        if (nextPeriod !== currentTimeOfDay) {
+          currentTimeOfDay = nextPeriod;
+          rebakeRef.current?.();
+        }
+      };
+
+      const timeOfDayInterval = window.setInterval(syncTimeOfDay, 60_000);
+
       const handleVisibility = () => {
         isPageHidden = document.hidden;
+        if (!isPageHidden) {
+          syncTimeOfDay();
+        }
         startLoop();
       };
 
       const handleReducedMotion = (e: MediaQueryListEvent) => {
         isReducedMotion = e.matches;
-        if (isReducedMotion) {
-          stopLoop();
-          renderFrame(simTime);
-        } else {
-          startLoop();
-        }
       };
 
       const ro = new ResizeObserver(() => {
@@ -1669,6 +1830,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
       return () => {
         stopLoop();
+        window.clearInterval(timeOfDayInterval);
         ro.disconnect();
         document.removeEventListener('visibilitychange', handleVisibility);
         reducedMotionQuery.removeEventListener('change', handleReducedMotion);
