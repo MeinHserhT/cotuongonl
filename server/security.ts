@@ -28,6 +28,9 @@ export const MAX_ROOM_CODE_LENGTH = 12;
 export const MAX_CHAT_TEXT_LENGTH = 160;
 export const MAX_ID_TOKEN_LENGTH = 8192;
 export const MAX_PLAYER_TOKEN_LENGTH = 128;
+export const MAX_FRIENDS_PRESENCE_QUERY = 50;
+export const FIREBASE_UID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+export const CHALLENGE_ID_REGEX = /^[a-zA-Z0-9_-]{8,128}$/;
 
 const WS_READY_STATE_OPEN = 1;
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -737,6 +740,76 @@ export function validateClientMessage(raw: unknown): ClientMessageValidationResu
         ok: true,
         message: {
           type: 'DRAW_RESPOND',
+          accept: raw.accept
+        }
+      };
+    }
+
+    case 'FRIENDS_PRESENCE_QUERY': {
+      if (!Array.isArray(raw.friendUids) || raw.friendUids.length > MAX_FRIENDS_PRESENCE_QUERY) {
+        return { ok: false, error: 'Danh sách bạn bè không hợp lệ (tối đa 50).' };
+      }
+      const uniqueUids: string[] = [];
+      const seen = new Set<string>();
+      for (const item of raw.friendUids) {
+        if (typeof item !== 'string') {
+          return { ok: false, error: 'Mã kỳ thủ trong danh sách bạn bè không hợp lệ.' };
+        }
+        const trimmed = item.trim();
+        if (!FIREBASE_UID_REGEX.test(trimmed)) {
+          return { ok: false, error: 'Mã kỳ thủ trong danh sách bạn bè không hợp lệ.' };
+        }
+        if (!seen.has(trimmed)) {
+          seen.add(trimmed);
+          uniqueUids.push(trimmed);
+        }
+      }
+      return {
+        ok: true,
+        message: {
+          type: 'FRIENDS_PRESENCE_QUERY',
+          friendUids: uniqueUids
+        }
+      };
+    }
+
+    case 'CHALLENGE_SEND': {
+      if (typeof raw.targetUid !== 'string') {
+        return { ok: false, error: 'Mã kỳ thủ đối thủ không hợp lệ.' };
+      }
+      const targetUid = raw.targetUid.trim();
+      if (!FIREBASE_UID_REGEX.test(targetUid)) {
+        return { ok: false, error: 'Mã kỳ thủ đối thủ không hợp lệ.' };
+      }
+      if (raw.variant !== 'standard' && raw.variant !== 'jieqi') {
+        return { ok: false, error: 'Thể loại cờ không hợp lệ.' };
+      }
+      return {
+        ok: true,
+        message: {
+          type: 'CHALLENGE_SEND',
+          targetUid,
+          variant: raw.variant
+        }
+      };
+    }
+
+    case 'CHALLENGE_RESPOND': {
+      if (typeof raw.challengeId !== 'string') {
+        return { ok: false, error: 'Mã lời thách đấu không hợp lệ.' };
+      }
+      const challengeId = raw.challengeId.trim();
+      if (!CHALLENGE_ID_REGEX.test(challengeId)) {
+        return { ok: false, error: 'Mã lời thách đấu không hợp lệ.' };
+      }
+      if (typeof raw.accept !== 'boolean') {
+        return { ok: false, error: 'Phản hồi lời thách đấu không hợp lệ.' };
+      }
+      return {
+        ok: true,
+        message: {
+          type: 'CHALLENGE_RESPOND',
+          challengeId,
           accept: raw.accept
         }
       };

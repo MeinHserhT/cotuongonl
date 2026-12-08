@@ -9,6 +9,7 @@ import {
   addDoc,
   getDocs,
   deleteDoc,
+  updateDoc,
   query,
   orderBy,
   limit,
@@ -412,5 +413,318 @@ export async function deleteSavedGame(userId: string, gameId: string): Promise<v
     await deleteDoc(docRef);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE);
+  }
+}
+
+export type FriendStatus = 'pending_sent' | 'pending_received' | 'accepted';
+
+export interface FriendRecord {
+  uid: string;
+  displayName: string;
+  photoURL: string | null;
+  status: FriendStatus;
+  updatedAt: string;
+}
+
+export interface H2HRecord {
+  opponentUid: string;
+  opponentName: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  lastPlayedAt: string;
+}
+
+export interface CloudTrainerProgress {
+  solvedIds: string[];
+  masteredOpenings: string[];
+  currentStreak: number;
+  bestStreak: number;
+  lastSolvedDate: string | null;
+  updatedAt: string;
+}
+
+export async function fetchUserFriends(uid: string): Promise<FriendRecord[]> {
+  if (!uid) return [];
+  try {
+    const friendsCol = collection(db, 'users', uid, 'friends');
+    const q = query(friendsCol, orderBy('updatedAt', 'desc'), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Partial<FriendRecord>;
+      const status: FriendStatus =
+        data.status === 'accepted' ||
+        data.status === 'pending_sent' ||
+        data.status === 'pending_received'
+          ? data.status
+          : 'pending_sent';
+      return {
+        uid: typeof data.uid === 'string' && data.uid ? data.uid : d.id,
+        displayName:
+          typeof data.displayName === 'string' && data.displayName.trim()
+            ? data.displayName
+            : 'Kỳ thủ',
+        photoURL: typeof data.photoURL === 'string' ? data.photoURL : null,
+        status,
+        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : ''
+      };
+    });
+  } catch (error) {
+    console.warn('[Firestore] Error fetching friends:', extractSafeFirestoreCode(error));
+    return [];
+  }
+}
+
+export async function sendFriendRequest(
+  myUser: { uid: string; displayName: string; photoURL?: string | null },
+  targetUid: string,
+  targetName?: string
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanTargetUid = targetUid.trim();
+  if (!myUser?.uid) {
+    return { ok: false, error: 'Vui lòng đăng nhập để kết bạn.' };
+  }
+  if (!cleanTargetUid || cleanTargetUid.length < 4 || cleanTargetUid.length > 128) {
+    return { ok: false, error: 'Mã kỳ thủ không hợp lệ.' };
+  }
+  if (cleanTargetUid === myUser.uid) {
+    return { ok: false, error: 'Bạn không thể tự kết bạn với chính mình.' };
+  }
+
+  try {
+    const existingSnap = await getDoc(doc(db, 'users', myUser.uid, 'friends', cleanTargetUid));
+    if (existingSnap.exists()) {
+      const existing = existingSnap.data() as Partial<FriendRecord>;
+      if (existing.status === 'accepted') {
+        return { ok: false, error: 'Hai bạn đã là bạn bè rồi.' };
+      }
+      if (existing.status === 'pending_sent') {
+        return { ok: false, error: 'Bạn đã gửi lời mời kết bạn cho kỳ thủ này rồi.' };
+      }
+      if (existing.status === 'pending_received') {
+        const accepted = await respondFriendRequest(myUser.uid, cleanTargetUid, true);
+        return accepted
+          ? { ok: true }
+          : { ok: false, error: 'Không thể chấp nhận lời mời kết bạn. Vui lòng thử lại.' };
+      }
+    }
+
+    let resolvedTargetName = (targetName?.trim() || 'Kỳ thủ').slice(0, 90);
+    let resolvedTargetPhoto: string | null = null;
+    try {
+      const targetSnap = await getDoc(doc(db, 'users', cleanTargetUid));
+      if (targetSnap.exists()) {
+        const tData = targetSnap.data() as Partial<UserProfileData>;
+        if (typeof tData.displayName === 'string' && tData.displayName.trim()) {
+          resolvedTargetName = tData.displayName.trim().slice(0, 90);
+        }
+        if (typeof tData.photoURL === 'string' && tData.photoURL.length <= 480) {
+          resolvedTargetPhoto = tData.photoURL;
+        }
+      }
+    } catch {
+      // Target profile may be restricted; fall back to provided targetName
+    }
+
+    const now = new Date().toISOString();
+    const myName = (myUser.displayName?.trim() || 'Kỳ thủ').slice(0, 90);
+    const myPhoto =
+      typeof myUser.photoURL === 'string' && myUser.photoURL.length <= 480
+        ? myUser.photoURL
+        : null;
+
+    const myRecord: FriendRecord = {
+      uid: cleanTargetUid,
+      displayName: resolvedTargetName,
+      photoURL: resolvedTargetPhoto,
+      status: 'pending_sent',
+      updatedAt: now
+    };
+    const targetRecord: FriendRecord = {
+      uid: myUser.uid,
+      displayName: myName,
+      photoURL: myPhoto,
+      status: 'pending_received',
+      updatedAt: now
+    };
+
+    await Promise.all([
+      setDoc(doc(db, 'users', myUser.uid, 'friends', cleanTargetUid), myRecord),
+      setDoc(doc(db, 'users', cleanTargetUid, 'friends', myUser.uid), targetRecord)
+    ]);
+
+    return { ok: true };
+  } catch (error) {
+    const code = extractSafeFirestoreCode(error);
+    console.warn('[Firestore] Error sending friend request:', code);
+    return {
+      ok: false,
+      error: getSafeFirestoreErrorMessage(code, OperationType.WRITE)
+    };
+  }
+}
+
+export async function respondFriendRequest(
+  myUid: string,
+  friendUid: string,
+  accept: boolean
+): Promise<boolean> {
+  if (!myUid || !friendUid || myUid === friendUid) return false;
+  try {
+    const myRef = doc(db, 'users', myUid, 'friends', friendUid);
+    const friendRef = doc(db, 'users', friendUid, 'friends', myUid);
+    if (accept) {
+      const now = new Date().toISOString();
+      await Promise.all([
+        updateDoc(myRef, { status: 'accepted', updatedAt: now }),
+        updateDoc(friendRef, { status: 'accepted', updatedAt: now })
+      ]);
+    } else {
+      await Promise.all([deleteDoc(myRef), deleteDoc(friendRef)]);
+    }
+    return true;
+  } catch (error) {
+    console.warn('[Firestore] Error responding to friend request:', extractSafeFirestoreCode(error));
+    return false;
+  }
+}
+
+export async function removeFriend(myUid: string, friendUid: string): Promise<boolean> {
+  if (!myUid || !friendUid || myUid === friendUid) return false;
+  try {
+    await Promise.all([
+      deleteDoc(doc(db, 'users', myUid, 'friends', friendUid)),
+      deleteDoc(doc(db, 'users', friendUid, 'friends', myUid))
+    ]);
+    return true;
+  } catch (error) {
+    console.warn('[Firestore] Error removing friend:', extractSafeFirestoreCode(error));
+    return false;
+  }
+}
+
+export async function fetchUserH2H(uid: string): Promise<Record<string, H2HRecord>> {
+  if (!uid) return {};
+  try {
+    const h2hCol = collection(db, 'users', uid, 'h2h');
+    const snap = await getDocs(query(h2hCol, limit(100)));
+    const result: Record<string, H2HRecord> = {};
+    for (const d of snap.docs) {
+      const data = d.data() as Partial<H2HRecord>;
+      const opponentUid =
+        typeof data.opponentUid === 'string' && data.opponentUid ? data.opponentUid : d.id;
+      result[opponentUid] = {
+        opponentUid,
+        opponentName:
+          typeof data.opponentName === 'string' && data.opponentName.trim()
+            ? data.opponentName
+            : 'Kỳ thủ',
+        wins:
+          typeof data.wins === 'number' && Number.isFinite(data.wins)
+            ? Math.max(0, Math.floor(data.wins))
+            : 0,
+        losses:
+          typeof data.losses === 'number' && Number.isFinite(data.losses)
+            ? Math.max(0, Math.floor(data.losses))
+            : 0,
+        draws:
+          typeof data.draws === 'number' && Number.isFinite(data.draws)
+            ? Math.max(0, Math.floor(data.draws))
+            : 0,
+        lastPlayedAt: typeof data.lastPlayedAt === 'string' ? data.lastPlayedAt : ''
+      };
+    }
+    return result;
+  } catch (error) {
+    console.warn('[Firestore] Error fetching H2H records:', extractSafeFirestoreCode(error));
+    return {};
+  }
+}
+
+function sanitizeStringList(input: unknown, maxLen: number): string[] {
+  if (!Array.isArray(input)) return [];
+  const unique = new Set<string>();
+  for (const item of input) {
+    if (typeof item === 'string' && item.trim().length > 0 && item.length <= 128) {
+      unique.add(item.trim());
+      if (unique.size >= maxLen) break;
+    }
+  }
+  return Array.from(unique);
+}
+
+function sanitizeNonNegInt(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return 0;
+  return Math.floor(value);
+}
+
+function sanitizeDateKey(value: unknown): string | null {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return value;
+  }
+  return null;
+}
+
+export async function syncTrainerProgressWithCloud(
+  uid: string,
+  local: {
+    solvedIds: string[];
+    masteredOpenings: string[];
+    currentStreak: number;
+    bestStreak: number;
+    lastSolvedDate: string | null;
+  }
+): Promise<CloudTrainerProgress | null> {
+  if (!uid) return null;
+  try {
+    const progressRef = doc(db, 'users', uid, 'trainerProgress', 'summary');
+    let cloudData: Partial<CloudTrainerProgress> | null = null;
+    try {
+      const snap = await getDoc(progressRef);
+      if (snap.exists()) {
+        cloudData = snap.data() as Partial<CloudTrainerProgress>;
+      }
+    } catch {
+      // Proceed with local progress if initial read fails transiently
+    }
+
+    const solvedIds = sanitizeStringList(
+      [...(local.solvedIds || []), ...(cloudData?.solvedIds || [])],
+      200
+    );
+    const masteredOpenings = sanitizeStringList(
+      [...(local.masteredOpenings || []), ...(cloudData?.masteredOpenings || [])],
+      50
+    );
+
+    const localCurrent = sanitizeNonNegInt(local.currentStreak);
+    const cloudCurrent = sanitizeNonNegInt(cloudData?.currentStreak);
+    const currentStreak = Math.max(localCurrent, cloudCurrent);
+
+    const localBest = sanitizeNonNegInt(local.bestStreak);
+    const cloudBest = sanitizeNonNegInt(cloudData?.bestStreak);
+    const bestStreak = Math.max(localBest, cloudBest, currentStreak);
+
+    const localDate = sanitizeDateKey(local.lastSolvedDate);
+    const cloudDate = sanitizeDateKey(cloudData?.lastSolvedDate);
+    let lastSolvedDate: string | null = localDate;
+    if (cloudDate && (!localDate || cloudDate > localDate)) {
+      lastSolvedDate = cloudDate;
+    }
+
+    const merged: CloudTrainerProgress = {
+      solvedIds,
+      masteredOpenings,
+      currentStreak,
+      bestStreak,
+      lastSolvedDate,
+      updatedAt: new Date().toISOString()
+    };
+
+    await setDoc(progressRef, merged);
+    return merged;
+  } catch (error) {
+    console.warn('[Firestore] Error syncing trainer progress:', extractSafeFirestoreCode(error));
+    return null;
   }
 }

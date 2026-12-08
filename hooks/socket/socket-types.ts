@@ -40,7 +40,8 @@ export interface ClockState {
 export type PendingRoomIntent =
   | { kind: 'none' }
   | { kind: 'create'; excludedRoomCode: string | null }
-  | { kind: 'join'; roomCode: string };
+  | { kind: 'join'; roomCode: string }
+  | { kind: 'challenge' };
 
 export interface QueuedHttpMessage {
   msg: ClientMessage;

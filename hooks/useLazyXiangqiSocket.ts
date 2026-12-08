@@ -5,13 +5,15 @@ import type { UseXiangqiSocketReturn } from '@/hooks/useXiangqiSocket';
 import type {
   PublicRoomSummary,
   LeaderboardEntry,
-  ChatMessage
+  ChatMessage,
+  FriendOnlineStatus
 } from '@/lib/multiplayer-types';
 import type { Move, GameVariant } from '@/lib/xiangqi-types';
 
 const EMPTY_PUBLIC_ROOMS: PublicRoomSummary[] = [];
 const EMPTY_LEADERBOARD: LeaderboardEntry[] = [];
 const EMPTY_CHAT_MESSAGES: ChatMessage[] = [];
+const EMPTY_FRIEND_STATUSES: Record<string, FriendOnlineStatus> = {};
 
 type QueuedSocketCall = (live: UseXiangqiSocketReturn) => void;
 
@@ -184,6 +186,39 @@ export function useLazyXiangqiSocket(enabled: boolean) {
     }
   }, []);
 
+  const queryFriendsPresence = useCallback(
+    (friendUids: string[]) => {
+      invokeOrQueue((live) => live.queryFriendsPresence(friendUids));
+    },
+    [invokeOrQueue]
+  );
+
+  const sendChallenge = useCallback(
+    (targetUid: string, variant: GameVariant) => {
+      invokeOrQueue((live) => live.sendChallenge(targetUid, variant));
+    },
+    [invokeOrQueue]
+  );
+
+  const respondChallenge = useCallback(
+    (challengeId: string, accept: boolean) => {
+      invokeOrQueue((live) => live.respondChallenge(challengeId, accept));
+    },
+    [invokeOrQueue]
+  );
+
+  const clearIncomingChallenge = useCallback(() => {
+    if (liveRef.current) {
+      liveRef.current.clearIncomingChallenge();
+    }
+  }, []);
+
+  const clearChallengeNotice = useCallback(() => {
+    if (liveRef.current) {
+      liveRef.current.clearChallengeNotice();
+    }
+  }, []);
+
   const isBootstrapping = shouldMountBridge && liveState === null;
 
   const socket: UseXiangqiSocketReturn = useMemo(
@@ -208,6 +243,9 @@ export function useLazyXiangqiSocket(enabled: boolean) {
       incomingDrawOffer: liveState?.incomingDrawOffer ?? false,
       opponentDisconnected: liveState?.opponentDisconnected ?? false,
       opponentGraceSeconds: liveState?.opponentGraceSeconds ?? 45,
+      friendStatuses: liveState?.friendStatuses ?? EMPTY_FRIEND_STATUSES,
+      incomingChallenge: liveState?.incomingChallenge ?? null,
+      challengeNotice: liveState?.challengeNotice ?? null,
       fetchLobbyRooms,
       fetchLeaderboard,
       createRoom,
@@ -220,7 +258,12 @@ export function useLazyXiangqiSocket(enabled: boolean) {
       respondDraw,
       resign,
       requestRematch,
-      clearError
+      clearError,
+      queryFriendsPresence,
+      sendChallenge,
+      respondChallenge,
+      clearIncomingChallenge,
+      clearChallengeNotice
     }),
     [
       liveState,
@@ -238,7 +281,12 @@ export function useLazyXiangqiSocket(enabled: boolean) {
       respondDraw,
       resign,
       requestRematch,
-      clearError
+      clearError,
+      queryFriendsPresence,
+      sendChallenge,
+      respondChallenge,
+      clearIncomingChallenge,
+      clearChallengeNotice
     ]
   );
 

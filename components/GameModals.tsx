@@ -23,6 +23,10 @@ export interface GameOverModalProps {
   myRematchRequested?: boolean;
   onCreateOnlineRoom?: () => void;
   onStartReview?: () => void;
+  currentUserUid?: string | null;
+  opponentUid?: string | null;
+  opponentName?: string;
+  onAddFriend?: (uid: string, name: string) => Promise<void> | void;
 }
 
 export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
@@ -35,7 +39,11 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
   rematchRequestedByOpponent = false,
   myRematchRequested = false,
   onCreateOnlineRoom,
-  onStartReview
+  onStartReview,
+  currentUserUid,
+  opponentUid,
+  opponentName,
+  onAddFriend
 }) => {
   if (!modalData) return null;
 
@@ -44,7 +52,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
 
   return (
     <>
-      <MatchResultOverlay type={modalData.resultType || 'victory'} />
+      <MatchResultOverlay
+        type={modalData.resultType || 'victory'}
+        gameMode={isOnline ? 'online' : undefined}
+        currentUserUid={currentUserUid}
+        opponentUid={opponentUid}
+        opponentName={opponentName}
+        onAddFriend={onAddFriend}
+      />
       <ModalShell
         isOpen={Boolean(modalData)}
         onClose={onClose}

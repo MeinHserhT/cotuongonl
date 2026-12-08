@@ -14,7 +14,8 @@ import {
   Swords,
   TrendingUp,
   RefreshCw,
-  AlertCircle
+  AlertCircle,
+  Users
 } from 'lucide-react';
 import {
   UserProfileData,
@@ -24,10 +25,12 @@ import {
   fetchUserSavedGames,
   deleteSavedGame
 } from '@/lib/firebase';
-import { getRankTier } from '@/lib/xiangqi-types';
+import { getRankTier, type GameVariant } from '@/lib/xiangqi-types';
+import type { FriendOnlineStatus } from '@/lib/multiplayer-types';
 import { VariantEloStats } from './ModeVariantSelector';
 import { VariantEloTabs } from './VariantEloTabs';
 import { ModalShell } from './ui/ModalShell';
+import { FriendsDrawerTab } from './FriendsDrawerTab';
 
 export interface UserProfileDrawerProps {
   isOpen: boolean;
@@ -41,7 +44,17 @@ export interface UserProfileDrawerProps {
   statsJieqi?: VariantEloStats;
   refreshTrigger?: number;
   colorMode?: 'dark' | 'light';
+  friendStatuses?: Record<string, FriendOnlineStatus>;
+  challengeNotice?: string | null;
+  onQueryFriendsPresence?: (uids: string[]) => void;
+  onSendChallenge?: (targetUid: string, variant: GameVariant) => void;
+  onClearChallengeNotice?: () => void;
 }
+
+const EMPTY_FRIEND_STATUSES: Record<string, FriendOnlineStatus> = {};
+const NOOP_QUERY_PRESENCE = () => {};
+const NOOP_SEND_CHALLENGE = () => {};
+const NOOP_CLEAR_NOTICE = () => {};
 
 export function UserProfileDrawer({
   isOpen,
@@ -54,10 +67,15 @@ export function UserProfileDrawer({
   statsStandard,
   statsJieqi,
   refreshTrigger = 0,
-  colorMode = 'dark'
+  colorMode = 'dark',
+  friendStatuses = EMPTY_FRIEND_STATUSES,
+  challengeNotice = null,
+  onQueryFriendsPresence = NOOP_QUERY_PRESENCE,
+  onSendChallenge = NOOP_SEND_CHALLENGE,
+  onClearChallengeNotice = NOOP_CLEAR_NOTICE
 }: UserProfileDrawerProps) {
   const isDark = colorMode !== 'light';
-  const [activeTab, setActiveTab] = useState<'stats' | 'history' | 'saved'>('stats');
+  const [activeTab, setActiveTab] = useState<'stats' | 'history' | 'saved' | 'friends'>('stats');
   const [statsVariant, setStatsVariant] = useState<'standard' | 'jieqi'>('standard');
   const [matches, setMatches] = useState<MatchRecordData[]>([]);
   const [savedGames, setSavedGames] = useState<SavedGameData[]>([]);
@@ -245,14 +263,14 @@ export function UserProfileDrawer({
         <div
           role="tablist"
           aria-label="Các mục trong hồ sơ kỳ thủ"
-          className="flex border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] px-3 pt-1 shrink-0"
+          className="flex border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] px-2 pt-1 shrink-0"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'stats'}
             onClick={() => setActiveTab('stats')}
-            className={`ui-ease flex-1 min-h-[44px] py-2 text-[13px] font-semibold transition-[color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] border-b-2 flex items-center justify-center gap-1.5 whitespace-nowrap ${
+            className={`ui-ease flex-1 min-h-[44px] py-2 px-1 text-[12px] sm:text-[13px] font-semibold transition-[color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] border-b-2 flex items-center justify-center gap-1 whitespace-nowrap ${
               activeTab === 'stats'
                 ? 'border-[var(--border-strong)] text-[var(--text-accent)]'
                 : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -266,7 +284,7 @@ export function UserProfileDrawer({
             role="tab"
             aria-selected={activeTab === 'history'}
             onClick={() => setActiveTab('history')}
-            className={`ui-ease flex-1 min-h-[44px] py-2 text-[13px] font-semibold transition-[color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] border-b-2 flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums ${
+            className={`ui-ease flex-1 min-h-[44px] py-2 px-1 text-[12px] sm:text-[13px] font-semibold transition-[color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] border-b-2 flex items-center justify-center gap-1 whitespace-nowrap tabular-nums ${
               activeTab === 'history'
                 ? 'border-[var(--border-strong)] text-[var(--text-accent)]'
                 : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -280,7 +298,7 @@ export function UserProfileDrawer({
             role="tab"
             aria-selected={activeTab === 'saved'}
             onClick={() => setActiveTab('saved')}
-            className={`ui-ease flex-1 min-h-[44px] py-2 text-[13px] font-semibold transition-[color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] border-b-2 flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums ${
+            className={`ui-ease flex-1 min-h-[44px] py-2 px-1 text-[12px] sm:text-[13px] font-semibold transition-[color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] border-b-2 flex items-center justify-center gap-1 whitespace-nowrap tabular-nums ${
               activeTab === 'saved'
                 ? 'border-[var(--border-strong)] text-[var(--text-accent)]'
                 : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -288,6 +306,20 @@ export function UserProfileDrawer({
           >
             <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Đã lưu ({savedGames.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'friends'}
+            onClick={() => setActiveTab('friends')}
+            className={`ui-ease flex-1 min-h-[44px] py-2 px-1 text-[12px] sm:text-[13px] font-semibold transition-[color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] border-b-2 flex items-center justify-center gap-1 whitespace-nowrap ${
+              activeTab === 'friends'
+                ? 'border-[var(--border-strong)] text-[var(--text-accent)]'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Bạn bè</span>
           </button>
         </div>
       )}
@@ -737,6 +769,47 @@ export function UserProfileDrawer({
               })
             )}
           </div>
+        )}
+
+        {profile && activeTab === 'friends' && (
+          profile.isAnonymous ? (
+            <div className="p-5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface-subtle)] text-center space-y-3">
+              <Users className="w-8 h-8 text-[var(--text-accent)] mx-auto" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-[var(--text-primary)]">
+                  Đăng nhập để sử dụng tính năng Bạn bè
+                </p>
+                <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
+                  Tài khoản khách không hỗ trợ kết bạn và thách đấu trực tiếp. Hãy đăng nhập bằng Google hoặc Email để kết nối với các kỳ thủ khác.
+                </p>
+              </div>
+              {onOpenAuthModal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAuthModal();
+                  }}
+                  className="ui-ease w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-sm font-bold flex items-center justify-center gap-2 transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                >
+                  <LogIn className="w-4 h-4" aria-hidden="true" />
+                  <span>Đăng nhập bằng Google / Email</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <FriendsDrawerTab
+              currentUserUid={profile.uid}
+              currentUserName={profile.displayName || 'Kỳ thủ'}
+              currentUserPhotoURL={profile.photoURL}
+              isAnonymous={profile.isAnonymous}
+              friendStatuses={friendStatuses}
+              challengeNotice={challengeNotice}
+              onQueryPresence={onQueryFriendsPresence}
+              onSendChallenge={onSendChallenge}
+              onClearChallengeNotice={onClearChallengeNotice}
+            />
+          )
         )}
       </div>
 

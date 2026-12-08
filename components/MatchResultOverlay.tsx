@@ -1,13 +1,18 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Pause, RotateCcw, BarChart3 } from 'lucide-react';
+import { Pause, RotateCcw, BarChart3, UserPlus, Check } from 'lucide-react';
 
 export type MatchResultType = 'victory' | 'defeat' | 'draw';
 
 export interface MatchResultOverlayProps {
   type: MatchResultType;
   onStartReview?: () => void;
+  gameMode?: string;
+  currentUserUid?: string | null;
+  opponentUid?: string | null;
+  opponentName?: string;
+  onAddFriend?: (uid: string, name: string) => Promise<void> | void;
 }
 
 interface FireworkParticle {
@@ -88,11 +93,21 @@ interface PetalParticle {
 
 const OVERLAY_DURATION_MS = 4500;
 
-export function MatchResultOverlay({ type, onStartReview }: MatchResultOverlayProps) {
+export function MatchResultOverlay({
+  type,
+  onStartReview,
+  gameMode,
+  currentUserUid,
+  opponentUid,
+  opponentName = 'Đối thủ',
+  onAddFriend
+}: MatchResultOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [replayCount, setReplayCount] = useState<number>(0);
+  const [friendRequested, setFriendRequested] = useState<boolean>(false);
+  const [sendingFriend, setSendingFriend] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -518,6 +533,26 @@ export function MatchResultOverlay({ type, onStartReview }: MatchResultOverlayPr
     };
   }, [type, prefersReducedMotion, isPlaying, replayCount]);
 
+  const canShowAddFriend = Boolean(
+    gameMode === 'online' &&
+      opponentUid &&
+      opponentUid !== currentUserUid &&
+      onAddFriend
+  );
+
+  const handleAddFriendClick = async () => {
+    if (!opponentUid || !onAddFriend || friendRequested || sendingFriend) return;
+    setSendingFriend(true);
+    try {
+      await onAddFriend(opponentUid, opponentName);
+      setFriendRequested(true);
+    } catch {
+      // Allow retry if request failed
+    } finally {
+      setSendingFriend(false);
+    }
+  };
+
   return (
     <>
       <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden" aria-hidden="true">
@@ -533,8 +568,32 @@ export function MatchResultOverlay({ type, onStartReview }: MatchResultOverlayPr
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
       </div>
 
-      {(onStartReview || !prefersReducedMotion) && (
+      {(canShowAddFriend || onStartReview || !prefersReducedMotion) && (
         <div className="fixed bottom-4 right-4 z-[60] pointer-events-auto flex items-center gap-2">
+          {canShowAddFriend && (
+            <button
+              type="button"
+              disabled={friendRequested || sendingFriend}
+              onClick={() => void handleAddFriendClick()}
+              className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg text-[13px] font-semibold shadow-[var(--shadow-surface)] ui-ease transition-[color,background-color,border-color,opacity] duration-150 ease-[var(--ease-out-smooth)] ${
+                friendRequested
+                  ? 'bg-[var(--bg-surface-subtle)] border border-[var(--border-strong)] text-[var(--text-success)] cursor-default'
+                  : 'bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-accent)] hover:bg-[var(--bg-surface-active)] disabled:opacity-60'
+              }`}
+            >
+              {friendRequested ? (
+                <>
+                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Đã gửi lời mời</span>
+                </>
+              ) : (
+                <>
+                  <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{sendingFriend ? 'Đang gửi…' : 'Kết bạn'}</span>
+                </>
+              )}
+            </button>
+          )}
           {onStartReview && (
             <button
               type="button"
