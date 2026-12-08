@@ -13,6 +13,7 @@ import { createInitialJieqiVisibleBoard } from './jieqi-rules';
 
 export interface PlayerInfo {
   id: string;
+  uid?: string;
   name: string;
   color: PieceColor;
   connected: boolean;
@@ -21,6 +22,19 @@ export interface PlayerInfo {
   elo: number;
   rankTier: RankTier;
   isSpectator?: boolean;
+}
+
+export type RoomPlayer = PlayerInfo;
+
+export type FriendOnlineStatus = 'offline' | 'online' | 'in_game';
+
+export interface IncomingChallenge {
+  challengeId: string;
+  fromUid: string;
+  fromName: string;
+  fromElo: number;
+  variant: GameVariant;
+  expiresAt: number;
 }
 
 export interface ChatMessage {
@@ -113,6 +127,9 @@ export type ClientMessage =
   | { type: 'CHAT_SEND'; text: string; isQuick?: boolean }
   | { type: 'REACTION_SEND'; reactionId: string }
   | { type: 'LEADERBOARD_GET' }
+  | { type: 'FRIENDS_PRESENCE_QUERY'; friendUids: string[] }
+  | { type: 'CHALLENGE_SEND'; targetUid: string; variant: GameVariant }
+  | { type: 'CHALLENGE_RESPOND'; challengeId: string; accept: boolean }
   | { type: 'PING' };
 
 export type ServerMessage =
@@ -121,6 +138,9 @@ export type ServerMessage =
   | { type: 'ROOM_LEFT'; reason?: string }
   | { type: 'LOBBY_ROOMS'; rooms: PublicRoomSummary[] }
   | { type: 'LEADERBOARD_DATA'; leaderboard: LeaderboardEntry[] }
+  | { type: 'FRIENDS_PRESENCE_UPDATE'; statuses: Record<string, FriendOnlineStatus> }
+  | { type: 'CHALLENGE_RECEIVED'; challenge: IncomingChallenge }
+  | { type: 'CHALLENGE_STATUS'; challengeId: string; status: 'sent' | 'declined' | 'expired' | 'unavailable'; message?: string }
   | { type: 'ROOM_JOINED'; roomCode: string; playerToken: string; playerColor: PieceColor; isSpectator: boolean; roomState: RoomState }
   | { type: 'ROOM_STATE'; roomState: RoomState }
   | {

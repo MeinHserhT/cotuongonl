@@ -3,6 +3,8 @@ import {
   applyMoveBroadcastRecord,
   reconstructMoveHistorySnapshots,
   type ChatMessage,
+  type FriendOnlineStatus,
+  type IncomingChallenge,
   type LeaderboardEntry,
   type MatchReactionEvent,
   type PublicRoomSummary,
@@ -38,6 +40,9 @@ export interface ServerMessageContext {
   setIncomingDrawOffer: Dispatch<SetStateAction<boolean>>;
   setOpponentDisconnected: Dispatch<SetStateAction<boolean>>;
   setOpponentGraceSeconds: Dispatch<SetStateAction<number>>;
+  setFriendStatuses: Dispatch<SetStateAction<Record<string, FriendOnlineStatus>>>;
+  setIncomingChallenge: Dispatch<SetStateAction<IncomingChallenge | null>>;
+  setChallengeNotice: Dispatch<SetStateAction<string | null>>;
 }
 
 function hydrateRoomState(raw: RoomState): RoomState {
@@ -96,9 +101,14 @@ export function handleServerMessage(msg: ServerMessage, ctx: ServerMessageContex
       const isAllowedRoomJoined =
         prevRoomCode === msg.roomCode ||
         (intent.kind === 'create' && msg.roomCode !== intent.excludedRoomCode) ||
-        (intent.kind === 'join' && intent.roomCode === msg.roomCode);
+        (intent.kind === 'join' && intent.roomCode === msg.roomCode) ||
+        intent.kind === 'challenge';
       if (!isAllowedRoomJoined) {
         break;
+      }
+
+      if (intent.kind === 'challenge') {
+        refs.pendingRoomIntentRef.current = { kind: 'none' };
       }
 
       if (prevRoomCode !== null && prevRoomCode !== msg.roomCode) {
@@ -144,6 +154,8 @@ export function handleServerMessage(msg: ServerMessage, ctx: ServerMessageContex
       ctx.setChatMessages(hydratedRoomState.chatMessages || []);
       ctx.setLatestReaction(null);
       ctx.setErrorMessage(null);
+      ctx.setIncomingChallenge(null);
+      ctx.setChallengeNotice(null);
       ctx.setIncomingDrawOffer(nextIncomingDrawOffer);
       ctx.setOpponentDisconnected(nextOpponentDisconnected);
       if (!nextOpponentDisconnected) {
@@ -268,6 +280,33 @@ export function handleServerMessage(msg: ServerMessage, ctx: ServerMessageContex
         ctx.setOpponentGraceSeconds(msg.graceSeconds);
       }
       break;
+
+    case 'FRIENDS_PRESENCE_UPDATE':
+      ctx.setFriendStatuses((prev) => ({ ...prev, ...msg.statuses }));
+      break;
+
+    case 'CHALLENGE_RECEIVED':
+      ctx.setIncomingChallenge(msg.challenge);
+      break;
+
+    case 'CHALLENGE_STATUS': {
+      if (
+        msg.status !== 'sent' &&
+        refs.pendingRoomIntentRef.current.kind === 'challenge'
+      ) {
+        refs.pendingRoomIntentRef.current = { kind: 'none' };
+      }
+      const defaultNotice =
+        msg.status === 'sent'
+          ? 'Đã gửi lời thách đấu! Đang chờ đối thủ phản hồi...'
+          : msg.status === 'declined'
+            ? 'Đối thủ đã từ chối lời thách đấu.'
+            : msg.status === 'expired'
+              ? 'Lời thách đấu đã hết hạn.'
+              : 'Đối thủ hiện không trực tuyến hoặc đang trong ván đấu.';
+      ctx.setChallengeNotice(msg.message || defaultNotice);
+      break;
+    }
 
     case 'PONG':
       break;

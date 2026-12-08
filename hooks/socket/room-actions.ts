@@ -196,3 +196,35 @@ export function executeLeaveRoom(ctx: RoomActionContext): void {
     void ctx.kickHttpPump();
   }
 }
+
+export function executeSendChallenge(
+  targetUid: string,
+  variant: GameVariant,
+  ctx: Pick<RoomActionContext, 'refs' | 'send'>
+): void {
+  const cleanTargetUid = targetUid.trim();
+  if (!cleanTargetUid) return;
+  ctx.refs.pendingRoomIntentRef.current = { kind: 'challenge' };
+  ctx.send({
+    type: 'CHALLENGE_SEND',
+    targetUid: cleanTargetUid,
+    variant
+  });
+}
+
+export function executeRespondChallenge(
+  challengeId: string,
+  accept: boolean,
+  ctx: Pick<RoomActionContext, 'refs' | 'send'>
+): void {
+  const cleanId = challengeId.trim();
+  if (!cleanId) return;
+  if (accept) {
+    ctx.refs.pendingRoomIntentRef.current = { kind: 'challenge' };
+  }
+  ctx.send({
+    type: 'CHALLENGE_RESPOND',
+    challengeId: cleanId,
+    accept
+  });
+}

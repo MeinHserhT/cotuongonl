@@ -9,6 +9,7 @@ import {
   type MoveReviewItem
 } from '@/lib/game-review';
 import { evaluatePositionAsync, reviewGameAsync } from '@/lib/ai-worker-client';
+import { sendFriendRequest } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import type { UseXiangqiSocketReturn } from '@/hooks/useXiangqiSocket';
 import { useLazyXiangqiSocket } from '@/hooks/useLazyXiangqiSocket';
@@ -168,7 +169,11 @@ export function XiangqiClientPage() {
     }
   }, [user, refreshProfile, bumpProfileRefreshTrigger]);
 
-  const onlineSocketEnabled = game.gameMode === 'online' || ui.isOnlineModalOpen;
+  const onlineSocketEnabled =
+    game.gameMode === 'online' ||
+    ui.isOnlineModalOpen ||
+    ui.userDrawerOpen ||
+    Boolean(user && !user.isAnonymous);
   const { socket, shouldMountBridge, handleBridgeSync } = useLazyXiangqiSocket(onlineSocketEnabled);
 
   useEffect(() => {
@@ -843,6 +848,40 @@ export function XiangqiClientPage() {
     [createPondPointerHandler, anyOverlayOpen, ui.drawerTab]
   );
 
+  const opponentPlayer = useMemo(() => {
+    if (!isOnlineGame || socket.isSpectator || !socket.roomState || !socket.myColor) return null;
+    return socket.myColor === 'r' ? socket.roomState.blackPlayer : socket.roomState.redPlayer;
+  }, [isOnlineGame, socket.isSpectator, socket.roomState, socket.myColor]);
+
+  const opponentUid = opponentPlayer?.uid ?? null;
+  const opponentName = opponentPlayer?.name ?? 'Đối thủ';
+
+  const handleAddFriendFromMatch = useCallback(
+    async (targetUid: string, targetName: string) => {
+      if (!user || user.isAnonymous) {
+        showToast('Vui lòng đăng nhập bằng Google hoặc Email để kết bạn.');
+        ui.handleOpenAuthModal();
+        throw new Error('auth-required');
+      }
+      const res = await sendFriendRequest(
+        {
+          uid: user.uid,
+          displayName: profile?.displayName || user.displayName || 'Kỳ thủ',
+          photoURL: profile?.photoURL ?? user.photoURL ?? null
+        },
+        targetUid,
+        targetName
+      );
+      if (res.ok) {
+        showToast(`Đã gửi lời mời kết bạn tới ${targetName}`);
+      } else {
+        showToast(res.error || 'Không thể gửi lời mời kết bạn.');
+        throw new Error(res.error || 'friend-request-failed');
+      }
+    },
+    [user, profile, showToast, ui]
+  );
+
   return (
     <div
       id="top"
@@ -1007,6 +1046,9 @@ export function XiangqiClientPage() {
         onSendReaction={sendReaction}
         isReactionOnCooldown={isReactionOnCooldown}
         onStartReview={canStartPostGameReview ? handleStartReview : undefined}
+        opponentUid={opponentUid}
+        opponentName={opponentName}
+        onAddFriend={handleAddFriendFromMatch}
       />
 
       <GameStatusBanners toastMsg={ui.toastMsg} />

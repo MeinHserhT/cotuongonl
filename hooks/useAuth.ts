@@ -13,6 +13,7 @@ export function useAuth() {
   const listenerAttachedRef = useRef<boolean>(false);
   const unsubscribeRef = useRef<(() => void) | null>(null);
   const cancelledRef = useRef<boolean>(false);
+  const syncedTrainerUidRef = useRef<string | null>(null);
 
   const refreshProfile = useCallback(async (currUser?: User | null) => {
     const targetUser = currUser !== undefined ? currUser : user;
@@ -225,6 +226,81 @@ export function useAuth() {
     }
   }, [ensureAuthListener]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!user || user.isAnonymous || !profile || profile.isAnonymous) return;
+    if (syncedTrainerUidRef.current === user.uid) return;
+    syncedTrainerUidRef.current = user.uid;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [
+          { syncTrainerProgressWithCloud },
+          {
+            loadSolvedPuzzles,
+            loadMasteredOpenings,
+            loadDailyStreak,
+            markPuzzleSolved,
+            markOpeningMastered
+          }
+        ] = await Promise.all([
+          import('@/lib/firebase'),
+          import('@/lib/trainer-storage')
+        ]);
+        if (cancelled || cancelledRef.current) return;
+
+        const localSolved = loadSolvedPuzzles();
+        const localOpenings = loadMasteredOpenings();
+        const localStreak = loadDailyStreak();
+        const merged = await syncTrainerProgressWithCloud(user.uid, {
+          solvedIds: localSolved,
+          masteredOpenings: localOpenings,
+          currentStreak: localStreak.currentStreak,
+          bestStreak: localStreak.bestStreak,
+          lastSolvedDate: localStreak.lastSolvedDate
+        });
+        if (!merged || cancelled || cancelledRef.current) return;
+
+        for (const id of merged.solvedIds) {
+          if (!localSolved.includes(id)) {
+            markPuzzleSolved(id, false);
+          }
+        }
+        for (const opId of merged.masteredOpenings) {
+          if (!localOpenings.includes(opId)) {
+            markOpeningMastered(opId);
+          }
+        }
+        try {
+          if (
+            merged.bestStreak > localStreak.bestStreak ||
+            merged.currentStreak > localStreak.currentStreak ||
+            (merged.lastSolvedDate &&
+              (!localStreak.lastSolvedDate || merged.lastSolvedDate > localStreak.lastSolvedDate))
+          ) {
+            window.localStorage.setItem(
+              'cotuong_trainer_daily_streak',
+              JSON.stringify({
+                currentStreak: merged.currentStreak,
+                bestStreak: merged.bestStreak,
+                lastSolvedDate: merged.lastSolvedDate
+              })
+            );
+          }
+        } catch {
+          // Ignore localStorage quota or privacy-mode errors
+        }
+      } catch {
+        // Non-critical background sync
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, profile]);
+
   const signOutUser = useCallback(async () => {
     setAuthError(null);
     try {
@@ -234,6 +310,7 @@ export function useAuth() {
       ]);
       await signOut(auth);
       try { localStorage.removeItem('xq_auth_active'); } catch {}
+      syncedTrainerUidRef.current = null;
       setUser(null);
       setProfile(null);
     } catch (err: unknown) {

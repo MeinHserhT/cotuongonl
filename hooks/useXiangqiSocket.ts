@@ -9,6 +9,8 @@ import {
   ChatMessage,
   MatchReactionEvent,
   LeaderboardEntry,
+  FriendOnlineStatus,
+  IncomingChallenge,
   reconstructMoveHistorySnapshots
 } from '@/lib/multiplayer-types';
 import { Move, PieceColor, GameVariant } from '@/lib/xiangqi-types';
@@ -55,7 +57,9 @@ import {
 import {
   executeCreateRoom,
   executeJoinRoom,
-  executeLeaveRoom
+  executeLeaveRoom,
+  executeSendChallenge,
+  executeRespondChallenge
 } from './socket/room-actions';
 
 export { reconstructMoveHistorySnapshots };
@@ -153,6 +157,9 @@ export function useXiangqiSocket(
   const [incomingDrawOffer, setIncomingDrawOffer] = useState(false);
   const [opponentDisconnected, setOpponentDisconnected] = useState(false);
   const [opponentGraceSeconds, setOpponentGraceSeconds] = useState(45);
+  const [friendStatuses, setFriendStatuses] = useState<Record<string, FriendOnlineStatus>>({});
+  const [incomingChallenge, setIncomingChallenge] = useState<IncomingChallenge | null>(null);
+  const [challengeNotice, setChallengeNotice] = useState<string | null>(null);
 
   useEffect(() => {
     roomStateRef.current = roomState;
@@ -299,7 +306,10 @@ export function useXiangqiSocket(
         setErrorMessage,
         setIncomingDrawOffer,
         setOpponentDisconnected,
-        setOpponentGraceSeconds
+        setOpponentGraceSeconds,
+        setFriendStatuses,
+        setIncomingChallenge,
+        setChallengeNotice
       });
     },
     [clearLocalRoomState, purgeQueuedRoomOutbound, refs]
@@ -674,6 +684,42 @@ export function useXiangqiSocket(
     setErrorMessage(null);
   }, []);
 
+  const queryFriendsPresence = useCallback(
+    (friendUids: string[]) => {
+      const cleanUids = friendUids
+        .map((u) => u.trim())
+        .filter((u) => u.length > 0)
+        .slice(0, 50);
+      if (cleanUids.length === 0) return;
+      send({ type: 'FRIENDS_PRESENCE_QUERY', friendUids: cleanUids });
+    },
+    [send]
+  );
+
+  const sendChallenge = useCallback(
+    (targetUid: string, variant: GameVariant) => {
+      setChallengeNotice(null);
+      executeSendChallenge(targetUid, variant, { refs, send });
+    },
+    [refs, send]
+  );
+
+  const respondChallenge = useCallback(
+    (challengeId: string, accept: boolean) => {
+      setIncomingChallenge(null);
+      executeRespondChallenge(challengeId, accept, { refs, send });
+    },
+    [refs, send]
+  );
+
+  const clearIncomingChallenge = useCallback(() => {
+    setIncomingChallenge(null);
+  }, []);
+
+  const clearChallengeNotice = useCallback(() => {
+    setChallengeNotice(null);
+  }, []);
+
   return useMemo(
     () => ({
       isConnected,
@@ -696,6 +742,9 @@ export function useXiangqiSocket(
       incomingDrawOffer,
       opponentDisconnected,
       opponentGraceSeconds,
+      friendStatuses,
+      incomingChallenge,
+      challengeNotice,
       fetchLobbyRooms,
       fetchLeaderboard,
       createRoom,
@@ -708,7 +757,12 @@ export function useXiangqiSocket(
       respondDraw,
       resign,
       requestRematch,
-      clearError
+      clearError,
+      queryFriendsPresence,
+      sendChallenge,
+      respondChallenge,
+      clearIncomingChallenge,
+      clearChallengeNotice
     }),
     [
       isConnected,
@@ -730,6 +784,9 @@ export function useXiangqiSocket(
       incomingDrawOffer,
       opponentDisconnected,
       opponentGraceSeconds,
+      friendStatuses,
+      incomingChallenge,
+      challengeNotice,
       fetchLobbyRooms,
       fetchLeaderboard,
       createRoom,
@@ -742,7 +799,12 @@ export function useXiangqiSocket(
       respondDraw,
       resign,
       requestRematch,
-      clearError
+      clearError,
+      queryFriendsPresence,
+      sendChallenge,
+      respondChallenge,
+      clearIncomingChallenge,
+      clearChallengeNotice
     ]
   );
 }

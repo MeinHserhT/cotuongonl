@@ -15,6 +15,7 @@ import type { SavedGameData, UserProfileData } from '@/lib/firebase';
 import type { UseXiangqiSocketReturn } from '@/hooks/useXiangqiSocket';
 import type { useXiangqiGame } from '@/hooks/useXiangqiGame';
 import { StartGameMenuModal } from '@/components/StartGameMenuModal';
+import { ChallengeToast } from '@/components/ChallengeToast';
 import type { GameModeOption, VariantStatsSummary } from './game-helpers';
 import type { ColorMode } from './useColorMode';
 
@@ -168,6 +169,9 @@ export interface GameModalsHostProps {
   onSendReaction: (reactionId: string) => void;
   isReactionOnCooldown: boolean;
   onStartReview?: () => void;
+  opponentUid?: string | null;
+  opponentName?: string;
+  onAddFriend?: (uid: string, name: string) => Promise<void> | void;
 }
 
 export function GameModalsHost({
@@ -259,7 +263,10 @@ export function GameModalsHost({
   showToast,
   onSendReaction,
   isReactionOnCooldown,
-  onStartReview
+  onStartReview,
+  opponentUid,
+  opponentName,
+  onAddFriend
 }: GameModalsHostProps) {
   return (
     <>
@@ -328,6 +335,10 @@ export function GameModalsHost({
           myRematchRequested={myRematchRequested}
           onCreateOnlineRoom={onCreateOnlineRoom}
           onStartReview={onStartReview}
+          currentUserUid={user?.uid ?? null}
+          opponentUid={opponentUid}
+          opponentName={opponentName}
+          onAddFriend={onAddFriend}
         />
       )}
 
@@ -457,8 +468,19 @@ export function GameModalsHost({
           }}
           refreshTrigger={refreshProfileTrigger}
           colorMode={colorMode}
+          friendStatuses={socket.friendStatuses}
+          challengeNotice={socket.challengeNotice}
+          onQueryFriendsPresence={socket.queryFriendsPresence}
+          onSendChallenge={socket.sendChallenge}
+          onClearChallengeNotice={socket.clearChallengeNotice}
         />
       )}
+
+      <ChallengeToast
+        challenge={socket.incomingChallenge}
+        onRespond={socket.respondChallenge}
+        onDismiss={socket.clearIncomingChallenge}
+      />
 
       {saveGameModalOpen && (
         <SaveGameModal

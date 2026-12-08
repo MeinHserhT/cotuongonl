@@ -10,6 +10,7 @@ import { getAuth, type Auth, type DecodedIdToken } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import { type GameVariant, type PieceColor, getRankTier } from '../lib/xiangqi-types';
+import type { LeaderboardEntry } from '../lib/multiplayer-types';
 import type { UserProfileData } from '../lib/firebase';
 import { DEFAULT_PLAYER_ELO, clampElo } from './security';
 import { calculateEloDelta } from './leaderboard';
@@ -56,6 +57,7 @@ export interface FirebaseAdminAdapter {
   verifyIdToken(token: string): Promise<VerifiedFirebaseUser | null>;
   getUserElos?(uid: string): Promise<UserElos | null>;
   getUserElo?(uid: string, variant: GameVariant): Promise<number | null>;
+  fetchLeaderboard?(variant: GameVariant, limitCount?: number): Promise<LeaderboardEntry[] | null>;
   persistRankedMatch(params: PersistRankedMatchParams): Promise<boolean>;
 }
 
@@ -389,6 +391,69 @@ export async function getUserEloFromFirestore(
   return variant === 'jieqi' ? elos.jieqi : elos.standard;
 }
 
+export async function fetchGlobalLeaderboardFromFirestore(
+  variant: GameVariant,
+  limitCount: number = 20
+): Promise<LeaderboardEntry[] | null> {
+  const ctx = getLazyAdminContext();
+  if (!ctx) return null;
+
+  const safeLimit = Number.isFinite(limitCount)
+    ? Math.min(50, Math.max(1, Math.floor(limitCount)))
+    : 20;
+  const isJieqi = variant === 'jieqi';
+  const eloField = isJieqi ? 'eloJieqi' : 'eloStandard';
+
+  try {
+    const snap = await ctx.db
+      .collection('users')
+      .orderBy(eloField, 'desc')
+      .limit(safeLimit)
+      .get();
+
+    const entries: LeaderboardEntry[] = [];
+    snap.docs.forEach((docSnap, idx) => {
+      const data = (docSnap.data() || {}) as Partial<UserProfileData>;
+      const elo = clampElo(
+        isJieqi
+          ? (data.eloJieqi ?? DEFAULT_PLAYER_ELO)
+          : (data.eloStandard ?? data.elo ?? DEFAULT_PLAYER_ELO)
+      );
+      const wins = Math.max(
+        0,
+        Math.floor(isJieqi ? (data.winsJieqi ?? 0) : (data.winsStandard ?? data.wins ?? 0))
+      );
+      const losses = Math.max(
+        0,
+        Math.floor(isJieqi ? (data.lossesJieqi ?? 0) : (data.lossesStandard ?? data.losses ?? 0))
+      );
+      const draws = Math.max(
+        0,
+        Math.floor(isJieqi ? (data.drawsJieqi ?? 0) : (data.drawsStandard ?? data.draws ?? 0))
+      );
+      const total = wins + losses + draws;
+      const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
+      const rawName = typeof data.displayName === 'string' ? data.displayName.trim() : '';
+
+      entries.push({
+        rank: idx + 1,
+        name: rawName ? rawName.slice(0, 32) : 'Kỳ thủ',
+        elo,
+        tier: getRankTier(elo).tier,
+        wins,
+        losses,
+        draws,
+        winRate,
+        variant
+      });
+    });
+
+    return entries;
+  } catch {
+    return null;
+  }
+}
+
 export async function persistRankedMatchTransaction(
   params: PersistRankedMatchParams
 ): Promise<boolean> {
@@ -418,13 +483,18 @@ export async function persistRankedMatchTransaction(
       const blackUserRef = ctx.db.collection('users').doc(params.black.uid);
       const redMatchRef = redUserRef.collection('matches').doc(params.matchId);
       const blackMatchRef = blackUserRef.collection('matches').doc(params.matchId);
+      const redH2hRef = redUserRef.collection('h2h').doc(params.black.uid);
+      const blackH2hRef = blackUserRef.collection('h2h').doc(params.red.uid);
 
-      const [redSnap, blackSnap, redMatchSnap, blackMatchSnap] = await Promise.all([
-        tx.get(redUserRef),
-        tx.get(blackUserRef),
-        tx.get(redMatchRef),
-        tx.get(blackMatchRef)
-      ]);
+      const [redSnap, blackSnap, redMatchSnap, blackMatchSnap, redH2hSnap, blackH2hSnap] =
+        await Promise.all([
+          tx.get(redUserRef),
+          tx.get(blackUserRef),
+          tx.get(redMatchRef),
+          tx.get(blackMatchRef),
+          tx.get(redH2hRef),
+          tx.get(blackH2hRef)
+        ]);
 
       if (redMatchSnap.exists || blackMatchSnap.exists) {
         return false;
@@ -490,10 +560,12 @@ export async function persistRankedMatchTransaction(
         typeof params.pgn === 'string' && params.pgn.trim().length > 0
           ? params.pgn.slice(0, 10000)
           : undefined;
+      const safeBlackName = (params.black.name?.trim() || 'Kỳ thủ Online').slice(0, 90);
+      const safeRedName = (params.red.name?.trim() || 'Kỳ thủ Online').slice(0, 90);
 
       const redMatchDoc: Record<string, unknown> = {
         userId: params.red.uid,
-        opponentName: (params.black.name?.trim() || 'Kỳ thủ Online').slice(0, 90),
+        opponentName: safeBlackName,
         opponentType: 'online',
         playerColor: 'r',
         result: redResult,
@@ -510,7 +582,7 @@ export async function persistRankedMatchTransaction(
 
       const blackMatchDoc: Record<string, unknown> = {
         userId: params.black.uid,
-        opponentName: (params.red.name?.trim() || 'Kỳ thủ Online').slice(0, 90),
+        opponentName: safeRedName,
         opponentType: 'online',
         playerColor: 'b',
         result: blackResult,
@@ -527,6 +599,35 @@ export async function persistRankedMatchTransaction(
 
       tx.set(redMatchRef, redMatchDoc);
       tx.set(blackMatchRef, blackMatchDoc);
+
+      const prevRedH2h = (redH2hSnap.exists ? redH2hSnap.data() : {}) as {
+        wins?: number;
+        losses?: number;
+        draws?: number;
+      };
+      const prevBlackH2h = (blackH2hSnap.exists ? blackH2hSnap.data() : {}) as {
+        wins?: number;
+        losses?: number;
+        draws?: number;
+      };
+
+      tx.set(redH2hRef, {
+        opponentUid: params.black.uid,
+        opponentName: safeBlackName,
+        wins: (typeof prevRedH2h.wins === 'number' ? prevRedH2h.wins : 0) + (redResult === 'win' ? 1 : 0),
+        losses: (typeof prevRedH2h.losses === 'number' ? prevRedH2h.losses : 0) + (redResult === 'loss' ? 1 : 0),
+        draws: (typeof prevRedH2h.draws === 'number' ? prevRedH2h.draws : 0) + (redResult === 'draw' ? 1 : 0),
+        lastPlayedAt: nowIso
+      });
+
+      tx.set(blackH2hRef, {
+        opponentUid: params.red.uid,
+        opponentName: safeRedName,
+        wins: (typeof prevBlackH2h.wins === 'number' ? prevBlackH2h.wins : 0) + (blackResult === 'win' ? 1 : 0),
+        losses: (typeof prevBlackH2h.losses === 'number' ? prevBlackH2h.losses : 0) + (blackResult === 'loss' ? 1 : 0),
+        draws: (typeof prevBlackH2h.draws === 'number' ? prevBlackH2h.draws : 0) + (blackResult === 'draw' ? 1 : 0),
+        lastPlayedAt: nowIso
+      });
 
       return true;
     });
@@ -545,6 +646,7 @@ export function createDefaultFirebaseAdminAdapter(): FirebaseAdminAdapter {
     verifyIdToken: verifyFirebaseIdToken,
     getUserElos: getUserElosFromFirestore,
     getUserElo: getUserEloFromFirestore,
+    fetchLeaderboard: fetchGlobalLeaderboardFromFirestore,
     persistRankedMatch: persistRankedMatchTransaction
   };
 }

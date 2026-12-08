@@ -8,25 +8,96 @@ export function calculateEloDelta(ratingA: number, ratingB: number, scoreA: numb
   return Math.round(K * (scoreA - expectedA));
 }
 
+export const FIRESTORE_LEADERBOARD_CACHE_TTL_MS = 60_000;
+const LEADERBOARD_DISPLAY_LIMIT = 20;
+
+interface CachedFirestoreLeaderboard {
+  entries: LeaderboardEntry[];
+  fetchedAt: number;
+}
+
 export class LeaderboardStore {
   private standardMap = new Map<string, LeaderboardEntry>();
   private jieqiMap = new Map<string, LeaderboardEntry>();
+  private firestoreCache: Record<GameVariant, CachedFirestoreLeaderboard | null> = {
+    standard: null,
+    jieqi: null
+  };
+
+  public setFirestoreLeaderboard(
+    variant: GameVariant,
+    entries: LeaderboardEntry[] | null,
+    now: number = Date.now()
+  ): void {
+    if (!entries || entries.length === 0) {
+      this.firestoreCache[variant] = { entries: [], fetchedAt: now };
+      return;
+    }
+    this.firestoreCache[variant] = {
+      entries: entries.map((e) => ({ ...e, variant })),
+      fetchedAt: now
+    };
+  }
+
+  public isFirestoreCacheStale(variant: GameVariant, now: number = Date.now()): boolean {
+    const cached = this.firestoreCache[variant];
+    if (!cached) return true;
+    return now - cached.fetchedAt >= FIRESTORE_LEADERBOARD_CACHE_TTL_MS;
+  }
+
+  public clearFirestoreCache(): void {
+    this.firestoreCache.standard = null;
+    this.firestoreCache.jieqi = null;
+  }
+
+  private buildVariantLeaderboard(v: GameVariant): LeaderboardEntry[] {
+    const targetMap = v === 'jieqi' ? this.jieqiMap : this.standardMap;
+    const cached = this.firestoreCache[v];
+    const firestoreEntries = cached?.entries ?? [];
+
+    let combined: LeaderboardEntry[];
+    if (firestoreEntries.length > 0) {
+      const mergedByName = new Map<string, LeaderboardEntry>();
+      for (const entry of firestoreEntries) {
+        const key = entry.name.trim().toLowerCase();
+        if (!mergedByName.has(key)) {
+          mergedByName.set(key, { ...entry, variant: v });
+        }
+      }
+      for (const memEntry of targetMap.values()) {
+        const key = memEntry.name.trim().toLowerCase();
+        const existing = mergedByName.get(key);
+        if (!existing) {
+          mergedByName.set(key, { ...memEntry, variant: v });
+        } else {
+          const existingGames = existing.wins + existing.losses + existing.draws;
+          const memGames = memEntry.wins + memEntry.losses + memEntry.draws;
+          if (memGames > existingGames || memEntry.elo > existing.elo) {
+            mergedByName.set(key, { ...memEntry, variant: v });
+          }
+        }
+      }
+      combined = Array.from(mergedByName.values());
+    } else {
+      combined = Array.from(targetMap.values());
+    }
+
+    const sorted = [...combined].sort((a, b) => b.elo - a.elo || b.wins - a.wins);
+    return sorted
+      .slice(0, LEADERBOARD_DISPLAY_LIMIT)
+      .map((item, idx) => ({ ...item, variant: v, rank: idx + 1 }));
+  }
 
   public getLeaderboard(variant?: GameVariant): LeaderboardEntry[] {
-    const sortEntries = (entries: LeaderboardEntry[], v: GameVariant): LeaderboardEntry[] => {
-      const sorted = [...entries].sort((a, b) => b.elo - a.elo || b.wins - a.wins);
-      return sorted.slice(0, 15).map((item, idx) => ({ ...item, variant: v, rank: idx + 1 }));
-    };
-
     if (variant === 'jieqi') {
-      return sortEntries(Array.from(this.jieqiMap.values()), 'jieqi');
+      return this.buildVariantLeaderboard('jieqi');
     }
     if (variant === 'standard') {
-      return sortEntries(Array.from(this.standardMap.values()), 'standard');
+      return this.buildVariantLeaderboard('standard');
     }
 
-    const listStd = sortEntries(Array.from(this.standardMap.values()), 'standard');
-    const listJq = sortEntries(Array.from(this.jieqiMap.values()), 'jieqi');
+    const listStd = this.buildVariantLeaderboard('standard');
+    const listJq = this.buildVariantLeaderboard('jieqi');
     return [...listStd, ...listJq];
   }
 

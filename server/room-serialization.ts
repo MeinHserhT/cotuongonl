@@ -53,6 +53,8 @@ function toPublicPlayerInfo(player: SerializablePlayer, isSpectator = false): Pl
   };
   if (isSpectator) {
     info.isSpectator = true;
+  } else if (player.uid) {
+    info.uid = player.uid;
   }
   return info;
 }
