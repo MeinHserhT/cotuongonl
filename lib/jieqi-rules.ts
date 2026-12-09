@@ -1,10 +1,11 @@
-import { PieceColor, PieceType, PIECES, Move, MoveNotation, createEmptyBoardMatrix } from './xiangqi-types';
+import { PieceColor, PieceType, PIECES, PIECE_SHORT_CODE, Move, MoveNotation, createEmptyBoardMatrix } from './xiangqi-types';
 import {
   isValidPos,
   findGeneral,
   areGeneralsFacing,
   getStandardPiecePseudoMoves,
-  simulateMove
+  simulateMove,
+  formatNotation
 } from './xiangqi-rules';
 
 /**
@@ -344,6 +345,17 @@ export function executeJieqiMove(
   };
 }
 
+const HIDDEN_ROLE_NAME_VN: Record<PieceType, string> = {
+  k: 'Tướng',
+  a: 'Sĩ úp',
+  e: 'Tượng úp',
+  h: 'Mã úp',
+  r: 'Xe úp',
+  c: 'Pháo úp',
+  p: 'Tốt úp',
+  u: 'Quân úp'
+};
+
 /**
  * Tạo ký hiệu biên bản nước đi cho Cờ Úp (có hiển thị kèm thông tin quân vừa lật)
  */
@@ -353,52 +365,56 @@ export function formatJieqiNotation(
   revealedPiece: string | null,
   isCheck: boolean = false
 ): MoveNotation {
-  const pieceCode = boardBefore[move.fromR][move.fromC];
-  if (!pieceCode) {
+  const pieceCode = boardBefore[move.fromR]?.[move.fromC];
+  if (!pieceCode || !PIECES[pieceCode]) {
     return { vn: 'Nước đi', vnShort: 'Nước', cn: '着', alg: '', isCheck, pieceNameVn: '' };
   }
 
   const isHidden = isPieceHidden(pieceCode);
+  if (!isHidden && !revealedPiece) {
+    return formatNotation(boardBefore, move, isCheck);
+  }
+
   const color: PieceColor = pieceCode.startsWith('r') ? 'r' : 'b';
-  const role = isHidden ? INITIAL_ROLE_BOARD[move.fromR][move.fromC] || 'p' : PIECES[pieceCode].type;
+  const role: PieceType = isHidden
+    ? INITIAL_ROLE_BOARD[move.fromR]?.[move.fromC] || 'p'
+    : PIECES[pieceCode].type;
 
-  const roleNameMap: Record<PieceType, string> = {
-    k: 'Tướng',
-    a: 'Sĩ úp',
-    e: 'Tượng úp',
-    h: 'Mã úp',
-    r: 'Xe úp',
-    c: 'Pháo úp',
-    p: 'Tốt úp',
-    u: 'Quân úp'
-  };
-
-  const name = isHidden ? roleNameMap[role] : PIECES[pieceCode].nameVn;
+  const name = isHidden ? HIDDEN_ROLE_NAME_VN[role] : PIECES[pieceCode].nameVn;
+  const roleShort = PIECE_SHORT_CODE[role] || role.toUpperCase();
   const colFrom = color === 'r' ? 9 - move.fromC : move.fromC + 1;
   const colTo = color === 'r' ? 9 - move.toC : move.toC + 1;
 
-  let action = '';
+  let dirVn = '';
+  let dirShort = '';
+  let step: number;
   if (move.fromR === move.toR) {
-    action = `bình ${colTo}`;
+    dirVn = 'bình';
+    dirShort = '-';
+    step = colTo;
   } else {
     const isAdvancing = color === 'r' ? move.toR < move.fromR : move.toR > move.fromR;
     const dist = Math.abs(move.toR - move.fromR);
-    if (role === 'h' || role === 'a' || role === 'e') {
-      action = isAdvancing ? `tiến ${colTo}` : `thoái ${colTo}`;
-    } else {
-      action = isAdvancing ? `tiến ${dist}` : `thoái ${dist}`;
-    }
+    dirVn = isAdvancing ? 'tiến' : 'thoái';
+    dirShort = isAdvancing ? '.' : '/';
+    step = role === 'h' || role === 'a' || role === 'e' ? colTo : dist;
   }
 
-  let vnBase = `${name} ${colFrom} ${action}`;
+  let vnBase = `${name} ${colFrom} ${dirVn} ${step}`;
+  let vnShortBase = `${roleShort}${colFrom}${dirShort}${step}`;
+
   if (revealedPiece) {
     const actualPieceInfo = PIECES[revealedPiece];
+    const revealedShort = actualPieceInfo ? PIECE_SHORT_CODE[actualPieceInfo.type] : '?';
     vnBase += ` (Mở ${actualPieceInfo ? actualPieceInfo.nameVn : '?'})`;
+    vnShortBase += `(${revealedShort})`;
+  } else if (isHidden) {
+    vnShortBase += '(?)';
   }
 
   const vn = `${vnBase}${isCheck ? ' +' : ''}`;
-  const vnShort = `${vnBase}${isCheck ? '+' : ''}`;
-  const alg = `${move.fromR}${move.fromC}-${move.toR}${move.toC}${isCheck ? '+' : ''}`;
+  const vnShort = `${vnShortBase}${isCheck ? '+' : ''}`;
+  const alg = `${String.fromCharCode(65 + move.fromC)}${10 - move.fromR} ${String.fromCharCode(65 + move.toC)}${10 - move.toR}${isCheck ? '+' : ''}`;
 
   return {
     vn,
