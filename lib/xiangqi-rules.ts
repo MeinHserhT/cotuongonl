@@ -1,4 +1,4 @@
-import { PieceColor, PieceType, PIECES, Move, MoveRecord, MoveNotation, boardToFen, cloneBoardMatrix } from './xiangqi-types';
+import { PieceColor, PieceType, PIECES, PIECE_SHORT_CODE, Move, MoveRecord, MoveNotation, boardToFen, cloneBoardMatrix } from './xiangqi-types';
 
 export function isValidPos(r: number, c: number): boolean {
   return r >= 0 && r <= 9 && c >= 0 && c <= 8;
@@ -247,8 +247,8 @@ export function getAllLegalMoves(board: (string | null)[][], color: PieceColor):
 }
 
 export function formatNotation(boardBefore: (string | null)[][], m: Move, isCheck = false): MoveNotation {
-  const code = boardBefore[m.fromR][m.fromC];
-  if (!code) return { vn: '', vnShort: '', cn: '', alg: '', isCheck: false, pieceNameVn: '' };
+  const code = boardBefore[m.fromR]?.[m.fromC];
+  if (!code || !PIECES[code]) return { vn: '', vnShort: '', cn: '', alg: '', isCheck: false, pieceNameVn: '' };
   const piece = PIECES[code];
   const isRed = piece.color === 'r';
   const cnNums = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
@@ -256,22 +256,12 @@ export function formatNotation(boardBefore: (string | null)[][], m: Move, isChec
   const startColNum = isRed ? 9 - m.fromC : m.fromC + 1;
   const destColNum = isRed ? 9 - m.toC : m.toC + 1;
 
-  const shortCodeMap: Record<PieceType, string> = {
-    k: 'Tg',
-    a: 'S',
-    e: 'T',
-    h: 'M',
-    r: 'X',
-    c: 'P',
-    p: 'B',
-    u: 'Úp'
-  };
-  const shortCode = shortCodeMap[piece.type] || piece.type.toUpperCase();
+  const shortCode = PIECE_SHORT_CODE[piece.type] || piece.type.toUpperCase();
 
   const sameColPieces: number[] = [];
   for (let r = 0; r < 10; r++) {
     const cCode = boardBefore[r][m.fromC];
-    if (cCode && PIECES[cCode].color === piece.color && PIECES[cCode].type === piece.type) {
+    if (cCode && PIECES[cCode]?.color === piece.color && PIECES[cCode].type === piece.type) {
       sameColPieces.push(r);
     }
   }
@@ -291,6 +281,9 @@ export function formatNotation(boardBefore: (string | null)[][], m: Move, isChec
       prefixVn = isFront ? `Tiền ${piece.nameVn}` : `Hậu ${piece.nameVn}`;
       prefixVnShort = isFront ? `T${shortCode}` : `H${shortCode}`;
       prefixCn = isFront ? `前${piece.nameCn}` : `后${piece.nameCn}`;
+      fromColVn = '';
+      fromColVnShort = '';
+      fromColCn = '';
     } else if (sorted.length === 3) {
       const labels = ['Tiền', 'Trung', 'Hậu'];
       const labelsShort = ['T', 'Tr', 'H'];
@@ -298,10 +291,17 @@ export function formatNotation(boardBefore: (string | null)[][], m: Move, isChec
       prefixVn = `${labels[idx]} ${piece.nameVn}`;
       prefixVnShort = `${labelsShort[idx]}${shortCode}`;
       prefixCn = `${labelsCn[idx]}${piece.nameCn}`;
+      fromColVn = '';
+      fromColVnShort = '';
+      fromColCn = '';
+    } else if (sorted.length >= 4 && idx >= 0) {
+      prefixVn = `${piece.nameVn} ${idx + 1}`;
+      prefixVnShort = `${idx + 1}${shortCode}`;
+      prefixCn = `${isRed ? cnNums[idx] : idx + 1}${piece.nameCn}`;
+      fromColVn = '';
+      fromColVnShort = '';
+      fromColCn = '';
     }
-    fromColVn = '';
-    fromColVnShort = '';
-    fromColCn = '';
   }
 
   let dirVn = '';

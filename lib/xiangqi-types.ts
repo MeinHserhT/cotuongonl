@@ -40,6 +40,17 @@ export const PIECES: Record<string, PieceInfo> = {
   b_u: { type: 'u', color: 'b', nameCn: '',   nameVn: 'Úp',   nameEn: '?', val: 350 }
 };
 
+export const PIECE_SHORT_CODE: Record<PieceType, string> = {
+  k: 'Tg',
+  a: 'S',
+  e: 'T',
+  h: 'M',
+  r: 'X',
+  c: 'P',
+  p: 'B',
+  u: 'Úp'
+};
+
 export const INITIAL_BOARD: (string | null)[][] = [
   ['b_r', 'b_h', 'b_e', 'b_a', 'b_k', 'b_a', 'b_e', 'b_h', 'b_r'],
   [ null,  null,  null,  null,  null,  null,  null,  null,  null ],

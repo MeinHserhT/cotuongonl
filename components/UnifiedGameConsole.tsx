@@ -377,6 +377,20 @@ export function UnifiedGameConsole({
                         const blackIdx = redIdx + 1;
                         const isRedActive = currentIndex === redIdx;
                         const isBlackActive = currentIndex === blackIdx;
+                        const redLabel = pair.red
+                          ? notationMode === 'full'
+                            ? pair.red.notation.vn
+                            : pair.red.notation.vnShort
+                          : '-';
+                        const blackLabel = pair.black
+                          ? notationMode === 'full'
+                            ? pair.black.notation.vn
+                            : pair.black.notation.vnShort
+                          : '';
+                        const notationCellLayout =
+                          notationMode === 'full'
+                            ? 'min-w-0 leading-snug whitespace-normal break-words'
+                            : 'min-w-0 truncate';
 
                         return (
                           <div
@@ -390,7 +404,8 @@ export function UnifiedGameConsole({
                             <button
                               type="button"
                               onClick={() => onSelectMove(redIdx)}
-                              className={`flex-1 min-h-[44px] text-left px-2 py-1 rounded-md truncate ${controlTransition} ${
+                              title={pair.red?.notation.vn}
+                              className={`flex-1 min-h-[44px] text-left px-2 py-1 rounded-md ${notationCellLayout} ${controlTransition} ${
                                 isRedActive
                                   ? isDark
                                     ? 'bg-[#3A1919] text-[#FCA5A5] font-semibold'
@@ -398,18 +413,15 @@ export function UnifiedGameConsole({
                                   : 'text-[var(--text-danger)] hover:bg-[var(--bg-surface-active)]'
                               }`}
                             >
-                              {pair.red
-                                ? notationMode === 'full'
-                                  ? pair.red.notation.vn
-                                  : pair.red.notation.vnShort
-                                : '-'}
+                              {redLabel}
                             </button>
 
                             <button
                               type="button"
                               onClick={() => pair.black && onSelectMove(blackIdx)}
                               disabled={!pair.black}
-                              className={`flex-1 min-h-[44px] text-left px-2 py-1 rounded-md truncate ${controlTransition} ${
+                              title={pair.black?.notation.vn}
+                              className={`flex-1 min-h-[44px] text-left px-2 py-1 rounded-md ${notationCellLayout} ${controlTransition} ${
                                 pair.black
                                   ? isBlackActive
                                     ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold'
@@ -417,11 +429,7 @@ export function UnifiedGameConsole({
                                   : 'text-[var(--text-muted)]'
                               }`}
                             >
-                              {pair.black
-                                ? notationMode === 'full'
-                                  ? pair.black.notation.vn
-                                  : pair.black.notation.vnShort
-                                : ''}
+                              {blackLabel}
                             </button>
                           </div>
                         );
