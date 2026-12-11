@@ -40,7 +40,11 @@ export interface SerializableRoom {
   variant?: GameVariant;
 }
 
-function toPublicPlayerInfo(player: SerializablePlayer, isSpectator = false): PlayerInfo {
+function toPublicPlayerInfo(
+  player: SerializablePlayer,
+  isSpectator = false,
+  includeUid = true
+): PlayerInfo {
   const info: PlayerInfo = {
     id: player.id,
     name: player.name,
@@ -53,7 +57,7 @@ function toPublicPlayerInfo(player: SerializablePlayer, isSpectator = false): Pl
   };
   if (isSpectator) {
     info.isSpectator = true;
-  } else if (player.uid) {
+  } else if (includeUid && player.uid) {
     info.uid = player.uid;
   }
   return info;
@@ -104,15 +108,16 @@ export function toPublicStateFor(
   viewerColor: PieceColor | null
 ): RoomState {
   const isJieqi = room.variant === 'jieqi';
+  const includeUid = viewerColor !== null;
   return {
     roomCode: room.roomCode,
     isPublic: room.isPublic,
     isRanked: room.isRanked,
     timeLimit: room.timeLimit,
     hostId: room.hostId,
-    redPlayer: room.redPlayer ? toPublicPlayerInfo(room.redPlayer, false) : null,
-    blackPlayer: room.blackPlayer ? toPublicPlayerInfo(room.blackPlayer, false) : null,
-    spectators: room.spectators.map((s) => toPublicPlayerInfo(s, true)),
+    redPlayer: room.redPlayer ? toPublicPlayerInfo(room.redPlayer, false, includeUid) : null,
+    blackPlayer: room.blackPlayer ? toPublicPlayerInfo(room.blackPlayer, false, includeUid) : null,
+    spectators: room.spectators.map((s) => toPublicPlayerInfo(s, true, false)),
     board: room.board.map((row) => [...row]),
     turn: room.turn,
     moveHistory: room.moveHistory.map((rec) => redactMoveRecordFor(rec, viewerColor, isJieqi)),

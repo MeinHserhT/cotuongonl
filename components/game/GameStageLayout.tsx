@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
 import { XiangqiBoard } from '@/components/XiangqiBoard';
 import { BoardSideTray } from '@/components/BoardSideTray';
@@ -68,7 +68,7 @@ export interface GameStageLayoutProps {
 
 const PAGE_H1_TITLE = 'Cờ Tướng - Xiangqi Master: Chơi Cờ Tướng và Cờ Úp Trực Tuyến';
 
-export function GameStageLayout({
+export const GameStageLayout = React.memo(function GameStageLayout({
   isBoardVisible,
   startMenuOpen,
   isOnlineModalOpen,
@@ -115,6 +115,21 @@ export function GameStageLayout({
   onCloseReview,
   onStartReview
 }: GameStageLayoutProps) {
+  const [mountedOrientation, setMountedOrientation] = useState<'portrait' | 'landscape' | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(orientation: landscape)');
+    const syncOrientation = () => setMountedOrientation(mq.matches ? 'landscape' : 'portrait');
+    syncOrientation();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', syncOrientation);
+      return () => mq.removeEventListener('change', syncOrientation);
+    }
+    mq.addListener(syncOrientation);
+    return () => mq.removeListener(syncOrientation);
+  }, []);
+
   const { respondDraw } = socket;
   const handleAcceptDraw = useCallback(() => {
     respondDraw(true);
@@ -225,8 +240,13 @@ export function GameStageLayout({
   const effectiveBestMoveArrow = isActiveOnlineMatch ? null : bestMoveArrow;
   const effectiveShowReviewPanel = !isActiveOnlineMatch && isReviewOpen;
 
+  // Before client hydration resolves matchMedia, render both CSS-gated branches for Zero-CLS;
+  // afterwards mount only the active orientation so 1s timer ticks update 2 PlayerBlocks instead of 4.
+  const shouldMountPortrait = mountedOrientation !== 'landscape';
+  const shouldMountLandscape = mountedOrientation !== 'portrait';
+
   return (
-    <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto flex justify-center gap-2.5 sm:gap-3 xq-main-stage xq-modal-panel">
+    <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto flex justify-center gap-2.5 sm:gap-3 xq-main-stage xq-stage-enter">
       <h1 className="sr-only">{PAGE_H1_TITLE}</h1>
 
       <div
@@ -234,22 +254,26 @@ export function GameStageLayout({
         className="xq-board-column flex flex-col items-center gap-2 sm:gap-2.5"
       >
         {/* Portrait layout stacks opponent block and captured tray cleanly above the board */}
-        <div className="xq-only-portrait xq-portrait-match-board flex-col items-center gap-2">
-          <PlayerBlock {...topPlayerProps} orientation="horizontal" className="w-full" />
-          <BoardSideTray
-            pieces={topCapturedPieces}
-            theme={game.theme}
-            className="w-full"
-            colorMode={colorMode}
-          />
-        </div>
+        {shouldMountPortrait && (
+          <div className="xq-only-portrait xq-portrait-match-board flex-col items-center gap-2">
+            <PlayerBlock {...topPlayerProps} orientation="horizontal" className="w-full" />
+            <BoardSideTray
+              pieces={topCapturedPieces}
+              theme={game.theme}
+              className="w-full"
+              colorMode={colorMode}
+            />
+          </div>
+        )}
 
         <div className="w-full flex items-stretch justify-center gap-1.5 xq-board-row">
-          <div
-            className={`xq-only-landscape xq-side-player-slot ${topReaction ? 'z-[45]' : ''}`}
-          >
-            <PlayerBlock {...topPlayerProps} orientation="vertical" />
-          </div>
+          {shouldMountLandscape && (
+            <div
+              className={`xq-only-landscape xq-side-player-slot ${topReaction ? 'z-[45]' : ''}`}
+            >
+              <PlayerBlock {...topPlayerProps} orientation="vertical" />
+            </div>
+          )}
 
           {effectiveShowEvalBar && (
             <EvalBar
@@ -288,23 +312,27 @@ export function GameStageLayout({
             justRevealedSquare={game.justRevealedSquare}
           />
 
-          <div
-            className={`xq-only-landscape xq-side-player-slot ${bottomReaction ? 'z-[45]' : ''}`}
-          >
-            <PlayerBlock {...bottomPlayerProps} orientation="vertical" />
-          </div>
+          {shouldMountLandscape && (
+            <div
+              className={`xq-only-landscape xq-side-player-slot ${bottomReaction ? 'z-[45]' : ''}`}
+            >
+              <PlayerBlock {...bottomPlayerProps} orientation="vertical" />
+            </div>
+          )}
         </div>
 
         {/* Portrait layout places captured tray and active player block beneath the board */}
-        <div className="xq-only-portrait xq-portrait-match-board flex-col items-center gap-2">
-          <BoardSideTray
-            pieces={bottomCapturedPieces}
-            theme={game.theme}
-            className="w-full"
-            colorMode={colorMode}
-          />
-          <PlayerBlock {...bottomPlayerProps} orientation="horizontal" className="w-full" />
-        </div>
+        {shouldMountPortrait && (
+          <div className="xq-only-portrait xq-portrait-match-board flex-col items-center gap-2">
+            <BoardSideTray
+              pieces={bottomCapturedPieces}
+              theme={game.theme}
+              className="w-full"
+              colorMode={colorMode}
+            />
+            <PlayerBlock {...bottomPlayerProps} orientation="horizontal" className="w-full" />
+          </div>
+        )}
 
         {effectiveShowReviewPanel && (
           <div className="w-full max-w-[560px]">
@@ -352,4 +380,6 @@ export function GameStageLayout({
       />
     </main>
   );
-}
+});
+
+GameStageLayout.displayName = 'GameStageLayout';

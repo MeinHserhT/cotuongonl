@@ -18,7 +18,7 @@ export function SeoHomeSection() {
   const totalOpenings = Object.keys(OPENING_CATALOG).length;
 
   return (
-    <div className="relative z-10 w-full border-t border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="relative z-10 w-full border-t border-[var(--border-default)] bg-[var(--bg-canvas)] text-[var(--text-primary)] [content-visibility:auto] [contain-intrinsic-size:auto_900px]">
       <section
         aria-labelledby="home-guide-heading"
         className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-12"

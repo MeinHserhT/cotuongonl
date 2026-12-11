@@ -19,15 +19,17 @@ export function pushRoomChat(room: InternalRoom, msg: ChatMessage): void {
 export function createRoomCreatedChat(
   roomCode: string,
   variant: GameVariant,
-  assignedColor: PieceColor
+  assignedColor: PieceColor,
+  isRanked: boolean = true
 ): ChatMessage {
   const variantLabel =
     variant === 'jieqi' ? 'Thể loại: CỜ ÚP (Jieqi)' : 'Thể loại: CỜ TƯỚNG (Sáng)';
+  const modeLabel = isRanked ? 'Đấu Xếp Hạng Elo' : 'Đấu Giao Hữu (Không tính Elo)';
   const sideLabel = assignedColor === 'r' ? 'Quân Đỏ' : 'Quân Đen';
   return {
     id: generateChatId('sys'),
     senderName: 'Hệ thống',
-    text: `Phòng ${roomCode} đã được khởi tạo (${variantLabel} · Đấu Xếp Hạng Elo · Bốc thăm quân ngẫu nhiên · Cố định 15 phút, 60s/nước: Bạn cầm ${sideLabel}). Chúc bạn thi đấu vẻ vang!`,
+    text: `Phòng ${roomCode} đã được khởi tạo (${variantLabel} · ${modeLabel} · Bốc thăm quân ngẫu nhiên · Cố định 15 phút, 60s/nước: Bạn cầm ${sideLabel}). Chúc bạn thi đấu vẻ vang!`,
     isSpectator: false,
     timestamp: Date.now()
   };
@@ -45,12 +47,14 @@ export function createSpectatorJoinedChat(spectatorName: string): ChatMessage {
 
 export function createMatchStartedChat(
   redPlayer: InternalPlayer | null,
-  blackPlayer: InternalPlayer | null
+  blackPlayer: InternalPlayer | null,
+  isRanked: boolean = true
 ): ChatMessage {
+  const modeLabel = isRanked ? 'Đấu Xếp Hạng Elo' : 'Đấu Giao Hữu (Không tính Elo)';
   return {
     id: generateChatId('msg'),
     senderName: 'Hệ thống',
-    text: `Bốc thăm quân ngẫu nhiên: ${redPlayer?.name} (${redPlayer?.elo} Elo) cầm [Quân Đỏ (Tiên)], ${blackPlayer?.name} (${blackPlayer?.elo} Elo) cầm [Quân Đen]. Trận đấu tính điểm Elo chính thức bắt đầu (Thời gian: 15 phút/bên · 60s/nước)!`,
+    text: `Bốc thăm quân ngẫu nhiên: ${redPlayer?.name} (${redPlayer?.elo} Elo) cầm [Quân Đỏ (Tiên)], ${blackPlayer?.name} (${blackPlayer?.elo} Elo) cầm [Quân Đen]. Trận ${modeLabel} chính thức bắt đầu (Thời gian: 15 phút/bên · 60s/nước)!`,
     isSpectator: false,
     timestamp: Date.now()
   };
@@ -58,12 +62,14 @@ export function createMatchStartedChat(
 
 export function createRematchStartedChat(
   redPlayer: InternalPlayer | null,
-  blackPlayer: InternalPlayer | null
+  blackPlayer: InternalPlayer | null,
+  isRanked: boolean = true
 ): ChatMessage {
+  const modeLabel = isRanked ? 'Đấu Xếp Hạng Elo' : 'Đấu Giao Hữu (Không tính Elo)';
   return {
     id: generateChatId('msg'),
     senderName: 'Hệ thống',
-    text: `Ván tái đấu Xếp Hạng Elo bắt đầu! Đổi quân cờ: ${redPlayer?.name} cầm [Quân Đỏ (Tiên)], ${blackPlayer?.name} cầm [Quân Đen]. Tổng thời gian: 15 phút, 60s/nước!`,
+    text: `Ván tái đấu (${modeLabel}) bắt đầu! Đổi quân cờ: ${redPlayer?.name} cầm [Quân Đỏ (Tiên)], ${blackPlayer?.name} cầm [Quân Đen]. Tổng thời gian: 15 phút, 60s/nước!`,
     isSpectator: false,
     timestamp: Date.now()
   };

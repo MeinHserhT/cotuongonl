@@ -50,10 +50,21 @@ interface PendingResult {
   crashed?: boolean;
 }
 
+const MAX_CONSECUTIVE_WORKER_ERRORS = 2;
+const MAIN_THREAD_FALLBACK_MAX_MS = 250;
+
 let workerInstance: Worker | null = null;
 let workerFailed = false;
+let consecutiveWorkerErrors = 0;
 let reqCounter = 0;
 const pendingCallbacks = new Map<number, (result: PendingResult) => void>();
+
+function recordWorkerFailure() {
+  consecutiveWorkerErrors++;
+  if (consecutiveWorkerErrors >= MAX_CONSECUTIVE_WORKER_ERRORS) {
+    workerFailed = true;
+  }
+}
 
 function terminateWorkerAndFailPending() {
   if (workerInstance) {
@@ -76,6 +87,9 @@ function getWorker(): Worker | null {
       workerInstance = new Worker(new URL('./ai.worker.ts', import.meta.url));
       workerInstance.onmessage = (event: MessageEvent<AIWorkerResponse>) => {
         const data = event.data;
+        if (!data.error) {
+          consecutiveWorkerErrors = 0;
+        }
         const cb = pendingCallbacks.get(data.id);
         if (!cb) return;
         pendingCallbacks.delete(data.id);
@@ -91,11 +105,11 @@ function getWorker(): Worker | null {
         }
       };
       workerInstance.onerror = () => {
-        workerFailed = true;
+        recordWorkerFailure();
         terminateWorkerAndFailPending();
       };
     } catch {
-      workerFailed = true;
+      recordWorkerFailure();
       workerInstance = null;
     }
   }
@@ -117,6 +131,7 @@ export function computeAIMoveAsync(
         if (pendingCallbacks.has(id)) {
           pendingCallbacks.delete(id);
           // Terminate wedged worker so it stops burning CPU, then fall back to fast 'easy' move
+          recordWorkerFailure();
           terminateWorkerAndFailPending();
           void runFallbackAsync(variant, board, turn, 'easy', moveCount).then(resolve);
         }
@@ -165,6 +180,7 @@ export function evaluatePositionAsync(
       const timeoutId = setTimeout(() => {
         if (pendingCallbacks.has(id)) {
           pendingCallbacks.delete(id);
+          recordWorkerFailure();
           terminateWorkerAndFailPending();
           setTimeout(() => {
             void runEvaluateFallbackAsync(board, turn, Math.min(budgetMs, 100)).then(resolve);
@@ -234,7 +250,12 @@ export async function reviewGameAsync(
     return summarizeGameReview([]);
   }
 
-  const perPlyBudgetMs = 160;
+  const isLowCoreDevice =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.hardwareConcurrency === 'number' &&
+    navigator.hardwareConcurrency > 0 &&
+    navigator.hardwareConcurrency <= 2;
+  const perPlyBudgetMs = isLowCoreDevice ? 100 : 160;
   let currentBoard = cloneBoardMatrix(initialBoard ?? INITIAL_BOARD);
   let currentTurn = inferMoveSide(currentBoard, moveHistory[0], 'r');
 
@@ -307,10 +328,16 @@ async function runFallbackAsync(
   try {
     if (variant === 'jieqi') {
       const { findBestJieqiMove } = await import('./jieqi-engine');
-      return findBestJieqiMove(board, turn, difficulty, 1000);
+      return findBestJieqiMove(board, turn, difficulty, MAIN_THREAD_FALLBACK_MAX_MS);
     }
     const { findBestMoveEngine } = await import('./xiangqi-engine');
-    const res = findBestMoveEngine(board, turn, difficulty, moveCount);
+    const res = findBestMoveEngine(
+      board,
+      turn,
+      difficulty,
+      moveCount,
+      MAIN_THREAD_FALLBACK_MAX_MS
+    );
     return res?.move ?? null;
   } catch {
     return null;
@@ -324,7 +351,11 @@ async function runEvaluateFallbackAsync(
 ): Promise<PositionEvaluationResult> {
   try {
     const { evaluateBoard, findBestMoveEngine } = await import('./xiangqi-engine');
-    const res = findBestMoveEngine(board, turn, 'master', 999, timeBudgetMs);
+    const cappedBudgetMs = Math.max(
+      40,
+      Math.min(MAIN_THREAD_FALLBACK_MAX_MS, Math.round(timeBudgetMs))
+    );
+    const res = findBestMoveEngine(board, turn, 'master', 999, cappedBudgetMs);
     if (!res) {
       return {
         scoreCp: turn === 'r' ? -99999 : 99999,

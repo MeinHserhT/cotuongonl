@@ -11,14 +11,18 @@ export function calculateEloDelta(ratingA: number, ratingB: number, scoreA: numb
 export const FIRESTORE_LEADERBOARD_CACHE_TTL_MS = 60_000;
 const LEADERBOARD_DISPLAY_LIMIT = 20;
 
+export interface InternalLeaderboardEntry extends LeaderboardEntry {
+  uid?: string;
+}
+
 interface CachedFirestoreLeaderboard {
-  entries: LeaderboardEntry[];
+  entries: InternalLeaderboardEntry[];
   fetchedAt: number;
 }
 
 export class LeaderboardStore {
-  private standardMap = new Map<string, LeaderboardEntry>();
-  private jieqiMap = new Map<string, LeaderboardEntry>();
+  private standardMap = new Map<string, InternalLeaderboardEntry>();
+  private jieqiMap = new Map<string, InternalLeaderboardEntry>();
   private firestoreCache: Record<GameVariant, CachedFirestoreLeaderboard | null> = {
     standard: null,
     jieqi: null
@@ -26,7 +30,7 @@ export class LeaderboardStore {
 
   public setFirestoreLeaderboard(
     variant: GameVariant,
-    entries: LeaderboardEntry[] | null,
+    entries: InternalLeaderboardEntry[] | null,
     now: number = Date.now()
   ): void {
     if (!entries || entries.length === 0) {
@@ -55,37 +59,47 @@ export class LeaderboardStore {
     const cached = this.firestoreCache[v];
     const firestoreEntries = cached?.entries ?? [];
 
-    let combined: LeaderboardEntry[];
+    let combined: InternalLeaderboardEntry[];
     if (firestoreEntries.length > 0) {
-      const mergedByName = new Map<string, LeaderboardEntry>();
-      for (const entry of firestoreEntries) {
-        const key = entry.name.trim().toLowerCase();
-        if (!mergedByName.has(key)) {
-          mergedByName.set(key, { ...entry, variant: v });
+      const mergedByUid = new Map<string, InternalLeaderboardEntry>();
+      firestoreEntries.forEach((entry, idx) => {
+        const cleanUid = typeof entry.uid === 'string' ? entry.uid.trim() : '';
+        const key = cleanUid ? `uid:${cleanUid}` : `fs:${idx}`;
+        if (!mergedByUid.has(key)) {
+          mergedByUid.set(key, { ...entry, variant: v });
         }
-      }
-      for (const memEntry of targetMap.values()) {
-        const key = memEntry.name.trim().toLowerCase();
-        const existing = mergedByName.get(key);
+      });
+      for (const [mapKey, memEntry] of targetMap.entries()) {
+        const cleanUid = typeof memEntry.uid === 'string' ? memEntry.uid.trim() : '';
+        const key = cleanUid ? `uid:${cleanUid}` : mapKey;
+        const existing = mergedByUid.get(key);
         if (!existing) {
-          mergedByName.set(key, { ...memEntry, variant: v });
+          mergedByUid.set(key, { ...memEntry, variant: v });
         } else {
           const existingGames = existing.wins + existing.losses + existing.draws;
           const memGames = memEntry.wins + memEntry.losses + memEntry.draws;
           if (memGames > existingGames || memEntry.elo > existing.elo) {
-            mergedByName.set(key, { ...memEntry, variant: v });
+            mergedByUid.set(key, { ...memEntry, variant: v });
           }
         }
       }
-      combined = Array.from(mergedByName.values());
+      combined = Array.from(mergedByUid.values());
     } else {
       combined = Array.from(targetMap.values());
     }
 
     const sorted = [...combined].sort((a, b) => b.elo - a.elo || b.wins - a.wins);
-    return sorted
-      .slice(0, LEADERBOARD_DISPLAY_LIMIT)
-      .map((item, idx) => ({ ...item, variant: v, rank: idx + 1 }));
+    return sorted.slice(0, LEADERBOARD_DISPLAY_LIMIT).map((item, idx) => ({
+      rank: idx + 1,
+      name: item.name,
+      elo: item.elo,
+      tier: item.tier,
+      wins: item.wins,
+      losses: item.losses,
+      draws: item.draws,
+      winRate: item.winRate,
+      variant: v
+    }));
   }
 
   public getLeaderboard(variant?: GameVariant): LeaderboardEntry[] {
@@ -110,9 +124,20 @@ export class LeaderboardStore {
     variant: GameVariant = 'standard',
     initialBaseElo: number = 1200
   ): void {
+    // Strictly allow verified uid:<uid> keys; never insert local:* guest entries.
+    if (typeof key !== 'string' || !key.startsWith('uid:')) {
+      return;
+    }
+    const uid = key.slice(4).trim();
+    if (!uid) {
+      return;
+    }
+    const normalizedKey = `uid:${uid}`;
+
     const targetMap = variant === 'jieqi' ? this.jieqiMap : this.standardMap;
     const baseElo = clampElo(initialBaseElo);
-    const existing = targetMap.get(key) || {
+    const existing = targetMap.get(normalizedKey) || {
+      uid,
       rank: 99,
       name,
       elo: baseElo,
@@ -132,8 +157,9 @@ export class LeaderboardStore {
     const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
     const tier = getRankTier(newElo).tier;
 
-    targetMap.set(key, {
+    targetMap.set(normalizedKey, {
       ...existing,
+      uid,
       name,
       elo: newElo,
       tier,
@@ -146,7 +172,7 @@ export class LeaderboardStore {
 
     while (targetMap.size > MAX_LEADERBOARD_ENTRIES) {
       let lowestKey: string | null = null;
-      let lowestEntry: LeaderboardEntry | null = null;
+      let lowestEntry: InternalLeaderboardEntry | null = null;
       for (const [entryKey, entry] of targetMap.entries()) {
         if (
           !lowestEntry ||

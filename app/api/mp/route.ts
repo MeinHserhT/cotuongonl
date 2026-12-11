@@ -3,6 +3,7 @@ import { getRoomManager } from '@/server/room-manager';
 import {
   MAX_HTTP_BATCH_SIZE,
   MAX_HTTP_BODY_BYTES,
+  extractTrustedForwardedHost,
   isAllowedOrigin,
   isValidClientId,
   resolveClientIpFromHeaders
@@ -70,13 +71,22 @@ async function readBoundedUtf8Body(
 }
 
 export async function POST(req: NextRequest) {
-  // 1. Origin check (present Origin must be allowlisted; absent Origin allowed for non-browser clients)
+  // 1. Origin check (required in production unless ALLOW_MISSING_ORIGIN=1)
   const origin = req.headers.get('origin');
-  if (origin !== null) {
+  const allowMissingOrigin =
+    process.env.NODE_ENV !== 'production' || process.env.ALLOW_MISSING_ORIGIN === '1';
+  if (origin === null) {
+    if (!allowMissingOrigin) {
+      return NextResponse.json(
+        { error: 'Origin không được phép.', messages: [] },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
+    }
+  } else {
     const host = req.headers.get('host') || req.nextUrl.host || null;
     const forwardedHost =
       process.env.TRUST_PROXY === '1'
-        ? req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || null
+        ? extractTrustedForwardedHost(req.headers.get('x-forwarded-host'))
         : null;
     if (!isAllowedOrigin(origin, host, { forwardedHost })) {
       return NextResponse.json(

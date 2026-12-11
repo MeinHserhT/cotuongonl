@@ -1,5 +1,10 @@
 import type { ClientMessage, ServerMessage } from '../../lib/multiplayer-types';
-import { type ClientSocket, MAX_HTTP_CLIENTS } from '../security';
+import {
+  type ClientSocket,
+  MAX_HTTP_CLIENTS,
+  MAX_HTTP_CLIENTS_PER_IP,
+  normalizeRemoteIp
+} from '../security';
 import {
   HTTP_CLIENT_TTL_MS,
   HTTP_OUTBOX_MAX_LENGTH,
@@ -10,6 +15,7 @@ export interface HttpClientEntry {
   socket: ClientSocket;
   outbox: ServerMessage[];
   lastSeen: number;
+  ip?: string;
 }
 
 export function hasRoomExitInBatch(
@@ -29,9 +35,53 @@ export function hasRoomExitInBatch(
   });
 }
 
+function normalizeClientIp(clientIp?: string): string | undefined {
+  if (!clientIp) return undefined;
+  const normalized = normalizeRemoteIp(clientIp);
+  return normalized !== 'unknown' ? normalized : undefined;
+}
+
 export class HttpClientStore {
   private readonly clients = new Map<string, HttpClientEntry>();
+  private readonly clientsPerIp = new Map<string, number>();
   private readonly socketToClientId = new WeakMap<ClientSocket, string>();
+
+  private incrementIpCount(ip: string | undefined): void {
+    if (!ip) return;
+    this.clientsPerIp.set(ip, (this.clientsPerIp.get(ip) ?? 0) + 1);
+  }
+
+  private decrementIpCount(ip: string | undefined): void {
+    if (!ip) return;
+    const current = this.clientsPerIp.get(ip) ?? 0;
+    if (current <= 1) {
+      this.clientsPerIp.delete(ip);
+    } else {
+      this.clientsPerIp.set(ip, current - 1);
+    }
+  }
+
+  private evictOldestForIp(
+    ip: string,
+    excludeClientId: string | undefined,
+    onEvict: (evictedClientId: string, evictedSocket: ClientSocket) => void
+  ): void {
+    while ((this.clientsPerIp.get(ip) ?? 0) >= MAX_HTTP_CLIENTS_PER_IP) {
+      let evictedId: string | undefined;
+      let evictedClient: HttpClientEntry | undefined;
+      for (const [existingId, existingClient] of this.clients.entries()) {
+        if (existingId !== excludeClientId && existingClient.ip === ip) {
+          evictedId = existingId;
+          evictedClient = existingClient;
+          break;
+        }
+      }
+      if (!evictedId || !evictedClient) break;
+      this.clients.delete(evictedId);
+      this.decrementIpCount(evictedClient.ip);
+      onEvict(evictedId, evictedClient.socket);
+    }
+  }
 
   public isHttpSocket(ws: ClientSocket): boolean {
     return this.socketToClientId.has(ws);
@@ -48,15 +98,22 @@ export class HttpClientStore {
   public getOrCreateClient(
     clientId: string,
     now: number,
-    onEvict: (evictedClientId: string, evictedSocket: ClientSocket) => void
+    onEvict: (evictedClientId: string, evictedSocket: ClientSocket) => void,
+    clientIp?: string
   ): HttpClientEntry {
+    const normalizedIp = normalizeClientIp(clientIp);
     let client = this.clients.get(clientId);
     if (!client) {
+      if (normalizedIp) {
+        this.evictOldestForIp(normalizedIp, undefined, onEvict);
+      }
+
       while (this.clients.size >= MAX_HTTP_CLIENTS) {
         const oldest = this.clients.entries().next().value;
         if (!oldest) break;
         const [oldestId, oldestClient] = oldest;
         this.clients.delete(oldestId);
+        this.decrementIpCount(oldestClient.ip);
         onEvict(oldestId, oldestClient.socket);
       }
 
@@ -82,9 +139,22 @@ export class HttpClientStore {
       };
 
       this.socketToClientId.set(socket, clientId);
-      client = { socket, outbox, lastSeen: now };
+      client = {
+        socket,
+        outbox,
+        lastSeen: now,
+        ...(normalizedIp ? { ip: normalizedIp } : {})
+      };
       this.clients.set(clientId, client);
+      this.incrementIpCount(normalizedIp);
       return client;
+    }
+
+    if (normalizedIp && client.ip !== normalizedIp) {
+      this.decrementIpCount(client.ip);
+      this.evictOldestForIp(normalizedIp, clientId, onEvict);
+      client.ip = normalizedIp;
+      this.incrementIpCount(normalizedIp);
     }
 
     client.lastSeen = now;
@@ -101,6 +171,7 @@ export class HttpClientStore {
     for (const [clientId, client] of this.clients.entries()) {
       if (now - client.lastSeen > HTTP_CLIENT_TTL_MS) {
         this.clients.delete(clientId);
+        this.decrementIpCount(client.ip);
         onEvict(clientId, client.socket);
       }
     }
@@ -129,5 +200,6 @@ export class HttpClientStore {
 
   public clear(): void {
     this.clients.clear();
+    this.clientsPerIp.clear();
   }
 }

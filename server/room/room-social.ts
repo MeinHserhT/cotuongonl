@@ -1,11 +1,19 @@
 import { randomBytes } from 'node:crypto';
 import type { GameVariant } from '../../lib/xiangqi-types';
 import type { FriendOnlineStatus, IncomingChallenge } from '../../lib/multiplayer-types';
-import { type ClientSocket, clampElo, safeSend } from '../security';
+import {
+  CHALLENGE_COOLDOWN_MS,
+  type ClientSocket,
+  clampElo,
+  safeSend
+} from '../security';
 import type { VerifiedFirebaseUser } from '../firebase-admin';
 
 export const CHALLENGE_TTL_MS = 45_000;
+export const FRIENDS_CACHE_TTL_MS = 60_000;
 const MAX_ACTIVE_CHALLENGES = 500;
+const MAX_FRIENDS_CACHE_ENTRIES = 2000;
+const MAX_CHALLENGE_COOLDOWNS = 5000;
 
 interface PendingChallenge {
   challengeId: string;
@@ -17,6 +25,11 @@ interface PendingChallenge {
   targetUid: string;
   variant: GameVariant;
   expiresAt: number;
+}
+
+interface CachedAcceptedFriends {
+  friends: Set<string>;
+  fetchedAt: number;
 }
 
 export interface AcceptedChallengeMatch {
@@ -34,9 +47,52 @@ export class RoomSocialManager {
   private readonly uidToSockets = new Map<string, Set<ClientSocket>>();
   private readonly socketToUid = new Map<ClientSocket, string>();
   private readonly challenges = new Map<string, PendingChallenge>();
+  private readonly acceptedFriendsCache = new Map<string, CachedAcceptedFriends>();
+  private readonly challengeCooldowns = new Map<string, number>();
 
   private isSocketOpen(ws: ClientSocket): boolean {
     return typeof ws.readyState !== 'number' || ws.readyState === 1;
+  }
+
+  public getCachedAcceptedFriends(
+    uid: string,
+    now: number = Date.now()
+  ): Set<string> | undefined {
+    const cached = this.acceptedFriendsCache.get(uid);
+    if (!cached) return undefined;
+    if (now - cached.fetchedAt >= FRIENDS_CACHE_TTL_MS) {
+      this.acceptedFriendsCache.delete(uid);
+      return undefined;
+    }
+    return cached.friends;
+  }
+
+  public setCachedAcceptedFriends(
+    uid: string,
+    friends: Set<string>,
+    now: number = Date.now()
+  ): void {
+    if (
+      !this.acceptedFriendsCache.has(uid) &&
+      this.acceptedFriendsCache.size >= MAX_FRIENDS_CACHE_ENTRIES
+    ) {
+      for (const [cachedUid, entry] of this.acceptedFriendsCache.entries()) {
+        if (now - entry.fetchedAt >= FRIENDS_CACHE_TTL_MS) {
+          this.acceptedFriendsCache.delete(cachedUid);
+        }
+        if (this.acceptedFriendsCache.size < MAX_FRIENDS_CACHE_ENTRIES) break;
+      }
+      while (this.acceptedFriendsCache.size >= MAX_FRIENDS_CACHE_ENTRIES) {
+        const oldestUid = this.acceptedFriendsCache.keys().next().value;
+        if (oldestUid === undefined) break;
+        this.acceptedFriendsCache.delete(oldestUid);
+      }
+    }
+    this.acceptedFriendsCache.delete(uid);
+    this.acceptedFriendsCache.set(uid, {
+      friends: new Set(friends),
+      fetchedAt: now
+    });
   }
 
   private getOpenSocketsForUid(uid: string): ClientSocket[] {
@@ -138,6 +194,18 @@ export class RoomSocialManager {
       return null;
     }
 
+    const cooldownKey = `${fromAuth.uid}:${targetUid}`;
+    const lastSentAt = this.challengeCooldowns.get(cooldownKey);
+    if (typeof lastSentAt === 'number' && now - lastSentAt < CHALLENGE_COOLDOWN_MS) {
+      safeSend(fromSocket, {
+        type: 'CHALLENGE_STATUS',
+        challengeId: '',
+        status: 'unavailable',
+        message: 'Vui lòng đợi vài giây trước khi thách đấu lại kỳ thủ này.'
+      });
+      return null;
+    }
+
     const targetSockets = this.getOpenSocketsForUid(targetUid);
     if (targetSockets.length === 0) {
       safeSend(fromSocket, {
@@ -189,6 +257,25 @@ export class RoomSocialManager {
       expiresAt
     };
     this.challenges.set(challengeId, pending);
+
+    if (
+      !this.challengeCooldowns.has(cooldownKey) &&
+      this.challengeCooldowns.size >= MAX_CHALLENGE_COOLDOWNS
+    ) {
+      for (const [key, ts] of this.challengeCooldowns.entries()) {
+        if (now - ts >= CHALLENGE_COOLDOWN_MS) {
+          this.challengeCooldowns.delete(key);
+        }
+        if (this.challengeCooldowns.size < MAX_CHALLENGE_COOLDOWNS) break;
+      }
+      while (this.challengeCooldowns.size >= MAX_CHALLENGE_COOLDOWNS) {
+        const oldestKey = this.challengeCooldowns.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.challengeCooldowns.delete(oldestKey);
+      }
+    }
+    this.challengeCooldowns.delete(cooldownKey);
+    this.challengeCooldowns.set(cooldownKey, now);
 
     const incoming: IncomingChallenge = {
       challengeId,
@@ -303,11 +390,23 @@ export class RoomSocialManager {
         });
       }
     }
+    for (const [uid, entry] of this.acceptedFriendsCache.entries()) {
+      if (now - entry.fetchedAt >= FRIENDS_CACHE_TTL_MS) {
+        this.acceptedFriendsCache.delete(uid);
+      }
+    }
+    for (const [key, lastSentAt] of this.challengeCooldowns.entries()) {
+      if (now - lastSentAt >= CHALLENGE_COOLDOWN_MS) {
+        this.challengeCooldowns.delete(key);
+      }
+    }
   }
 
   public clear(): void {
     this.uidToSockets.clear();
     this.socketToUid.clear();
     this.challenges.clear();
+    this.acceptedFriendsCache.clear();
+    this.challengeCooldowns.clear();
   }
 }

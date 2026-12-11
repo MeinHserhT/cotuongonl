@@ -456,7 +456,7 @@ textarea {
 
 /* Xiangqi Piece & Tactile Feedback */
 .piece {
-  transition: transform 180ms var(--ease-out-smooth), box-shadow 180ms var(--ease-out-smooth);
+  transition: transform 180ms var(--ease-out-smooth);
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -524,20 +524,34 @@ textarea {
 }
 
 .piece.piece-king.piece-king-in-check {
+  position: relative;
   box-shadow:
-    0 0 20px 3px rgba(239, 68, 68, 0.85),
+    0 0 16px 2px rgba(239, 68, 68, 0.75),
     0 3px 8px rgba(0, 0, 0, 0.45),
     inset 0 2px 4px #ffffff,
-    inset 0 0 0 1.5px rgba(220, 38, 38, 0.8) !important;
-  animation: king-check-pulse 1.4s ease-in-out infinite !important;
+    inset 0 0 0 1.5px rgba(220, 38, 38, 0.85) !important;
+}
+
+.piece.piece-king.piece-king-in-check::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  pointer-events: none;
+  box-shadow:
+    0 0 14px 4px rgba(239, 68, 68, 0.92),
+    inset 0 0 8px 1px rgba(239, 68, 68, 0.55);
+  animation: king-check-pulse 1.4s ease-in-out infinite;
 }
 
 @keyframes king-check-pulse {
   0%, 100% {
-    filter: brightness(1.1) drop-shadow(0 0 6px rgba(239, 68, 68, 0.7));
+    opacity: 0.45;
+    transform: scale(1);
   }
   50% {
-    filter: brightness(1.22) drop-shadow(0 0 14px rgba(239, 68, 68, 0.95));
+    opacity: 1;
+    transform: scale(1.06);
   }
 }
 
@@ -612,15 +626,18 @@ textarea {
 @keyframes cannonball-pulse {
   0%, 100% {
     transform: translate(-50%, -50%) scale(1);
-    filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.9)) drop-shadow(0 0 20px rgba(245, 158, 11, 0.8));
+    opacity: 0.88;
   }
   50% {
     transform: translate(-50%, -50%) scale(1.15);
-    filter: drop-shadow(0 0 16px rgba(239, 68, 68, 1)) drop-shadow(0 0 30px rgba(251, 191, 36, 0.95));
+    opacity: 1;
   }
 }
 
 .cannonball-core {
+  box-shadow:
+    0 0 12px rgba(239, 68, 68, 0.95),
+    0 0 24px rgba(245, 158, 11, 0.85);
   animation: cannonball-pulse 0.2s ease-in-out infinite;
 }
 
@@ -628,12 +645,10 @@ textarea {
   0% {
     transform: scale(0.9);
     opacity: 0.95;
-    box-shadow: 0 0 15px rgba(245, 158, 11, 0.8), inset 0 0 10px rgba(245, 158, 11, 0.6);
   }
   50% {
     transform: scale(1.35);
     opacity: 0.6;
-    box-shadow: 0 0 25px rgba(239, 68, 68, 0.9), inset 0 0 15px rgba(239, 68, 68, 0.8);
   }
   100% {
     transform: scale(1.6);
@@ -642,6 +657,7 @@ textarea {
 }
 
 .cannon-screen-pulse {
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.85), inset 0 0 12px rgba(245, 158, 11, 0.7);
   animation: cannon-screen-ring 0.6s cubic-bezier(0.1, 0.8, 0.2, 1) infinite;
 }
 
@@ -649,17 +665,14 @@ textarea {
   0% {
     transform: scale(0.4);
     opacity: 1;
-    filter: brightness(2.5);
   }
   40% {
     transform: scale(1.6);
     opacity: 0.95;
-    filter: brightness(1.8);
   }
   100% {
     transform: scale(2.4);
     opacity: 0;
-    filter: brightness(1);
   }
 }
 
@@ -739,22 +752,22 @@ textarea {
 
 .xq-modal-panel {
   animation: xq-modal-in 280ms var(--ease-out-smooth) both;
-  will-change: transform, opacity;
+}
+
+.xq-stage-enter {
+  animation: xq-modal-in 280ms var(--ease-out-smooth) both;
 }
 
 .xq-modal-panel-ssr {
   animation: xq-modal-settle var(--dur-base) var(--ease-out-smooth) both;
-  will-change: transform;
 }
 
 .xq-drawer-panel {
   animation: xq-drawer-in 300ms var(--ease-out-smooth) both;
-  will-change: transform, opacity;
 }
 
 .xq-toast-in {
   animation: xq-toast-in var(--dur-base) var(--ease-out-smooth) both;
-  will-change: transform, opacity;
 }
 
 /* Accordions and disclosures (.collapsible + .collapsible-inner, both with .ui-ease) */
@@ -1160,7 +1173,7 @@ html.theme-switching *:not(.daynight-hit-target, .daynight-switch, .daynight-swi
 
 /* Press feedback: buttons dip to 0.97 while held. Board cells and custom switches handle press themselves. */
 button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.daynight-hit-target):not([data-no-press])) {
-  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, translate, scale, rotate;
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, transform, translate, scale, rotate;
   transition-duration: var(--tw-duration, var(--dur-fast));
   transition-timing-function: var(--tw-ease, var(--ease-out-smooth));
 }
@@ -1303,7 +1316,6 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
 
 .xq-reaction-bubble {
   animation: xq-reaction-bubble-in-up var(--dur-base) var(--ease-out-smooth) both;
-  will-change: transform, opacity;
 }
 
 .xq-reaction-bubble[data-direction="down"] {
@@ -1334,7 +1346,6 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
 
 .xq-reaction-popover {
   animation: xq-reaction-popover-in-portrait 200ms var(--ease-out-smooth) both;
-  will-change: transform, opacity;
 }
 
 @media (orientation: landscape) {

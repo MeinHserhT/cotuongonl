@@ -15,7 +15,9 @@ export const RATE_LIMIT_IP_PER_SEC = 60;
 export const RATE_LIMIT_WINDOW_MS = 1000;
 export const RATE_LIMIT_MAX_BUCKETS = 10000;
 export const MAX_ROOMS = 500;
+export const MAX_ROOMS_PER_IP = 3;
 export const MAX_HTTP_CLIENTS = 2000;
+export const MAX_HTTP_CLIENTS_PER_IP = 10;
 export const MAX_SPECTATORS_PER_ROOM = 50;
 export const MAX_LEADERBOARD_ENTRIES = 500;
 export const MAX_CHAT_MESSAGES = 50;
@@ -23,6 +25,11 @@ export const ROOM_CODE_MAX_ATTEMPTS = 32;
 export const MIN_PLAYER_ELO = 800;
 export const MAX_PLAYER_ELO = 3000;
 export const DEFAULT_PLAYER_ELO = 1200;
+export const MIN_RANKED_PLIES = 6;
+export const MAX_RANKED_PAIR_MATCHES_PER_HOUR = 3;
+export const CHALLENGE_COOLDOWN_MS = 15_000;
+export const MAX_ROOM_MOVES = 400;
+export const NO_CAPTURE_DRAW_PLIES = 120;
 export const MAX_PLAYER_NAME_LENGTH = 32;
 export const MAX_ROOM_CODE_LENGTH = 12;
 export const MAX_CHAT_TEXT_LENGTH = 160;
@@ -34,6 +41,11 @@ export const CHALLENGE_ID_REGEX = /^[a-zA-Z0-9_-]{8,128}$/;
 
 const WS_READY_STATE_OPEN = 1;
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const TRUSTED_SINGLE_IP_HEADERS = [
+  'cf-connecting-ip',
+  'x-vercel-forwarded-for',
+  'fly-client-ip'
+] as const;
 
 export interface ClientSocket {
   send(data: string): void;
@@ -47,8 +59,19 @@ export function isValidClientId(value: unknown): value is string {
 
 export function normalizeRemoteIp(rawIp: string | undefined | null): string {
   if (typeof rawIp !== 'string') return 'unknown';
-  let ip = rawIp.split(',')[0]?.trim() ?? '';
+  let ip = rawIp.trim();
   if (!ip) return 'unknown';
+
+  // If a comma-separated IP chain is passed, pick the rightmost non-empty entry
+  // so client-prepended spoofed addresses cannot override the real peer IP.
+  if (ip.includes(',')) {
+    const parts = ip
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
+    ip = parts.length > 0 ? parts[parts.length - 1] : '';
+    if (!ip) return 'unknown';
+  }
 
   // Strip IPv6 zone identifier (e.g. fe80::1%eth0)
   const zoneIdx = ip.indexOf('%');
@@ -85,17 +108,64 @@ export function normalizeRemoteIp(rawIp: string | undefined | null): string {
   return ip || 'unknown';
 }
 
+function getTrustProxyHops(): number {
+  const raw = process.env.TRUST_PROXY_HOPS;
+  if (!raw) return 1;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+}
+
+export function extractTrustedClientIpFromXff(
+  xff: string | string[] | null | undefined,
+  hops: number = getTrustProxyHops()
+): string | undefined {
+  const raw = Array.isArray(xff) ? xff.join(',') : xff;
+  if (typeof raw !== 'string') return undefined;
+  const parts = raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  if (parts.length === 0) return undefined;
+  const safeHops = Number.isInteger(hops) && hops >= 1 ? hops : 1;
+  const candidate = parts[Math.max(0, parts.length - safeHops)];
+  const normalized = normalizeRemoteIp(candidate);
+  return normalized !== 'unknown' ? normalized : undefined;
+}
+
+export function extractTrustedForwardedHost(
+  raw: string | string[] | null | undefined
+): string | null {
+  const joined = Array.isArray(raw) ? raw.join(',') : raw;
+  if (typeof joined !== 'string') return null;
+  const parts = joined
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  if (parts.length === 0) return null;
+  return parts[parts.length - 1];
+}
+
+function resolveTrustedProxyIp(
+  getHeader: (name: string) => string | string[] | null | undefined
+): string | undefined {
+  for (const headerName of TRUSTED_SINGLE_IP_HEADERS) {
+    const raw = getHeader(headerName);
+    const candidate = Array.isArray(raw) ? raw.join(',') : raw;
+    if (typeof candidate === 'string' && candidate.trim()) {
+      const normalized = normalizeRemoteIp(candidate);
+      if (normalized !== 'unknown') return normalized;
+    }
+  }
+  return extractTrustedClientIpFromXff(getHeader('x-forwarded-for'));
+}
+
 export function resolveClientIpFromNodeRequest(req: {
   headers: Record<string, string | string[] | undefined>;
   socket?: { remoteAddress?: string | undefined } | null;
 }): string | undefined {
   if (process.env.TRUST_PROXY === '1') {
-    const xff = req.headers['x-forwarded-for'];
-    const raw = Array.isArray(xff) ? xff[0] : xff;
-    if (typeof raw === 'string' && raw.trim()) {
-      const normalized = normalizeRemoteIp(raw);
-      if (normalized !== 'unknown') return normalized;
-    }
+    const proxyIp = resolveTrustedProxyIp((name) => req.headers[name]);
+    if (proxyIp) return proxyIp;
   }
   const remote = req.socket?.remoteAddress;
   if (typeof remote === 'string' && remote.trim()) {
@@ -109,16 +179,15 @@ export function resolveClientIpFromHeaders(headers: {
   get(name: string): string | null;
 }): string | undefined {
   if (process.env.TRUST_PROXY === '1') {
-    const xff = headers.get('x-forwarded-for');
-    if (xff && xff.trim()) {
-      const normalized = normalizeRemoteIp(xff);
+    const proxyIp = resolveTrustedProxyIp((name) => headers.get(name));
+    if (proxyIp) return proxyIp;
+  }
+  if ((globalThis as { __xiangqiCustomServer?: boolean }).__xiangqiCustomServer === true) {
+    const internalIp = headers.get(REMOTE_IP_HEADER);
+    if (internalIp && internalIp.trim()) {
+      const normalized = normalizeRemoteIp(internalIp);
       if (normalized !== 'unknown') return normalized;
     }
-  }
-  const internalIp = headers.get(REMOTE_IP_HEADER);
-  if (internalIp && internalIp.trim()) {
-    const normalized = normalizeRemoteIp(internalIp);
-    if (normalized !== 'unknown') return normalized;
   }
   return undefined;
 }

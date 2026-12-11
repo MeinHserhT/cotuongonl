@@ -3,6 +3,7 @@
 import React from 'react';
 import { SlidersHorizontal, X, Play, RotateCw } from 'lucide-react';
 import { BotDifficulty } from '@/lib/xiangqi-types';
+import { usePerfTier } from '@/lib/perf-tier';
 import { ModeVariantSelector, VariantEloStats } from './ModeVariantSelector';
 import { AggressiveToggle } from './ui/AggressiveToggle';
 import { ModalShell } from './ui/ModalShell';
@@ -64,6 +65,8 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
   glassSurface = false,
 }) => {
   const isDark = colorMode !== 'light';
+  const perfTier = usePerfTier();
+  const useGlassBlur = glassSurface && perfTier !== 'low';
 
   const backdropTone = glassSurface
     ? isDark
@@ -72,9 +75,13 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
     : '!bg-black/35';
 
   const panelSurfaceClass = glassSurface
-    ? isDark
-      ? 'bg-[#1B1510]/92 border-[var(--border-interactive)] text-[var(--text-primary)] backdrop-blur-md shadow-[var(--shadow-surface)]'
-      : 'bg-white/92 border-[var(--border-interactive)] text-[var(--text-primary)] backdrop-blur-md shadow-[var(--shadow-surface)]'
+    ? useGlassBlur
+      ? isDark
+        ? 'bg-[#1B1510]/92 border-[var(--border-interactive)] text-[var(--text-primary)] backdrop-blur-md shadow-[var(--shadow-surface)]'
+        : 'bg-white/92 border-[var(--border-interactive)] text-[var(--text-primary)] backdrop-blur-md shadow-[var(--shadow-surface)]'
+      : isDark
+        ? 'bg-[#1B1510]/96 border-[var(--border-interactive)] text-[var(--text-primary)] shadow-[var(--shadow-surface)]'
+        : 'bg-white/96 border-[var(--border-interactive)] text-[var(--text-primary)] shadow-[var(--shadow-surface)]'
     : 'bg-[var(--bg-surface)] border-[var(--border-interactive)] text-[var(--text-primary)] shadow-[var(--shadow-surface)]';
 
   const dividerClass = 'border-[var(--border-default)]';

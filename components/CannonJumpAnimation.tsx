@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { computeCurveTrajectory } from '@/lib/trajectory';
+import { detectPerfTier } from '@/lib/perf-tier';
 
 export interface CannonJumpData {
   fromR: number;
@@ -66,6 +67,10 @@ export function CannonJumpAnimation({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const perfTier = detectPerfTier();
+    const dprCap = perfTier === 'low' ? 1 : perfTier === 'balanced' ? 1.5 : 2;
+    const particleScale = perfTier === 'low' ? 0.6 : perfTier === 'balanced' ? 0.8 : 1;
+
     const trajectory = computeCurveTrajectory(
       data.fromR,
       data.fromC,
@@ -98,7 +103,7 @@ export function CannonJumpAnimation({
 
     const spawnExplosionShrapnel = (x: number, y: number) => {
       const colors = ['#fef08a', '#facc15', '#fb923c', '#f87171', '#ef4444', '#ffffff'];
-      const count = 28;
+      const count = Math.max(12, Math.round(28 * particleScale));
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
         const speed = 2.5 + Math.random() * 5.0;
@@ -119,7 +124,8 @@ export function CannonJumpAnimation({
 
     const initMuzzleBlast = (x: number, y: number, targetX: number, targetY: number) => {
       const baseAngle = Math.atan2(targetY - y, targetX - x);
-      for (let i = 0; i < 14; i++) {
+      const count = Math.max(6, Math.round(14 * particleScale));
+      for (let i = 0; i < count; i++) {
         const angle = baseAngle + (Math.random() - 0.5) * 0.8;
         const speed = 1.5 + Math.random() * 3.8;
         particles.push({
@@ -135,6 +141,8 @@ export function CannonJumpAnimation({
         });
       }
     };
+
+    const flightSparkCount = Math.max(1, Math.round(2 * particleScale));
 
     const render = (now: number) => {
       if (animStart === null) {
@@ -171,7 +179,7 @@ export function CannonJumpAnimation({
       }
 
       if (rawT < 1.0) {
-        for (let i = 0; i < 2; i++) {
+        for (let i = 0; i < flightSparkCount; i++) {
           const jitterX = (Math.random() - 0.5) * 4;
           const jitterY = (Math.random() - 0.5) * 4;
           particles.push({
@@ -201,6 +209,7 @@ export function CannonJumpAnimation({
       }
 
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx * dtScale;
@@ -213,14 +222,12 @@ export function CannonJumpAnimation({
         }
 
         if (p.type === 'spark') {
-          ctx.globalCompositeOperation = 'lighter';
           ctx.fillStyle = p.color;
           ctx.globalAlpha = p.alpha;
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
         } else if (p.type === 'shrapnel') {
-          ctx.globalCompositeOperation = 'lighter';
           if (!p.trail) p.trail = [];
           p.trail.push({ x: p.x, y: p.y });
           if (p.trail.length > 4) p.trail.shift();
@@ -275,9 +282,9 @@ export function CannonJumpAnimation({
     const updateCanvasSize = () => {
       if (!containerRef.current || !canvas) return;
       const rect = containerRef.current.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
+      const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
     };
 
     updateCanvasSize();

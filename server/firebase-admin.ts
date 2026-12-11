@@ -10,10 +10,9 @@ import { getAuth, type Auth, type DecodedIdToken } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import { type GameVariant, type PieceColor, getRankTier } from '../lib/xiangqi-types';
-import type { LeaderboardEntry } from '../lib/multiplayer-types';
 import type { UserProfileData } from '../lib/firebase';
 import { DEFAULT_PLAYER_ELO, clampElo } from './security';
-import { calculateEloDelta } from './leaderboard';
+import { type InternalLeaderboardEntry, calculateEloDelta } from './leaderboard';
 
 const ADMIN_APP_NAME = 'xiangqi-server-admin';
 const FIRESTORE_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -57,7 +56,11 @@ export interface FirebaseAdminAdapter {
   verifyIdToken(token: string): Promise<VerifiedFirebaseUser | null>;
   getUserElos?(uid: string): Promise<UserElos | null>;
   getUserElo?(uid: string, variant: GameVariant): Promise<number | null>;
-  fetchLeaderboard?(variant: GameVariant, limitCount?: number): Promise<LeaderboardEntry[] | null>;
+  fetchLeaderboard?(
+    variant: GameVariant,
+    limitCount?: number
+  ): Promise<InternalLeaderboardEntry[] | null>;
+  getAcceptedFriendUids?(uid: string): Promise<Set<string> | null>;
   persistRankedMatch(params: PersistRankedMatchParams): Promise<boolean>;
 }
 
@@ -229,7 +232,11 @@ function buildDefaultUserProfile(player: RankedMatchPlayerInput, nowIso: string)
       ? player.email.trim().slice(0, 100)
       : null;
   const safePhoto =
-    typeof player.photoURL === 'string' && player.photoURL.length <= 480 ? player.photoURL : null;
+    typeof player.photoURL === 'string' &&
+    player.photoURL.startsWith('https://') &&
+    player.photoURL.length <= 480
+      ? player.photoURL
+      : null;
 
   return {
     uid: player.uid,
@@ -394,13 +401,14 @@ export async function getUserEloFromFirestore(
 export async function fetchGlobalLeaderboardFromFirestore(
   variant: GameVariant,
   limitCount: number = 20
-): Promise<LeaderboardEntry[] | null> {
+): Promise<InternalLeaderboardEntry[] | null> {
   const ctx = getLazyAdminContext();
   if (!ctx) return null;
 
   const safeLimit = Number.isFinite(limitCount)
     ? Math.min(50, Math.max(1, Math.floor(limitCount)))
     : 20;
+  const fetchLimit = Math.min(100, safeLimit * 2);
   const isJieqi = variant === 'jieqi';
   const eloField = isJieqi ? 'eloJieqi' : 'eloStandard';
 
@@ -408,12 +416,15 @@ export async function fetchGlobalLeaderboardFromFirestore(
     const snap = await ctx.db
       .collection('users')
       .orderBy(eloField, 'desc')
-      .limit(safeLimit)
+      .limit(fetchLimit)
       .get();
 
-    const entries: LeaderboardEntry[] = [];
-    snap.docs.forEach((docSnap, idx) => {
+    const entries: InternalLeaderboardEntry[] = [];
+    for (const docSnap of snap.docs) {
+      if (entries.length >= safeLimit) break;
       const data = (docSnap.data() || {}) as Partial<UserProfileData>;
+      if (data.isAnonymous) continue;
+
       const elo = clampElo(
         isJieqi
           ? (data.eloJieqi ?? DEFAULT_PLAYER_ELO)
@@ -436,7 +447,8 @@ export async function fetchGlobalLeaderboardFromFirestore(
       const rawName = typeof data.displayName === 'string' ? data.displayName.trim() : '';
 
       entries.push({
-        rank: idx + 1,
+        uid: docSnap.id,
+        rank: entries.length + 1,
         name: rawName ? rawName.slice(0, 32) : 'Kỳ thủ',
         elo,
         tier: getRankTier(elo).tier,
@@ -446,9 +458,40 @@ export async function fetchGlobalLeaderboardFromFirestore(
         winRate,
         variant
       });
-    });
+    }
 
     return entries;
+  } catch {
+    return null;
+  }
+}
+
+export async function getAcceptedFriendUidsFromFirestore(
+  uid: string
+): Promise<Set<string> | null> {
+  if (typeof uid !== 'string' || !FIRESTORE_ID_REGEX.test(uid)) {
+    return null;
+  }
+
+  const ctx = getLazyAdminContext();
+  if (!ctx) return null;
+
+  try {
+    const snap = await ctx.db
+      .collection('users')
+      .doc(uid)
+      .collection('friends')
+      .where('status', '==', 'accepted')
+      .limit(200)
+      .get();
+
+    const accepted = new Set<string>();
+    for (const docSnap of snap.docs) {
+      if (FIRESTORE_ID_REGEX.test(docSnap.id)) {
+        accepted.add(docSnap.id);
+      }
+    }
+    return accepted;
   } catch {
     return null;
   }
@@ -461,6 +504,9 @@ export async function persistRankedMatchTransaction(
     return false;
   }
   if (params.red.uid === params.black.uid) {
+    return false;
+  }
+  if (params.red.isAnonymous || params.black.isAnonymous) {
     return false;
   }
   if (
@@ -509,6 +555,10 @@ export async function persistRankedMatchTransaction(
       const blackData: Partial<UserProfileData> = blackSnap.exists
         ? ((blackSnap.data() || {}) as Partial<UserProfileData>)
         : blackDefaults;
+
+      if (redData.isAnonymous || blackData.isAnonymous) {
+        return false;
+      }
 
       const curRedElo = clampElo(
         isJieqi
@@ -647,6 +697,7 @@ export function createDefaultFirebaseAdminAdapter(): FirebaseAdminAdapter {
     getUserElos: getUserElosFromFirestore,
     getUserElo: getUserEloFromFirestore,
     fetchLeaderboard: fetchGlobalLeaderboardFromFirestore,
+    getAcceptedFriendUids: getAcceptedFriendUidsFromFirestore,
     persistRankedMatch: persistRankedMatchTransaction
   };
 }

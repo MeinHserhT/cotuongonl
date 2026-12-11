@@ -182,11 +182,18 @@ export interface SavedGameData {
   updatedAt: string;
 }
 
+const VALID_UID_REGEX = /^[a-zA-Z0-9_-]{4,128}$/;
+
+function sanitizeHttpsPhotoUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.startsWith('https://') && trimmed.length <= 480 ? trimmed : null;
+}
+
 export function createDefaultProfile(user: User): UserProfileData {
   const defaultElo = 1200;
   const rank = getRankTier(defaultElo);
-  const rawPhoto = user.photoURL ? String(user.photoURL) : null;
-  const safePhoto = rawPhoto && rawPhoto.length <= 480 ? rawPhoto : null;
+  const safePhoto = sanitizeHttpsPhotoUrl(user.photoURL);
   const emailPrefix = user.email ? user.email.split('@')[0]?.trim() : '';
   const safeName = (
     user.displayName?.trim() ||
@@ -464,7 +471,7 @@ export async function fetchUserFriends(uid: string): Promise<FriendRecord[]> {
           typeof data.displayName === 'string' && data.displayName.trim()
             ? data.displayName
             : 'Kỳ thủ',
-        photoURL: typeof data.photoURL === 'string' ? data.photoURL : null,
+        photoURL: sanitizeHttpsPhotoUrl(data.photoURL),
         status,
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : ''
       };
@@ -476,7 +483,7 @@ export async function fetchUserFriends(uid: string): Promise<FriendRecord[]> {
 }
 
 export async function sendFriendRequest(
-  myUser: { uid: string; displayName: string; photoURL?: string | null },
+  myUser: { uid: string; displayName: string; photoURL?: string | null; isAnonymous?: boolean },
   targetUid: string,
   targetName?: string
 ): Promise<{ ok: boolean; error?: string }> {
@@ -484,8 +491,17 @@ export async function sendFriendRequest(
   if (!myUser?.uid) {
     return { ok: false, error: 'Vui lòng đăng nhập để kết bạn.' };
   }
-  if (!cleanTargetUid || cleanTargetUid.length < 4 || cleanTargetUid.length > 128) {
-    return { ok: false, error: 'Mã kỳ thủ không hợp lệ.' };
+  if (myUser.isAnonymous || (auth.currentUser?.uid === myUser.uid && auth.currentUser.isAnonymous)) {
+    return {
+      ok: false,
+      error: 'Tài khoản khách không thể kết bạn. Vui lòng đăng nhập bằng Google hoặc Email.'
+    };
+  }
+  if (!VALID_UID_REGEX.test(cleanTargetUid)) {
+    return {
+      ok: false,
+      error: 'Mã kỳ thủ không hợp lệ. Chỉ chấp nhận chữ, số, dấu gạch dưới hoặc gạch ngang (4–128 ký tự).'
+    };
   }
   if (cleanTargetUid === myUser.uid) {
     return { ok: false, error: 'Bạn không thể tự kết bạn với chính mình.' };
@@ -518,9 +534,7 @@ export async function sendFriendRequest(
         if (typeof tData.displayName === 'string' && tData.displayName.trim()) {
           resolvedTargetName = tData.displayName.trim().slice(0, 90);
         }
-        if (typeof tData.photoURL === 'string' && tData.photoURL.length <= 480) {
-          resolvedTargetPhoto = tData.photoURL;
-        }
+        resolvedTargetPhoto = sanitizeHttpsPhotoUrl(tData.photoURL);
       }
     } catch {
       // Target profile may be restricted; fall back to provided targetName
@@ -528,10 +542,7 @@ export async function sendFriendRequest(
 
     const now = new Date().toISOString();
     const myName = (myUser.displayName?.trim() || 'Kỳ thủ').slice(0, 90);
-    const myPhoto =
-      typeof myUser.photoURL === 'string' && myUser.photoURL.length <= 480
-        ? myUser.photoURL
-        : null;
+    const myPhoto = sanitizeHttpsPhotoUrl(myUser.photoURL);
 
     const myRecord: FriendRecord = {
       uid: cleanTargetUid,

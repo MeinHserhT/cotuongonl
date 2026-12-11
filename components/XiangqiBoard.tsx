@@ -85,6 +85,245 @@ const BOARD_MARKER_PATHS: string[] = BOARD_MARKERS.map((m) =>
   buildMarkerPath(m.x, m.y, m.hasLeft, m.hasRight)
 );
 
+const HORIZONTAL_LINES = [75, 125, 175, 225, 275, 325, 375, 425] as const;
+const VERTICAL_LINES = [75, 125, 175, 225, 275, 325, 375] as const;
+const TOP_FILE_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const BOTTOM_FILE_NUMBERS = [9, 8, 7, 6, 5, 4, 3, 2, 1] as const;
+const GRID_ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const GRID_COLS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
+
+interface BoardSvgThemeTokens {
+  isLacquer: boolean;
+  surfaceStops: readonly [string, string, string];
+  riverStops: readonly [string, string, string];
+  gridStroke: string;
+  riverTextColor: string;
+}
+
+const BOARD_SVG_THEMES: Record<BoardTheme, BoardSvgThemeTokens> = {
+  imperial: {
+    isLacquer: false,
+    surfaceStops: ['#df9b54', '#d58f48', '#cb823b'],
+    riverStops: ['#c47d33', '#b26e25', '#c47d33'],
+    gridStroke: '#3d1c06',
+    riverTextColor: '#2b1203'
+  },
+  zen: {
+    isLacquer: false,
+    surfaceStops: ['#caa272', '#be9565', '#b28755'],
+    riverStops: ['#b88958', '#a87848', '#b88958'],
+    gridStroke: '#5c3917',
+    riverTextColor: '#4d2d10'
+  },
+  marble: {
+    isLacquer: false,
+    surfaceStops: ['#dff2eb', '#c6e5da', '#add6c8'],
+    riverStops: ['#9bc9ba', '#7fb5a4', '#9bc9ba'],
+    gridStroke: '#114b43',
+    riverTextColor: '#0d3b35'
+  },
+  lacquer: {
+    isLacquer: true,
+    surfaceStops: ['#221c17', '#18130f', '#100c09'],
+    riverStops: ['#451a03', '#290f02', '#451a03'],
+    gridStroke: '#d97706',
+    riverTextColor: '#f59e0b'
+  }
+};
+
+const PIECE_BG_GRADIENTS: Record<BoardTheme, string> = {
+  imperial: 'radial-gradient(circle at 32% 28%, #ffffff 0%, #ffffff 75%, #f8fafc 92%, #f1f5f9 100%)',
+  zen: 'radial-gradient(circle at 32% 28%, #ffffff 0%, #faf8f5 75%, #ece5d8 92%, #e2d9c8 100%)',
+  marble: 'radial-gradient(circle at 32% 28%, #ffffff 0%, #f4fbf8 75%, #dceee7 92%, #c6e2d8 100%)',
+  lacquer: 'radial-gradient(circle at 32% 28%, #FFFDF7 0%, #FFFDF7 68%, #FDE68A 90%, #F59E0B 100%)'
+};
+
+const PIECE_SURFACE_BOX_SHADOW =
+  '0 4px 10px rgba(0,0,0,0.38), inset 0 2px 4px #ffffff, inset 0 -2px 4px rgba(0,0,0,0.22)';
+
+const PIECE_SURFACE_STYLES: Record<BoardTheme, React.CSSProperties> = {
+  imperial: { background: PIECE_BG_GRADIENTS.imperial, boxShadow: PIECE_SURFACE_BOX_SHADOW },
+  zen: { background: PIECE_BG_GRADIENTS.zen, boxShadow: PIECE_SURFACE_BOX_SHADOW },
+  marble: { background: PIECE_BG_GRADIENTS.marble, boxShadow: PIECE_SURFACE_BOX_SHADOW },
+  lacquer: { background: PIECE_BG_GRADIENTS.lacquer, boxShadow: PIECE_SURFACE_BOX_SHADOW }
+};
+
+const HIDDEN_PIECE_STYLE: React.CSSProperties = {
+  boxShadow: '0 4px 10px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.22)'
+};
+
+const PIECE_FONT_FAMILY =
+  '"Iansui", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", serif';
+
+const PIECE_GLYPH_STYLES = {
+  kingRed: {
+    fontFamily: PIECE_FONT_FAMILY,
+    textShadow:
+      '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(153,27,27,0.65), 0 0 8px rgba(245,158,11,0.45)'
+  } satisfies React.CSSProperties,
+  kingBlack: {
+    fontFamily: PIECE_FONT_FAMILY,
+    textShadow:
+      '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.7), 0 0 8px rgba(245,158,11,0.45)'
+  } satisfies React.CSSProperties,
+  normalRed: {
+    fontFamily: PIECE_FONT_FAMILY,
+    textShadow: '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(153,27,27,0.55)'
+  } satisfies React.CSSProperties,
+  normalBlack: {
+    fontFamily: PIECE_FONT_FAMILY,
+    textShadow: '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.65)'
+  } satisfies React.CSSProperties
+};
+
+const BoardGridSvg = React.memo(function BoardGridSvg({ theme }: { theme: BoardTheme }) {
+  const { isLacquer, surfaceStops, riverStops, gridStroke, riverTextColor } =
+    BOARD_SVG_THEMES[theme] ?? BOARD_SVG_THEMES.imperial;
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 450 500"
+      preserveAspectRatio="none"
+      className="absolute inset-0 w-full h-full pointer-events-none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <defs>
+        <linearGradient id="boardWoodGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={surfaceStops[0]} />
+          <stop offset="50%" stopColor={surfaceStops[1]} />
+          <stop offset="100%" stopColor={surfaceStops[2]} />
+        </linearGradient>
+        <linearGradient id="riverGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor={riverStops[0]} stopOpacity="0.45" />
+          <stop offset="50%" stopColor={riverStops[1]} stopOpacity="0.75" />
+          <stop offset="100%" stopColor={riverStops[2]} stopOpacity="0.45" />
+        </linearGradient>
+      </defs>
+
+      {/* Background Surface */}
+      <rect x="0" y="0" width="450" height="500" rx="12" fill="url(#boardWoodGrad)" />
+
+      {/* Symmetrical Inner Bevel Highlight & Shadow */}
+      <rect
+        x="2.5"
+        y="2.5"
+        width="445"
+        height="495"
+        rx="10"
+        fill="none"
+        stroke={isLacquer ? 'rgba(251,191,36,0.22)' : 'rgba(255,255,255,0.22)'}
+        strokeWidth="1.5"
+      />
+      <rect
+        x="5.5"
+        y="5.5"
+        width="439"
+        height="489"
+        rx="8"
+        fill="none"
+        stroke="rgba(0,0,0,0.18)"
+        strokeWidth="1.2"
+      />
+
+      {/* Traditional Outer Boundary Frame */}
+      <rect
+        x="14"
+        y="14"
+        width="422"
+        height="472"
+        rx="4"
+        fill="none"
+        stroke={gridStroke}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+
+      {/* Inner Grid Boundary Frame */}
+      <rect
+        x="25"
+        y="25"
+        width="400"
+        height="450"
+        fill="none"
+        stroke={gridStroke}
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+
+      {/* River Background Band */}
+      <rect x="25" y="225" width="400" height="50" fill="url(#riverGrad)" />
+
+      {/* Inner Horizontal Lines */}
+      {HORIZONTAL_LINES.map((y, i) => (
+        <line
+          key={`h-${i + 1}`}
+          x1="25"
+          y1={y}
+          x2="425"
+          y2={y}
+          stroke={gridStroke}
+          strokeWidth={1.2}
+        />
+      ))}
+
+      {/* Inner Vertical Lines */}
+      {VERTICAL_LINES.map((x, i) => (
+        <g key={`v-${i + 1}`}>
+          <line x1={x} y1="25" x2={x} y2="225" stroke={gridStroke} strokeWidth={1.2} />
+          <line x1={x} y1="275" x2={x} y2="475" stroke={gridStroke} strokeWidth={1.2} />
+        </g>
+      ))}
+
+      {/* Palace Diagonals (Top & Bottom) */}
+      <line x1="175" y1="25" x2="275" y2="125" stroke={gridStroke} strokeWidth={1.2} />
+      <line x1="275" y1="25" x2="175" y2="125" stroke={gridStroke} strokeWidth={1.2} />
+      <line x1="175" y1="375" x2="275" y2="475" stroke={gridStroke} strokeWidth={1.2} />
+      <line x1="275" y1="375" x2="175" y2="475" stroke={gridStroke} strokeWidth={1.2} />
+
+      {/* Traditional Star Markers */}
+      {BOARD_MARKER_PATHS.map((d, idx) => (
+        <path
+          key={`marker-${idx}`}
+          d={d}
+          stroke={gridStroke}
+          strokeWidth={1.2}
+          fill="none"
+        />
+      ))}
+
+      {/* River Calligraphy */}
+      <text
+        x="110"
+        y="258"
+        fill={riverTextColor}
+        fontSize="24"
+        fontFamily="var(--font-piece), 'Iansui', 'Ma Shan Zheng', cursive, serif"
+        fontWeight="bold"
+        letterSpacing="8"
+        opacity="0.88"
+        textAnchor="middle"
+      >
+        楚河
+      </text>
+      <text
+        x="340"
+        y="258"
+        fill={riverTextColor}
+        fontSize="24"
+        fontFamily="var(--font-piece), 'Iansui', 'Ma Shan Zheng', cursive, serif"
+        fontWeight="bold"
+        letterSpacing="8"
+        opacity="0.88"
+        textAnchor="middle"
+      >
+        漢界
+      </text>
+    </svg>
+  );
+});
+BoardGridSvg.displayName = 'BoardGridSvg';
+
 interface XiangqiBoardProps {
   board: (string | null)[][];
   theme: BoardTheme;
@@ -184,7 +423,9 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
   const focusDisplayCell = React.useCallback((dr: number, dc: number) => {
     const nextDr = Math.max(0, Math.min(9, dr));
     const nextDc = Math.max(0, Math.min(8, dc));
-    setFocusedCell({ dr: nextDr, dc: nextDc });
+    setFocusedCell((prev) =>
+      prev.dr === nextDr && prev.dc === nextDc ? prev : { dr: nextDr, dc: nextDc }
+    );
     cellRefs.current[nextDr]?.[nextDc]?.focus({ preventScroll: true });
   }, []);
 
@@ -250,46 +491,8 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
     : 'bg-gradient-to-b from-[#1A423F] via-[#133230] to-[#132226] border-[#0F766E] shadow-[0_14px_34px_rgba(19,34,38,0.26),inset_0_1px_2px_rgba(255,255,255,0.28),inset_0_-2px_4px_rgba(0,0,0,0.4)]';
 
   const coordTextClass = isLacquer ? 'text-[#FDE68A]' : 'text-[#EFE6D5]';
-
-  const surfaceStops = isMarble
-    ? ['#dff2eb', '#c6e5da', '#add6c8']
-    : isLacquer
-    ? ['#221c17', '#18130f', '#100c09']
-    : isZen
-    ? ['#caa272', '#be9565', '#b28755']
-    : ['#df9b54', '#d58f48', '#cb823b'];
-
-  const riverStops = isMarble
-    ? ['#9bc9ba', '#7fb5a4', '#9bc9ba']
-    : isLacquer
-    ? ['#451a03', '#290f02', '#451a03']
-    : isZen
-    ? ['#b88958', '#a87848', '#b88958']
-    : ['#c47d33', '#b26e25', '#c47d33'];
-
-  const gridStroke = isMarble
-    ? '#114b43'
-    : isLacquer
-    ? '#d97706'
-    : isZen
-    ? '#5c3917'
-    : '#3d1c06';
-
-  const riverTextColor = isMarble
-    ? '#0d3b35'
-    : isLacquer
-    ? '#f59e0b'
-    : isZen
-    ? '#4d2d10'
-    : '#2b1203';
-
-  const pieceBgStyle = isMarble
-    ? 'radial-gradient(circle at 32% 28%, #ffffff 0%, #f4fbf8 75%, #dceee7 92%, #c6e2d8 100%)'
-    : isLacquer
-    ? 'radial-gradient(circle at 32% 28%, #FFFDF7 0%, #FFFDF7 68%, #FDE68A 90%, #F59E0B 100%)'
-    : isZen
-    ? 'radial-gradient(circle at 32% 28%, #ffffff 0%, #faf8f5 75%, #ece5d8 92%, #e2d9c8 100%)'
-    : 'radial-gradient(circle at 32% 28%, #ffffff 0%, #ffffff 75%, #f8fafc 92%, #f1f5f9 100%)';
+  const pieceBgStyle = PIECE_BG_GRADIENTS[theme] ?? PIECE_BG_GRADIENTS.imperial;
+  const pieceSurfaceStyle = PIECE_SURFACE_STYLES[theme] ?? PIECE_SURFACE_STYLES.imperial;
 
   const pieceBorderClass = isMarble
     ? 'border-[#e6f5ef]'
@@ -320,151 +523,14 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
         aria-hidden="true"
         className={`grid grid-cols-9 w-full text-center tabular-nums font-bold text-[10px] sm:text-[11px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
       >
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+        {TOP_FILE_NUMBERS.map((num) => (
           <span key={`top-file-${num}`}>{num}</span>
         ))}
       </div>
 
       {/* Board Surface with SVG Lines and River (strictly 9:10 matching viewBox 450x500) */}
       <div className="relative w-full aspect-[9/10] rounded-lg overflow-hidden shadow-[inset_0_0_12px_rgba(0,0,0,0.32)] ring-1 ring-inset ring-amber-950/40">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 450 500"
-          preserveAspectRatio="none"
-          className="absolute inset-0 w-full h-full pointer-events-none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <defs>
-            <linearGradient id="boardWoodGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={surfaceStops[0]} />
-              <stop offset="50%" stopColor={surfaceStops[1]} />
-              <stop offset="100%" stopColor={surfaceStops[2]} />
-            </linearGradient>
-            <linearGradient id="riverGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor={riverStops[0]} stopOpacity="0.45" />
-              <stop offset="50%" stopColor={riverStops[1]} stopOpacity="0.75" />
-              <stop offset="100%" stopColor={riverStops[2]} stopOpacity="0.45" />
-            </linearGradient>
-          </defs>
-
-          {/* Background Surface */}
-          <rect x="0" y="0" width="450" height="500" rx="12" fill="url(#boardWoodGrad)" />
-
-          {/* Symmetrical Inner Bevel Highlight & Shadow */}
-          <rect x="2.5" y="2.5" width="445" height="495" rx="10" fill="none" stroke={isLacquer ? 'rgba(251,191,36,0.22)' : 'rgba(255,255,255,0.22)'} strokeWidth="1.5" />
-          <rect x="5.5" y="5.5" width="439" height="489" rx="8" fill="none" stroke="rgba(0,0,0,0.18)" strokeWidth="1.2" />
-
-          {/* Traditional Outer Boundary Frame */}
-          <rect
-            x="14"
-            y="14"
-            width="422"
-            height="472"
-            rx="4"
-            fill="none"
-            stroke={gridStroke}
-            strokeWidth="2.2"
-            strokeLinejoin="round"
-          />
-
-          {/* Inner Grid Boundary Frame */}
-          <rect
-            x="25"
-            y="25"
-            width="400"
-            height="450"
-            fill="none"
-            stroke={gridStroke}
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-          />
-
-          {/* River Background Band */}
-          <rect x="25" y="225" width="400" height="50" fill="url(#riverGrad)" />
-
-          {/* Inner Horizontal Lines */}
-          {Array.from({ length: 8 }).map((_, i) => (
-            <line
-              key={`h-${i + 1}`}
-              x1="25"
-              y1={75 + i * 50}
-              x2="425"
-              y2={75 + i * 50}
-              stroke={gridStroke}
-              strokeWidth={1.2}
-            />
-          ))}
-
-          {/* Inner Vertical Lines */}
-          {Array.from({ length: 7 }).map((_, i) => {
-            const x = 75 + i * 50;
-            return (
-              <g key={`v-${i + 1}`}>
-                <line
-                  x1={x}
-                  y1="25"
-                  x2={x}
-                  y2="225"
-                  stroke={gridStroke}
-                  strokeWidth={1.2}
-                />
-                <line
-                  x1={x}
-                  y1="275"
-                  x2={x}
-                  y2="475"
-                  stroke={gridStroke}
-                  strokeWidth={1.2}
-                />
-              </g>
-            );
-          })}
-
-          {/* Palace Diagonals (Top & Bottom) */}
-          <line x1="175" y1="25" x2="275" y2="125" stroke={gridStroke} strokeWidth={1.2} />
-          <line x1="275" y1="25" x2="175" y2="125" stroke={gridStroke} strokeWidth={1.2} />
-          <line x1="175" y1="375" x2="275" y2="475" stroke={gridStroke} strokeWidth={1.2} />
-          <line x1="275" y1="375" x2="175" y2="475" stroke={gridStroke} strokeWidth={1.2} />
-
-          {/* Traditional Star Markers */}
-          {BOARD_MARKER_PATHS.map((d, idx) => (
-            <path
-              key={`marker-${idx}`}
-              d={d}
-              stroke={gridStroke}
-              strokeWidth={1.2}
-              fill="none"
-            />
-          ))}
-
-          {/* River Calligraphy */}
-          <text
-            x="110"
-            y="258"
-            fill={riverTextColor}
-            fontSize="24"
-            fontFamily="var(--font-piece), 'Iansui', 'Ma Shan Zheng', cursive, serif"
-            fontWeight="bold"
-            letterSpacing="8"
-            opacity="0.88"
-            textAnchor="middle"
-          >
-            楚河
-          </text>
-          <text
-            x="340"
-            y="258"
-            fill={riverTextColor}
-            fontSize="24"
-            fontFamily="var(--font-piece), 'Iansui', 'Ma Shan Zheng', cursive, serif"
-            fontWeight="bold"
-            letterSpacing="8"
-            opacity="0.88"
-            textAnchor="middle"
-          >
-            漢界
-          </text>
-        </svg>
+        <BoardGridSvg theme={theme} />
 
         {/* Accessible 9x10 Contiguous Keyboard Grid (90 Intersections) */}
         <div
@@ -472,9 +538,9 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
           aria-label="Bàn cờ tướng 9 cột 10 hàng"
           className="absolute inset-0 grid grid-rows-10 touch-manipulation z-20"
         >
-          {Array.from({ length: 10 }).map((_, dr) => (
+          {GRID_ROWS.map((dr) => (
             <div key={`row-${dr}`} role="row" className="grid grid-cols-9 w-full h-full min-w-0 min-h-0">
-              {Array.from({ length: 9 }).map((__, dc) => {
+              {GRID_COLS.map((dc) => {
                 const r = isFlipped ? 9 - dr : dr;
                 const c = isFlipped ? 8 - dc : dc;
                 const cellKey = `${r},${c}`;
@@ -514,7 +580,11 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                     aria-label={cellAriaLabel}
                     aria-selected={isSelected}
                     aria-disabled={disabled || undefined}
-                    onFocus={() => setFocusedCell({ dr, dc })}
+                    onFocus={() =>
+                      setFocusedCell((prev) =>
+                        prev.dr === dr && prev.dc === dc ? prev : { dr, dc }
+                      )
+                    }
                     onKeyDown={(e) => handleCellKeyDown(e, dr, dc)}
                     onClick={() => {
                       if (disabled || animatingPiece) return;
@@ -575,9 +645,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                                 ? 'bg-[#7F1D1D] border-[#F59E0B] text-[#FDE68A]'
                                 : 'bg-[#1E293B] border-[#94A3B8] text-[#E2E8F0]'
                             }`}
-                            style={{
-                              boxShadow: '0 4px 10px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.22)'
-                            }}
+                            style={HIDDEN_PIECE_STYLE}
                           >
                             <div
                               className={`absolute inset-[3px] rounded-full pointer-events-none ${
@@ -596,36 +664,31 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                         );
                       }
 
+                      const glyphStyle = isKing
+                        ? isRed
+                          ? PIECE_GLYPH_STYLES.kingRed
+                          : PIECE_GLYPH_STYLES.kingBlack
+                        : isRed
+                        ? PIECE_GLYPH_STYLES.normalRed
+                        : PIECE_GLYPH_STYLES.normalBlack;
+
                       return (
                         <div
-                          className={`piece relative w-[86.4%] h-[86.4%] rounded-full flex items-center justify-center select-none border-2 transition-[transform,box-shadow,border-color] duration-150 ease-[var(--ease-out-smooth)] ${
+                          className={`piece relative w-[86.4%] h-[86.4%] rounded-full flex items-center justify-center select-none border-2 transition-transform duration-150 ease-[var(--ease-out-smooth)] ${
                             isSelected ? 'scale-110 shadow-2xl' : '[@media(hover:hover)]:group-hover:scale-105'
                           } ${isKing ? 'piece-king' : ''} ${
                             isCheckedKing ? 'piece-king-in-check' : ''
                           } ${
                             isJustRevealed ? 'ring-3 ring-[#F59E0B] shadow-[0_0_14px_rgba(245,158,11,0.7)]' : ''
                           } ${pieceBorderClass} ${isRed ? redPieceTextClass : 'text-[#0F172A]'}`}
-                          style={{
-                            background: pieceBgStyle,
-                            boxShadow:
-                              '0 4px 10px rgba(0,0,0,0.38), inset 0 2px 4px #ffffff, inset 0 -2px 4px rgba(0,0,0,0.22)'
-                          }}
+                          style={pieceSurfaceStyle}
                         >
                           <div className="absolute inset-[2px] sm:inset-[3px] rounded-full border border-slate-400/50 pointer-events-none" />
 
                           <span
                             aria-hidden="true"
                             className="font-piece font-bold select-none pointer-events-none text-[clamp(15px,4.5vw,28px)] sm:text-[24px] md:text-[28px] tracking-tight leading-none"
-                            style={{
-                              fontFamily: '"Iansui", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", serif',
-                              textShadow: isKing
-                                ? isRed
-                                  ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(153,27,27,0.65), 0 0 8px rgba(245,158,11,0.45)'
-                                  : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.7), 0 0 8px rgba(245,158,11,0.45)'
-                                : isRed
-                                ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(153,27,27,0.55)'
-                                : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.65)'
-                            }}
+                            style={glyphStyle}
                           >
                             {piece.nameCn}
                           </span>
@@ -764,6 +827,14 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
               );
             }
 
+            const animGlyphStyle = isAnimKing
+              ? isRed
+                ? PIECE_GLYPH_STYLES.kingRed
+                : PIECE_GLYPH_STYLES.kingBlack
+              : isRed
+              ? PIECE_GLYPH_STYLES.normalRed
+              : PIECE_GLYPH_STYLES.normalBlack;
+
             return (
               <div
                 key={animKey}
@@ -784,16 +855,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                 <span
                   aria-hidden="true"
                   className="font-piece font-bold select-none pointer-events-none text-[clamp(15px,4.5vw,28px)] sm:text-[24px] md:text-[28px] tracking-tight leading-none"
-                  style={{
-                    fontFamily: '"Iansui", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", serif',
-                    textShadow: isAnimKing
-                      ? isRed
-                        ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(153,27,27,0.65), 0 0 8px rgba(245,158,11,0.45)'
-                        : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.7), 0 0 8px rgba(245,158,11,0.45)'
-                      : isRed
-                      ? '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(153,27,27,0.55)'
-                      : '0 1px 1.5px rgba(255,255,255,1), 0 -1px 2px rgba(0,0,0,0.65)'
-                  }}
+                  style={animGlyphStyle}
                 >
                   {animPiece?.nameCn}
                 </span>
@@ -844,7 +906,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
         aria-hidden="true"
         className={`grid grid-cols-9 w-full text-center tabular-nums font-bold text-[10px] sm:text-[11px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
       >
-        {[9, 8, 7, 6, 5, 4, 3, 2, 1].map((num) => (
+        {BOTTOM_FILE_NUMBERS.map((num) => (
           <span key={`bottom-file-${num}`}>{num}</span>
         ))}
       </div>

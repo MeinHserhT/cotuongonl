@@ -159,7 +159,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
         />
         <script
           dangerouslySetInnerHTML={{
@@ -169,11 +169,49 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                   if (window.trustedTypes && window.trustedTypes.createPolicy && !window.trustedTypes.defaultPolicy) {
                     var allowedScriptHost = /^(www\\.googletagmanager\\.com|www\\.google-analytics\\.com|apis\\.google\\.com|[a-z0-9-]+\\.firebaseapp\\.com|[a-z0-9-]+\\.googleapis\\.com)$/i;
                     window.trustedTypes.createPolicy('default', {
-                      createHTML: function(input) { return input; },
-                      createScript: function(input) { return input; },
+                      createHTML: function(input) {
+                        var html = String(input == null ? '' : input);
+                        var prev;
+                        var pass = 0;
+                        do {
+                          prev = html;
+                          html = html
+                            .replace(/<\\s*script\\b[^>]*>[\\s\\S]*?<\\s*\\/\\s*script\\s*>/gi, '')
+                            .replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, function(tag) {
+                              var headMatch = tag.match(/^<\\s*\\/?[a-z0-9:-]+/i);
+                              if (!headMatch) return tag;
+                              var head = headMatch[0];
+                              var rest = tag.slice(head.length, tag.length - 1);
+                              var selfClose = /\\/\\s*$/.test(rest);
+                              if (selfClose) rest = rest.replace(/\\/\\s*$/, '');
+                              var cleanAttrs = rest.replace(/(?:[\\s/]+)([a-z0-9_:-]+)(?:\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>"']+)))?/gi, function(full, name, dq, sq, uq) {
+                                var lower = name.toLowerCase();
+                                if (/^on/.test(lower) || lower === 'srcdoc') return '';
+                                var rawVal = dq !== undefined ? dq : (sq !== undefined ? sq : (uq !== undefined ? uq : ''));
+                                var decoded = rawVal
+                                  .replace(/&#x([0-9a-f]+);?/gi, function(_, hex) { return String.fromCharCode(parseInt(hex, 16) || 0); })
+                                  .replace(/&#([0-9]+);?/g, function(_, dec) { return String.fromCharCode(parseInt(dec, 10) || 0); })
+                                  .replace(/&colon;/gi, ':')
+                                  .replace(/[\\x00-\\x20]+/g, '');
+                                if (/^(?:java|vb)script:/i.test(decoded) || /^data:text\\/html/i.test(decoded)) return '';
+                                return full;
+                              });
+                              return head + cleanAttrs + (selfClose ? '/>' : '>');
+                            });
+                          pass++;
+                        } while (html !== prev && pass < 8);
+                        html = html.replace(/<\\s*\\/?\\s*script\\b[^>]*>?/gi, '');
+                        if (/<\\s*script\\b/i.test(html)) {
+                          throw new TypeError('Blocked untrusted HTML');
+                        }
+                        return html;
+                      },
+                      createScript: function() {
+                        throw new TypeError('Blocked untrusted dynamic script');
+                      },
                       createScriptURL: function(input) {
                         var parsed = new URL(input, window.location.origin);
-                        if (parsed.origin === window.location.origin || parsed.protocol === 'blob:' || allowedScriptHost.test(parsed.hostname)) {
+                        if (parsed.origin === window.location.origin || parsed.protocol === 'blob:' || (parsed.protocol === 'https:' && allowedScriptHost.test(parsed.hostname))) {
                           return input;
                         }
                         throw new TypeError('Blocked untrusted script URL: ' + input);

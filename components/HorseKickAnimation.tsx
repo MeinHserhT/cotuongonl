@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { PieceColor } from '@/lib/xiangqi-types';
+import { detectPerfTier } from '@/lib/perf-tier';
 
 export interface HorseKickData {
   fromR: number;
@@ -62,9 +63,13 @@ export function HorseKickAnimation({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const perfTier = detectPerfTier();
+    const dprCap = perfTier === 'low' ? 1 : perfTier === 'balanced' ? 1.5 : 2;
+    const particleScale = perfTier === 'low' ? 0.6 : perfTier === 'balanced' ? 0.8 : 1;
+
     let animId: number;
-    const startTime = performance.now();
-    let lastTime = startTime;
+    let animStart: number | null = null;
+    let lastTime = performance.now();
     const flightDuration = 430;
 
     const particles: Particle[] = [];
@@ -80,7 +85,7 @@ export function HorseKickAnimation({
 
     const spawnHoofKickSparks = (x: number, y: number, angle: number) => {
       const colors = ['#fef08a', '#facc15', '#f59e0b', '#ef4444', '#ffffff'];
-      const count = 24;
+      const count = Math.max(10, Math.round(24 * particleScale));
       for (let i = 0; i < count; i++) {
         const a = angle + (Math.random() - 0.5) * 1.8;
         const speed = 2.2 + Math.random() * 4.5;
@@ -100,7 +105,11 @@ export function HorseKickAnimation({
     let hasSpawnedInitial = false;
 
     const render = (now: number) => {
-      const elapsed = now - startTime;
+      if (animStart === null) {
+        animStart = now;
+        lastTime = now - 16.667;
+      }
+      const elapsed = Math.max(0, now - animStart);
       const dtScale = Math.min(2.5, Math.max(0.1, (now - lastTime) / 16.667));
       lastTime = now;
       const width = canvas.width;
@@ -170,9 +179,9 @@ export function HorseKickAnimation({
     const updateCanvasSize = () => {
       if (!containerRef.current || !canvas) return;
       const rect = containerRef.current.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
+      const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
     };
 
     updateCanvasSize();

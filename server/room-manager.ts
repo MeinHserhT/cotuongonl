@@ -11,9 +11,11 @@ import {
   type RateLimitResult,
   MAX_HTTP_BATCH_SIZE,
   MAX_ROOMS,
+  MAX_ROOMS_PER_IP,
   MAX_WS_PAYLOAD_BYTES,
   RateLimiter,
   isValidClientId,
+  normalizeRemoteIp,
   safeSend,
   validateClientMessage
 } from './security';
@@ -44,7 +46,7 @@ import {
   shouldExpireRoom,
   tickActiveRoomClock
 } from './room/room-clock';
-import { settleRoomMatchElo } from './room/elo-settlement';
+import { RankedPairRateLimiter, settleRoomMatchElo } from './room/elo-settlement';
 import { executeRoomMove } from './room/move-processor';
 import {
   buildNewRoom,
@@ -90,12 +92,15 @@ const RATE_LIMIT_PRUNE_INTERVAL_MS = 15_000;
 export class RoomManager {
   private readonly rooms = new Map<string, InternalRoom>();
   private readonly wsToSession = new Map<ClientSocket, RoomSession>();
+  private readonly wsToIp = new Map<ClientSocket, string>();
   private wsClientSeq = 0;
   private readonly httpClients = new HttpClientStore();
   private readonly leaderboard = new LeaderboardStore();
   private readonly leaderboardRefreshInFlight = new Set<GameVariant>();
+  private readonly friendLookupInFlight = new Map<string, Promise<Set<string> | null>>();
   private readonly social = new RoomSocialManager();
   private readonly rateLimiter = new RateLimiter();
+  private readonly rankedPairLimiter = new RankedPairRateLimiter();
   private readonly auth: RoomAuthManager;
   private readonly pendingWrites = new Set<Promise<void>>();
   private tickInterval: NodeJS.Timeout | null = null;
@@ -112,6 +117,12 @@ export class RoomManager {
     }
   }
 
+  private normalizeTrackedIp(clientIp?: string): string | undefined {
+    if (!clientIp) return undefined;
+    const normalized = normalizeRemoteIp(clientIp);
+    return normalized !== 'unknown' ? normalized : undefined;
+  }
+
   public getLeaderboard(variant?: GameVariant): LeaderboardEntry[] {
     return this.leaderboard.getLeaderboard(variant);
   }
@@ -125,12 +136,15 @@ export class RoomManager {
       clearRoomTimers(room);
     }
     this.rateLimiter.clear();
+    this.rankedPairLimiter.clear();
     this.lastRateLimitPruneAt = 0;
     this.auth.clear();
     this.social.clear();
     this.leaderboard.clearFirestoreCache();
     this.leaderboardRefreshInFlight.clear();
+    this.friendLookupInFlight.clear();
     this.wsToSession.clear();
+    this.wsToIp.clear();
     this.httpClients.clear();
   }
 
@@ -158,7 +172,7 @@ export class RoomManager {
       options
     );
     if (existingSocket) {
-      if (verifiedUser?.uid) {
+      if (verifiedUser?.uid && !verifiedUser.isAnonymous) {
         this.social.registerOnline(existingSocket, verifiedUser.uid);
       } else {
         this.social.unregisterSocket(existingSocket);
@@ -171,8 +185,10 @@ export class RoomManager {
     verified: VerifiedFirebaseUser,
     options?: { broadcast?: boolean }
   ): boolean {
-    if (verified.uid) {
+    if (verified.uid && !verified.isAnonymous) {
       this.social.registerOnline(ws, verified.uid);
+    } else {
+      this.social.unregisterSocket(ws);
     }
     return this.auth.attachAuthToSeatedPlayer(
       ws,
@@ -196,6 +212,7 @@ export class RoomManager {
       this.auth.clearHttpClientAuth(clientId, socket);
       this.social.unregisterSocket(socket);
       this.rateLimiter.deleteClient(`http:${clientId}`);
+      this.wsToIp.delete(socket);
       this.handleDisconnect(socket);
     });
 
@@ -204,6 +221,7 @@ export class RoomManager {
     if (now - this.lastRateLimitPruneAt >= RATE_LIMIT_PRUNE_INTERVAL_MS) {
       this.lastRateLimitPruneAt = now;
       this.rateLimiter.prune(now);
+      this.rankedPairLimiter.prune(now);
     }
 
     for (const [roomCode, room] of this.rooms.entries()) {
@@ -240,14 +258,20 @@ export class RoomManager {
     });
   }
 
-  private settleMatchElo(room: InternalRoom, winner: PieceColor | 'draw'): void {
+  private settleMatchElo(
+    room: InternalRoom,
+    winner: PieceColor | 'draw',
+    options?: { isDecisiveBoardResult?: boolean }
+  ): void {
     settleRoomMatchElo({
       room,
       winner,
       auth: this.auth,
       leaderboard: this.leaderboard,
       pendingWrites: this.pendingWrites,
-      isHttpSocket: (ws) => this.httpClients.isHttpSocket(ws)
+      isHttpSocket: (ws) => this.httpClients.isHttpSocket(ws),
+      isDecisiveBoardResult: options?.isDecisiveBoardResult,
+      pairLimiter: this.rankedPairLimiter
     });
   }
 
@@ -257,6 +281,10 @@ export class RoomManager {
 
   public handleConnection(ws: WebSocket, clientIp?: string): void {
     const wsClientKey = `ws:${++this.wsClientSeq}`;
+    const trackedIp = this.normalizeTrackedIp(clientIp);
+    if (trackedIp) {
+      this.wsToIp.set(ws, trackedIp);
+    }
 
     ws.on('message', (data: RawData) => {
       if (getRawDataByteLength(data) > MAX_WS_PAYLOAD_BYTES) {
@@ -296,6 +324,7 @@ export class RoomManager {
 
     ws.on('close', () => {
       cleanupClientKey();
+      this.wsToIp.delete(ws);
       this.auth.clearSocketAuth(ws);
       this.auth.deleteSocketAuthSeq(ws);
       this.social.unregisterSocket(ws);
@@ -304,6 +333,7 @@ export class RoomManager {
 
     ws.on('error', (err) => {
       cleanupClientKey();
+      this.wsToIp.delete(ws);
       this.auth.clearSocketAuth(ws);
       this.social.unregisterSocket(ws);
       console.error('WS Error:', err);
@@ -352,12 +382,23 @@ export class RoomManager {
       }
     }
 
-    const client = this.httpClients.getOrCreateClient(clientId, Date.now(), (evictedId, evictedSocket) => {
-      this.auth.clearHttpClientAuth(evictedId, evictedSocket);
-      this.social.unregisterSocket(evictedSocket);
-      this.rateLimiter.deleteClient(`http:${evictedId}`);
-      this.handleDisconnect(evictedSocket);
-    });
+    const client = this.httpClients.getOrCreateClient(
+      clientId,
+      Date.now(),
+      (evictedId, evictedSocket) => {
+        this.auth.clearHttpClientAuth(evictedId, evictedSocket);
+        this.social.unregisterSocket(evictedSocket);
+        this.rateLimiter.deleteClient(`http:${evictedId}`);
+        this.wsToIp.delete(evictedSocket);
+        this.handleDisconnect(evictedSocket);
+      },
+      clientIp
+    );
+
+    const trackedIp = this.normalizeTrackedIp(clientIp);
+    if (trackedIp) {
+      this.wsToIp.set(client.socket, trackedIp);
+    }
 
     const currentSessionRoomCode = this.wsToSession.get(client.socket)?.roomCode;
     const hasRoomExit = hasRoomExitInBatch(messages, currentSessionRoomCode);
@@ -365,7 +406,7 @@ export class RoomManager {
       this.attachAuthToSeatedPlayer(ws, verified)
     );
     const syncedAuth = this.auth.getVerifiedAuth(client.socket);
-    if (syncedAuth?.uid) {
+    if (syncedAuth?.uid && !syncedAuth.isAnonymous) {
       this.social.registerOnline(client.socket, syncedAuth.uid);
     } else {
       this.social.unregisterSocket(client.socket);
@@ -398,6 +439,36 @@ export class RoomManager {
     });
   }
 
+  private loadAcceptedFriends(
+    uid: string,
+    fetchFn: (targetUid: string) => Promise<Set<string> | null>
+  ): Promise<Set<string> | null> {
+    const existing = this.friendLookupInFlight.get(uid);
+    if (existing) return existing;
+
+    let result: Set<string> | null = null;
+    const trackedTask: Promise<void> = (async () => {
+      try {
+        const fetched = await fetchFn(uid);
+        if (fetched) {
+          this.social.setCachedAcceptedFriends(uid, fetched);
+        }
+        result = fetched;
+      } catch {
+        result = null;
+      }
+    })();
+
+    const resultPromise = trackedTask.then(() => result);
+    this.friendLookupInFlight.set(uid, resultPromise);
+    this.pendingWrites.add(trackedTask);
+    void trackedTask.finally(() => {
+      this.friendLookupInFlight.delete(uid);
+      this.pendingWrites.delete(trackedTask);
+    });
+    return resultPromise;
+  }
+
   private handleMessage(ws: ClientSocket, msg: ClientMessage): void {
     switch (msg.type) {
       case 'AUTH_IDENTIFY': {
@@ -408,7 +479,11 @@ export class RoomManager {
           } else {
             const existing = this.auth.getVerifiedAuth(ws);
             if (existing?.uid) {
-              this.social.registerOnline(ws, existing.uid);
+              if (!existing.isAnonymous) {
+                this.social.registerOnline(ws, existing.uid);
+              } else {
+                this.social.unregisterSocket(ws);
+              }
               safeSend(ws, { type: 'AUTH_OK', uid: existing.uid });
             }
           }
@@ -437,16 +512,58 @@ export class RoomManager {
         break;
 
       case 'FRIENDS_PRESENCE_QUERY': {
-        const statuses = this.social.queryPresence(msg.friendUids, (socket) =>
-          this.isSocketInActiveRoom(socket)
-        );
-        safeSend(ws, { type: 'FRIENDS_PRESENCE_UPDATE', statuses });
+        const verifiedAuth = this.auth.getVerifiedAuth(ws);
+        if (!verifiedAuth?.uid || verifiedAuth.isAnonymous || msg.friendUids.length === 0) {
+          safeSend(ws, { type: 'FRIENDS_PRESENCE_UPDATE', statuses: {} });
+          break;
+        }
+
+        const adapter = this.auth.getAdapter();
+        if (!adapter || typeof adapter.getAcceptedFriendUids !== 'function') {
+          const statuses = this.social.queryPresence(msg.friendUids, (socket) =>
+            this.isSocketInActiveRoom(socket)
+          );
+          safeSend(ws, { type: 'FRIENDS_PRESENCE_UPDATE', statuses });
+          break;
+        }
+
+        const callerUid = verifiedAuth.uid;
+        const respondFiltered = (acceptedFriends: Set<string> | null) => {
+          if (typeof ws.readyState === 'number' && ws.readyState !== 1) return;
+          const currentAuth = this.auth.getVerifiedAuth(ws);
+          if (!currentAuth?.uid || currentAuth.uid !== callerUid || currentAuth.isAnonymous) return;
+          if (!acceptedFriends || acceptedFriends.size === 0) {
+            safeSend(ws, { type: 'FRIENDS_PRESENCE_UPDATE', statuses: {} });
+            return;
+          }
+          const allowedUids = msg.friendUids.filter((uid) => acceptedFriends.has(uid));
+          const statuses = this.social.queryPresence(allowedUids, (socket) =>
+            this.isSocketInActiveRoom(socket)
+          );
+          safeSend(ws, { type: 'FRIENDS_PRESENCE_UPDATE', statuses });
+        };
+
+        const cachedFriends = this.social.getCachedAcceptedFriends(callerUid);
+        if (cachedFriends !== undefined) {
+          respondFiltered(cachedFriends);
+          break;
+        }
+
+        const doneTask: Promise<void> = this.loadAcceptedFriends(callerUid, (u) =>
+          adapter.getAcceptedFriendUids!(u)
+        ).then((fetched) => {
+          respondFiltered(fetched);
+        });
+        this.pendingWrites.add(doneTask);
+        void doneTask.finally(() => {
+          this.pendingWrites.delete(doneTask);
+        });
         break;
       }
 
       case 'CHALLENGE_SEND': {
         const verifiedAuth = this.auth.getVerifiedAuth(ws);
-        if (!verifiedAuth?.uid) {
+        if (!verifiedAuth?.uid || verifiedAuth.isAnonymous) {
           safeSend(ws, {
             type: 'CHALLENGE_STATUS',
             challengeId: '',
@@ -464,23 +581,77 @@ export class RoomManager {
           });
           break;
         }
-        const fromElo = this.auth.resolveEffectiveElo(ws, msg.variant);
-        const fromName = (verifiedAuth.displayName?.trim() || 'Kỳ thủ').slice(0, 32);
-        this.social.createChallenge({
-          fromSocket: ws,
-          fromAuth: verifiedAuth,
-          fromName,
-          fromElo,
-          targetUid: msg.targetUid,
-          variant: msg.variant,
-          isSocketInActiveRoom: (socket) => this.isSocketInActiveRoom(socket)
+
+        const callerUid = verifiedAuth.uid;
+        const dispatchChallenge = () => {
+          if (typeof ws.readyState === 'number' && ws.readyState !== 1) return;
+          const currentAuth = this.auth.getVerifiedAuth(ws);
+          if (!currentAuth?.uid || currentAuth.uid !== callerUid || currentAuth.isAnonymous) return;
+          if (this.isSocketInActiveRoom(ws)) {
+            safeSend(ws, {
+              type: 'CHALLENGE_STATUS',
+              challengeId: '',
+              status: 'unavailable',
+              message: 'Bạn đang trong một ván đấu khác.'
+            });
+            return;
+          }
+          const fromElo = this.auth.resolveEffectiveElo(ws, msg.variant);
+          const fromName = (currentAuth.displayName?.trim() || 'Kỳ thủ').slice(0, 32);
+          this.social.createChallenge({
+            fromSocket: ws,
+            fromAuth: currentAuth,
+            fromName,
+            fromElo,
+            targetUid: msg.targetUid,
+            variant: msg.variant,
+            isSocketInActiveRoom: (socket) => this.isSocketInActiveRoom(socket)
+          });
+        };
+
+        const adapter = this.auth.getAdapter();
+        if (!adapter || typeof adapter.getAcceptedFriendUids !== 'function') {
+          dispatchChallenge();
+          break;
+        }
+
+        const verifyAndDispatch = (acceptedFriends: Set<string> | null) => {
+          if (typeof ws.readyState === 'number' && ws.readyState !== 1) return;
+          const currentAuth = this.auth.getVerifiedAuth(ws);
+          if (!currentAuth?.uid || currentAuth.uid !== callerUid || currentAuth.isAnonymous) return;
+          if (!acceptedFriends || !acceptedFriends.has(msg.targetUid)) {
+            safeSend(ws, {
+              type: 'CHALLENGE_STATUS',
+              challengeId: '',
+              status: 'unavailable',
+              message: 'Chỉ có thể thách đấu người đã kết bạn.'
+            });
+            return;
+          }
+          dispatchChallenge();
+        };
+
+        const cachedFriends = this.social.getCachedAcceptedFriends(callerUid);
+        if (cachedFriends !== undefined) {
+          verifyAndDispatch(cachedFriends);
+          break;
+        }
+
+        const doneTask: Promise<void> = this.loadAcceptedFriends(callerUid, (u) =>
+          adapter.getAcceptedFriendUids!(u)
+        ).then((fetched) => {
+          verifyAndDispatch(fetched);
+        });
+        this.pendingWrites.add(doneTask);
+        void doneTask.finally(() => {
+          this.pendingWrites.delete(doneTask);
         });
         break;
       }
 
       case 'CHALLENGE_RESPOND': {
         const verifiedAuth = this.auth.getVerifiedAuth(ws);
-        if (!verifiedAuth?.uid) {
+        if (!verifiedAuth?.uid || verifiedAuth.isAnonymous) {
           safeSend(ws, {
             type: 'CHALLENGE_STATUS',
             challengeId: msg.challengeId,
@@ -636,6 +807,25 @@ export class RoomManager {
       return;
     }
 
+    const creatorIp = this.wsToIp.get(ws);
+    if (creatorIp) {
+      let activeRoomsForIp = 0;
+      for (const existingRoom of this.rooms.values()) {
+        if (!existingRoom.isGameOver && existingRoom.creatorIp === creatorIp) {
+          activeRoomsForIp += 1;
+          if (activeRoomsForIp >= MAX_ROOMS_PER_IP) break;
+        }
+      }
+      if (activeRoomsForIp >= MAX_ROOMS_PER_IP) {
+        safeSend(ws, {
+          type: 'ERROR',
+          message:
+            'Bạn đã tạo quá nhiều phòng đang hoạt động. Vui lòng đóng bớt phòng trước khi tạo mới!'
+        });
+        return;
+      }
+    }
+
     const roomCode = generateUniqueRoomCode(this.rooms);
     if (!roomCode) {
       safeSend(ws, {
@@ -650,9 +840,11 @@ export class RoomManager {
       ws,
       hostName: safeHostName,
       isPublic,
+      isRanked: Boolean(isPublic),
       roomVariant,
       hostElo,
-      verifiedAuth
+      verifiedAuth,
+      creatorIp
     });
 
     this.rooms.set(roomCode, room);
@@ -776,7 +968,7 @@ export class RoomManager {
       move,
       session: ctx.session,
       room: ctx.room,
-      settleElo: (targetRoom, winner) => this.settleMatchElo(targetRoom, winner)
+      settleElo: (targetRoom, winner, opts) => this.settleMatchElo(targetRoom, winner, opts)
     });
   }
 
@@ -924,9 +1116,11 @@ export class RoomManager {
       ws: challengerSocket,
       hostName: challengerName,
       isPublic: false,
+      isRanked: false,
       roomVariant: variant,
       hostElo: effectiveChallengerElo,
-      verifiedAuth: challengerAuth
+      verifiedAuth: challengerAuth,
+      creatorIp: this.wsToIp.get(challengerSocket)
     });
 
     this.rooms.set(roomCode, room);

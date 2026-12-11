@@ -1,6 +1,7 @@
 import { type GameVariant, getRankTier } from '../../lib/xiangqi-types';
 import {
   type ClientSocket,
+  DEFAULT_PLAYER_ELO,
   MAX_HTTP_CLIENTS,
   clampElo,
   isValidClientId,
@@ -116,7 +117,7 @@ export class RoomAuthManager {
         try {
           await this.prefetchVerifiedUidElos(verified.uid);
         } catch {
-          // Optional Elo prefetch failures fall back to client-reported Elo.
+          // Optional Elo prefetch failures fall back to DEFAULT_PLAYER_ELO.
         }
       }
       return verified;
@@ -352,13 +353,14 @@ export class RoomAuthManager {
   public resolveEffectiveElo(
     ws: ClientSocket,
     variant: GameVariant,
-    clientElo?: number
+    _clientElo?: number
   ): number {
+    void _clientElo;
     const verifiedElo = this.wsToVerifiedElo.get(ws)?.[variant];
     if (verifiedElo !== undefined) {
       return clampElo(verifiedElo);
     }
-    return clampElo(clientElo);
+    return DEFAULT_PLAYER_ELO;
   }
 
   public reconcilePlayerEloForRematch(player: InternalPlayer, variant: GameVariant): void {
