@@ -35,11 +35,14 @@ export function buildNewRoom(params: {
   ws: ClientSocket;
   hostName: string;
   isPublic: boolean;
+  isRanked?: boolean;
   roomVariant: GameVariant;
   hostElo: number;
   verifiedAuth?: VerifiedFirebaseUser;
+  creatorIp?: string;
 }): { room: InternalRoom; assignedColor: PieceColor; token: string } {
-  const { roomCode, ws, hostName, isPublic, roomVariant, hostElo, verifiedAuth } = params;
+  const { roomCode, ws, hostName, isPublic, roomVariant, hostElo, verifiedAuth, creatorIp } = params;
+  const effectiveIsRanked = params.isRanked ?? Boolean(isPublic);
   const token = generateSecureToken();
   const playerId = generatePlayerId('p');
   const assignedColor: PieceColor = cryptoRandomBool() ? 'r' : 'b';
@@ -71,9 +74,10 @@ export function buildNewRoom(params: {
   const room: InternalRoom = {
     roomCode,
     isPublic,
-    isRanked: true,
+    isRanked: effectiveIsRanked,
     variant: roomVariant,
     hiddenBoard,
+    ...(creatorIp ? { creatorIp } : {}),
     timeLimit: MATCH_TOTAL_TIME,
     moveTimeLimit: MOVE_TIME_LIMIT,
     hostId: playerId,
@@ -94,7 +98,7 @@ export function buildNewRoom(params: {
     turnTimer: MOVE_TIME_LIMIT,
     drawOffer: null,
     rematchRequested: null,
-    chatMessages: [createRoomCreatedChat(roomCode, roomVariant, assignedColor)],
+    chatMessages: [createRoomCreatedChat(roomCode, roomVariant, assignedColor, effectiveIsRanked)],
     createdAt: now,
     matchIndex: 1,
     eloSettled: false,
@@ -306,7 +310,6 @@ export function joinRoomOpenSeat(params: {
   room.redTimer = MATCH_TOTAL_TIME;
   room.blackTimer = MATCH_TOTAL_TIME;
   room.turnTimer = MOVE_TIME_LIMIT;
-  room.isRanked = true;
   room.isGameStarted = true;
   room.matchStartedAt = now;
   room.bothDisconnectedAt = undefined;
@@ -323,7 +326,7 @@ export function joinRoomOpenSeat(params: {
     roomState: toPublicStateFor(room, assignedColor)
   });
 
-  const startMsg = createMatchStartedChat(room.redPlayer, room.blackPlayer);
+  const startMsg = createMatchStartedChat(room.redPlayer, room.blackPlayer, room.isRanked);
   pushRoomChat(room, startMsg);
 
   broadcastRoomState(room);
@@ -358,7 +361,6 @@ export function applyRematchToRoom(room: InternalRoom, auth: RoomAuthManager): v
   room.moveHistory = [];
   room.lastMove = null;
   room.inCheck = false;
-  room.isRanked = true;
   room.isGameStarted = true;
   room.isGameOver = false;
   room.winner = null;
@@ -379,7 +381,7 @@ export function applyRematchToRoom(room: InternalRoom, auth: RoomAuthManager): v
   room.bothDisconnectedAt = undefined;
   room.eloSettled = false;
 
-  const rematchMsg = createRematchStartedChat(room.redPlayer, room.blackPlayer);
+  const rematchMsg = createRematchStartedChat(room.redPlayer, room.blackPlayer, room.isRanked);
   pushRoomChat(room, rematchMsg);
 
   broadcastRoomState(room);

@@ -4,6 +4,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import type { RoomManager } from './room-manager';
 import {
   MAX_WS_PER_IP,
+  extractTrustedForwardedHost,
   isAllowedOrigin,
   resolveClientIpFromNodeRequest
 } from './security';
@@ -50,17 +51,25 @@ export function attachWebSocketUpgrade({
     const originHeader = req.headers.origin;
     const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : null;
     const forwardedHostHeader =
-      process.env.TRUST_PROXY === '1' && typeof req.headers['x-forwarded-host'] === 'string'
-        ? req.headers['x-forwarded-host'].split(',')[0]?.trim() || null
+      process.env.TRUST_PROXY === '1'
+        ? extractTrustedForwardedHost(req.headers['x-forwarded-host'])
         : null;
+    const allowMissingOrigin = dev || process.env.ALLOW_MISSING_ORIGIN === '1';
 
-    if (
-      originHeader !== undefined &&
-      (typeof originHeader !== 'string' ||
-        !isAllowedOrigin(originHeader, hostHeader, {
-          isDev: dev,
-          forwardedHost: forwardedHostHeader
-        }))
+    if (originHeader === undefined) {
+      if (!allowMissingOrigin) {
+        if (socket.writable) {
+          socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        }
+        socket.destroy();
+        return;
+      }
+    } else if (
+      typeof originHeader !== 'string' ||
+      !isAllowedOrigin(originHeader, hostHeader, {
+        isDev: dev,
+        forwardedHost: forwardedHostHeader
+      })
     ) {
       if (socket.writable) {
         socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');

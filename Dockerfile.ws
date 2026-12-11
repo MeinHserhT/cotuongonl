@@ -8,13 +8,17 @@ ENV NODE_ENV=production
 ENV TRUST_PROXY=1
 ENV PORT=8080
 
-COPY package.json ./
-RUN npm install --omit=dev --no-audit --no-fund
+RUN chown node:node /app
 
-COPY tsconfig.json firebase-applet-config.json ./
-COPY lib ./lib
-COPY server ./server
+USER node
+
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+
+COPY --chown=node:node tsconfig.json firebase-applet-config.json ./
+COPY --chown=node:node lib ./lib
+COPY --chown=node:node server ./server
 
 EXPOSE 8080
 
-CMD ["npx", "tsx", "server/ws-server.ts"]
+CMD ["./node_modules/.bin/tsx", "server/ws-server.ts"]

@@ -13,7 +13,12 @@ import {
   getJieqiLegalMoves,
   isJieqiKingInCheck
 } from '../../lib/jieqi-rules';
-import { type ClientSocket, safeSend } from '../security';
+import {
+  type ClientSocket,
+  MAX_ROOM_MOVES,
+  NO_CAPTURE_DRAW_PLIES,
+  safeSend
+} from '../security';
 import { redactMoveRecordFor } from '../room-serialization';
 import {
   MOVE_TIME_LIMIT,
@@ -31,7 +36,11 @@ export interface ExecuteRoomMoveParams {
   move: Move;
   session: RoomSession;
   room: InternalRoom;
-  settleElo: (room: InternalRoom, winner: PieceColor | 'draw') => void;
+  settleElo: (
+    room: InternalRoom,
+    winner: PieceColor | 'draw',
+    options?: { isDecisiveBoardResult?: boolean }
+  ) => void;
 }
 
 export function executeRoomMove({
@@ -152,7 +161,7 @@ export function executeRoomMove({
       ? `Chiếu bí! Bên ${winnerName} đã giành chiến thắng.`
       : `Khốn bí (Hết nước đi)! Bên ${winnerName} đã giành chiến thắng.`;
     clearRoomTimers(room);
-    settleElo(room, room.winner);
+    settleElo(room, room.winner, { isDecisiveBoardResult: true });
   }
 
   if (!room.isGameOver && inCheck) {
@@ -189,6 +198,32 @@ export function executeRoomMove({
         type: 'CHAT_BROADCAST',
         message: warnMsg
       });
+    }
+  }
+
+  if (!room.isGameOver) {
+    let nonCapturePlies = 0;
+    for (let i = room.moveHistory.length - 1; i >= 0; i--) {
+      if (room.moveHistory[i]?.captured) {
+        break;
+      }
+      nonCapturePlies += 1;
+    }
+
+    if (nonCapturePlies >= NO_CAPTURE_DRAW_PLIES) {
+      room.isGameOver = true;
+      room.finishedAt = Date.now();
+      room.winner = 'draw';
+      room.gameOverReason = 'Hòa cờ theo luật 60 hiệp không ăn quân!';
+      clearRoomTimers(room);
+      settleElo(room, 'draw');
+    } else if (room.moveHistory.length >= MAX_ROOM_MOVES) {
+      room.isGameOver = true;
+      room.finishedAt = Date.now();
+      room.winner = 'draw';
+      room.gameOverReason = 'Hòa cờ do đạt giới hạn số nước tối đa (400 nước).';
+      clearRoomTimers(room);
+      settleElo(room, 'draw');
     }
   }
 

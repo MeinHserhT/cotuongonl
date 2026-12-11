@@ -21,6 +21,58 @@ import type { ColorMode } from './useColorMode';
 
 type XiangqiGameController = ReturnType<typeof useXiangqiGame>;
 
+export type GameModalsGameSlice = Pick<
+  XiangqiGameController,
+  | 'variant'
+  | 'moveHistory'
+  | 'inspectMoveIndex'
+  | 'setInspectMoveIndex'
+  | 'modalData'
+  | 'setModalData'
+  | 'startNewGame'
+  | 'theme'
+  | 'setTheme'
+  | 'enablePieceAnimations'
+  | 'toggleEnablePieceAnimations'
+  | 'enableHaptics'
+  | 'toggleEnableHaptics'
+  | 'enableWakeLock'
+  | 'toggleEnableWakeLock'
+  | 'showEvalBar'
+  | 'toggleShowEvalBar'
+>;
+
+export type GameModalsSocketSlice = Pick<
+  UseXiangqiSocketReturn,
+  | 'isSpectator'
+  | 'chatMessages'
+  | 'sendChat'
+  | 'roomState'
+  | 'incomingDrawOffer'
+  | 'respondDraw'
+  | 'publicRooms'
+  | 'leaderboard'
+  | 'isLoadingRooms'
+  | 'isLoadingLeaderboard'
+  | 'fetchLobbyRooms'
+  | 'fetchLeaderboard'
+  | 'createRoom'
+  | 'joinRoom'
+  | 'myColor'
+  | 'errorMessage'
+  | 'clearError'
+  | 'isConnected'
+  | 'reconnect'
+  | 'friendStatuses'
+  | 'challengeNotice'
+  | 'queryFriendsPresence'
+  | 'sendChallenge'
+  | 'clearChallengeNotice'
+  | 'incomingChallenge'
+  | 'respondChallenge'
+  | 'clearIncomingChallenge'
+>;
+
 // Lazy-load secondary modals, drawers, and the online socket bridge to minimize initial JS payload.
 const UnifiedGameConsole = dynamic(
   () => import('@/components/UnifiedGameConsole').then((m) => m.UnifiedGameConsole),
@@ -72,8 +124,8 @@ const SettingsMenuModal = dynamic(
 );
 
 export interface GameModalsHostProps {
-  game: XiangqiGameController;
-  socket: UseXiangqiSocketReturn;
+  game: GameModalsGameSlice;
+  socket: GameModalsSocketSlice;
   shouldMountBridge: boolean;
   onlineSocketEnabled: boolean;
   handleBridgeSync: (nextSocket: UseXiangqiSocketReturn) => void;
@@ -174,7 +226,7 @@ export interface GameModalsHostProps {
   onAddFriend?: (uid: string, name: string) => Promise<void> | void;
 }
 
-export function GameModalsHost({
+export const GameModalsHost = React.memo(function GameModalsHost({
   game,
   socket,
   shouldMountBridge,
@@ -528,4 +580,6 @@ export function GameModalsHost({
       )}
     </>
   );
-}
+});
+
+GameModalsHost.displayName = 'GameModalsHost';

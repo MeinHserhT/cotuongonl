@@ -25,12 +25,32 @@ export const INITIAL_ROLE_BOARD: (PieceType | null)[][] = [
 ];
 
 /**
- * Thuật toán xáo trộn ngẫu nhiên Fisher-Yates
+ * Sinh số nguyên ngẫu nhiên không thiên lệch trong [0, maxExclusive) bằng CSPRNG (Web Crypto)
+ */
+function cryptoRandomInt(maxExclusive: number): number {
+  if (maxExclusive <= 1) return 0;
+  const cryptoObj = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
+  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+    const maxUint32 = 0x100000000;
+    const limit = maxUint32 - (maxUint32 % maxExclusive);
+    const buf = new Uint32Array(1);
+    while (true) {
+      cryptoObj.getRandomValues(buf);
+      if (buf[0] < limit) {
+        return buf[0] % maxExclusive;
+      }
+    }
+  }
+  return Math.floor(Math.random() * maxExclusive);
+}
+
+/**
+ * Thuật toán xáo trộn ngẫu nhiên Fisher-Yates sử dụng CSPRNG
  */
 function shuffleArray<T>(arr: T[]): T[] {
   const result = [...arr];
   for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = cryptoRandomInt(i + 1);
     [result[i], result[j]] = [result[j], result[i]];
   }
   return result;

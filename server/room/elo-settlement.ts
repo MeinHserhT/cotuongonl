@@ -1,9 +1,70 @@
 import { type GameVariant, type PieceColor, getRankTier } from '../../lib/xiangqi-types';
 import type { ServerMessage } from '../../lib/multiplayer-types';
-import { type ClientSocket, clampElo, safeSend } from '../security';
+import {
+  type ClientSocket,
+  MAX_RANKED_PAIR_MATCHES_PER_HOUR,
+  MIN_RANKED_PLIES,
+  clampElo,
+  safeSend
+} from '../security';
 import { type LeaderboardStore, calculateEloDelta } from '../leaderboard';
 import type { InternalRoom } from './room-types';
 import type { RoomAuthManager } from './room-auth';
+
+const RANKED_PAIR_WINDOW_MS = 60 * 60 * 1000;
+const MAX_RANKED_PAIR_KEYS = 5000;
+
+export class RankedPairRateLimiter {
+  private readonly pairMatches = new Map<string, number[]>();
+
+  private getPairKey(uidA: string, uidB: string): string {
+    return uidA < uidB ? `${uidA}:${uidB}` : `${uidB}:${uidA}`;
+  }
+
+  public canSettleAndRecord(uidA: string, uidB: string, now: number = Date.now()): boolean {
+    const key = this.getPairKey(uidA, uidB);
+    const cutoff = now - RANKED_PAIR_WINDOW_MS;
+    const prev = this.pairMatches.get(key) ?? [];
+    const recent = prev.filter((ts) => ts > cutoff);
+
+    if (recent.length >= MAX_RANKED_PAIR_MATCHES_PER_HOUR) {
+      this.pairMatches.set(key, recent);
+      return false;
+    }
+
+    if (!this.pairMatches.has(key) && this.pairMatches.size >= MAX_RANKED_PAIR_KEYS) {
+      this.prune(now);
+      while (this.pairMatches.size >= MAX_RANKED_PAIR_KEYS) {
+        const oldestKey = this.pairMatches.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.pairMatches.delete(oldestKey);
+      }
+    }
+
+    recent.push(now);
+    this.pairMatches.delete(key);
+    this.pairMatches.set(key, recent);
+    return true;
+  }
+
+  public prune(now: number = Date.now()): void {
+    const cutoff = now - RANKED_PAIR_WINDOW_MS;
+    for (const [key, timestamps] of this.pairMatches.entries()) {
+      const recent = timestamps.filter((ts) => ts > cutoff);
+      if (recent.length === 0) {
+        this.pairMatches.delete(key);
+      } else if (recent.length !== timestamps.length) {
+        this.pairMatches.set(key, recent);
+      }
+    }
+  }
+
+  public clear(): void {
+    this.pairMatches.clear();
+  }
+}
+
+const defaultRankedPairLimiter = new RankedPairRateLimiter();
 
 export interface SettleMatchEloParams {
   room: InternalRoom;
@@ -12,6 +73,9 @@ export interface SettleMatchEloParams {
   leaderboard: LeaderboardStore;
   pendingWrites: Set<Promise<void>>;
   isHttpSocket: (ws: ClientSocket) => boolean;
+  isDecisiveBoardResult?: boolean;
+  pairLimiter?: RankedPairRateLimiter;
+  now?: number;
 }
 
 export function settleRoomMatchElo({
@@ -20,7 +84,10 @@ export function settleRoomMatchElo({
   auth,
   leaderboard,
   pendingWrites,
-  isHttpSocket
+  isHttpSocket,
+  isDecisiveBoardResult = false,
+  pairLimiter,
+  now = Date.now()
 }: SettleMatchEloParams): void {
   if (!room.isRanked || room.eloSettled) return;
   room.eloSettled = true;
@@ -39,7 +106,31 @@ export function settleRoomMatchElo({
   }
 
   const adapter = auth.getAdapter();
-  const canPersistRanked = Boolean(adapter && redPlayerRef?.uid && blackPlayerRef?.uid);
+  const canPersistRanked = Boolean(
+    adapter &&
+    redPlayerRef?.uid &&
+    blackPlayerRef?.uid &&
+    !redPlayerRef.isAnonymous &&
+    !blackPlayerRef.isAnonymous
+  );
+  if (!canPersistRanked || !adapter || !redPlayerRef?.uid || !blackPlayerRef?.uid) {
+    room.redEloDelta = 0;
+    room.blackEloDelta = 0;
+    return;
+  }
+
+  if (!isDecisiveBoardResult && room.moveHistory.length < MIN_RANKED_PLIES) {
+    room.redEloDelta = 0;
+    room.blackEloDelta = 0;
+    return;
+  }
+
+  const activeLimiter = pairLimiter ?? defaultRankedPairLimiter;
+  if (!activeLimiter.canSettleAndRecord(redPlayerRef.uid, blackPlayerRef.uid, now)) {
+    room.redEloDelta = 0;
+    room.blackEloDelta = 0;
+    return;
+  }
 
   const variant: GameVariant = room.variant || 'standard';
   const rScore = winner === 'r' ? 1 : winner === 'draw' ? 0.5 : 0;
@@ -47,76 +138,49 @@ export function settleRoomMatchElo({
   room.redEloDelta = delta;
   room.blackEloDelta = -delta;
 
-  if (room.redPlayer) {
-    // Verified accounts do not mutate Elo unless both players are verified and persisted.
-    if (room.redPlayer.uid && !canPersistRanked) {
-      room.redEloDelta = 0;
-    } else {
-      const prevRedElo = clampElo(room.redPlayer.elo);
-      room.redPlayer.elo = clampElo(prevRedElo + delta);
-      room.redPlayer.rankTier = getRankTier(room.redPlayer.elo).tier;
-      if (canPersistRanked) {
-        auth.updateCachedSocketVerifiedElo(
-          room.redPlayer.ws,
-          room.redPlayer.uid,
-          variant,
-          room.redPlayer.elo
-        );
-      }
-      const redKey = room.redPlayer.uid
-        ? `uid:${room.redPlayer.uid}`
-        : `local:${room.redPlayer.id}`;
-      leaderboard.updatePlayer(
-        redKey,
-        room.redPlayer.name,
-        winner === 'r',
-        winner === 'draw',
-        delta,
-        variant,
-        prevRedElo
-      );
-    }
-  }
+  const prevRedElo = clampElo(redPlayerRef.elo);
+  redPlayerRef.elo = clampElo(prevRedElo + delta);
+  redPlayerRef.rankTier = getRankTier(redPlayerRef.elo).tier;
+  auth.updateCachedSocketVerifiedElo(
+    redPlayerRef.ws,
+    redPlayerRef.uid,
+    variant,
+    redPlayerRef.elo
+  );
+  leaderboard.updatePlayer(
+    `uid:${redPlayerRef.uid}`,
+    redPlayerRef.name,
+    winner === 'r',
+    winner === 'draw',
+    delta,
+    variant,
+    prevRedElo
+  );
 
-  if (room.blackPlayer) {
-    if (room.blackPlayer.uid && !canPersistRanked) {
-      room.blackEloDelta = 0;
-    } else {
-      const prevBlackElo = clampElo(room.blackPlayer.elo);
-      room.blackPlayer.elo = clampElo(prevBlackElo - delta);
-      room.blackPlayer.rankTier = getRankTier(room.blackPlayer.elo).tier;
-      if (canPersistRanked) {
-        auth.updateCachedSocketVerifiedElo(
-          room.blackPlayer.ws,
-          room.blackPlayer.uid,
-          variant,
-          room.blackPlayer.elo
-        );
-      }
-      const blackKey = room.blackPlayer.uid
-        ? `uid:${room.blackPlayer.uid}`
-        : `local:${room.blackPlayer.id}`;
-      leaderboard.updatePlayer(
-        blackKey,
-        room.blackPlayer.name,
-        winner === 'b',
-        winner === 'draw',
-        -delta,
-        variant,
-        prevBlackElo
-      );
-    }
-  }
-
-  if (!canPersistRanked || !adapter || !redPlayerRef?.uid || !blackPlayerRef?.uid) {
-    return;
-  }
+  const prevBlackElo = clampElo(blackPlayerRef.elo);
+  blackPlayerRef.elo = clampElo(prevBlackElo - delta);
+  blackPlayerRef.rankTier = getRankTier(blackPlayerRef.elo).tier;
+  auth.updateCachedSocketVerifiedElo(
+    blackPlayerRef.ws,
+    blackPlayerRef.uid,
+    variant,
+    blackPlayerRef.elo
+  );
+  leaderboard.updatePlayer(
+    `uid:${blackPlayerRef.uid}`,
+    blackPlayerRef.name,
+    winner === 'b',
+    winner === 'draw',
+    -delta,
+    variant,
+    prevBlackElo
+  );
 
   const roomCode = room.roomCode;
   const matchId = `${roomCode}_${room.matchIndex}_${room.matchStartedAt || room.createdAt}`;
   const durationSeconds = Math.max(
     0,
-    Math.round((Date.now() - (room.matchStartedAt || room.createdAt)) / 1000)
+    Math.round((now - (room.matchStartedAt || room.createdAt)) / 1000)
   );
   const movesCount = room.moveHistory.length;
   const pgn = room.moveHistory

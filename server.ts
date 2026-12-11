@@ -29,6 +29,7 @@ const handle = app.getRequestHandler();
 app
   .prepare()
   .then(() => {
+    (globalThis as { __xiangqiCustomServer?: boolean }).__xiangqiCustomServer = true;
     const roomManager = getRoomManager();
 
     const server = createServer((req, res) => {

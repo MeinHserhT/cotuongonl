@@ -80,6 +80,7 @@ export interface InternalRoom {
   blackEloDelta?: number;
   variant?: GameVariant;
   hiddenBoard?: (string | null)[][];
+  creatorIp?: string;
 }
 
 export interface RoomSession {

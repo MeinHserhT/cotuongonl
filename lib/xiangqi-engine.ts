@@ -86,23 +86,48 @@ export interface TTEntry {
 
 const TT_SIZE = 131072;
 const TT_MASK = TT_SIZE - 1;
-const transpositionTable: (TTEntry | null)[] = new Array(TT_SIZE).fill(null);
-let currentTTAage = 0;
+const ttKeyHi = new Uint32Array(TT_SIZE);
+const ttKeyLo = new Uint32Array(TT_SIZE);
+const ttScore = new Int32Array(TT_SIZE);
+const ttDepth = new Int8Array(TT_SIZE);
+const ttFlag = new Uint8Array(TT_SIZE);
+const ttAge = new Uint16Array(TT_SIZE);
+const ttMove = new Uint16Array(TT_SIZE);
+let currentTTAge = 1;
 
-export function clearTranspositionTable() {
-  currentTTAage++;
-  for (let i = 0; i < TT_SIZE; i++) {
-    transpositionTable[i] = null;
-  }
+function packMove(move: Move | null): number {
+  if (!move) return 0;
+  const fromSq = move.fromR * 9 + move.fromC;
+  const toSq = move.toR * 9 + move.toC;
+  return (((fromSq << 7) | toSq) + 1) & 0xffff;
 }
 
-function probeTT(hash: ZobristHash): TTEntry | null {
-  const idx = (hash.hi ^ hash.lo) & TT_MASK;
-  const entry = transpositionTable[idx];
-  if (entry && entry.keyHi === hash.hi && entry.keyLo === hash.lo) {
-    return entry;
+function unpackMove(packed: number): Move | null {
+  if (packed === 0) return null;
+  const raw = packed - 1;
+  const fromSq = raw >>> 7;
+  const toSq = raw & 0x7f;
+  const fromR = Math.floor(fromSq / 9);
+  const fromC = fromSq - fromR * 9;
+  const toR = Math.floor(toSq / 9);
+  const toC = toSq - toR * 9;
+  return { fromR, fromC, toR, toC };
+}
+
+export function clearTranspositionTable() {
+  currentTTAge++;
+  if (currentTTAge > 0xffff) {
+    currentTTAge = 1;
   }
-  return null;
+  ttAge.fill(0);
+}
+
+function probeTT(hash: ZobristHash): number {
+  const idx = (hash.hi ^ hash.lo) & TT_MASK;
+  if (ttAge[idx] !== 0 && ttKeyHi[idx] === hash.hi && ttKeyLo[idx] === hash.lo) {
+    return idx;
+  }
+  return -1;
 }
 
 function recordTT(
@@ -112,18 +137,17 @@ function recordTT(
   flag: TTFlag,
   bestMove: Move | null
 ) {
+  if (!Number.isFinite(score)) return;
   const idx = (hash.hi ^ hash.lo) & TT_MASK;
-  const existing = transpositionTable[idx];
-  if (!existing || depth >= existing.depth || existing.age !== currentTTAage) {
-    transpositionTable[idx] = {
-      keyHi: hash.hi,
-      keyLo: hash.lo,
-      depth,
-      score,
-      flag,
-      bestMove,
-      age: currentTTAage
-    };
+  const existingAge = ttAge[idx];
+  if (existingAge === 0 || depth >= ttDepth[idx] || existingAge !== currentTTAge) {
+    ttKeyHi[idx] = hash.hi;
+    ttKeyLo[idx] = hash.lo;
+    ttDepth[idx] = depth;
+    ttScore[idx] = Math.round(score);
+    ttFlag[idx] = flag;
+    ttMove[idx] = packMove(bestMove);
+    ttAge[idx] = currentTTAge;
   }
 }
 
@@ -660,17 +684,19 @@ function minimax(
   const originalBeta = beta;
   const hash = computeZobristHash(board, color);
 
-  const ttEntry = probeTT(hash);
-  if (ttEntry && ttEntry.depth >= depth) {
-    if (ttEntry.flag === TTFlag.EXACT) {
-      return ttEntry.score;
-    } else if (ttEntry.flag === TTFlag.LOWERBOUND) {
-      alpha = Math.max(alpha, ttEntry.score);
-    } else if (ttEntry.flag === TTFlag.UPPERBOUND) {
-      beta = Math.min(beta, ttEntry.score);
+  const ttIdx = probeTT(hash);
+  if (ttIdx !== -1 && ttDepth[ttIdx] >= depth) {
+    const ttEntryFlag = ttFlag[ttIdx] as TTFlag;
+    const ttEntryScore = ttScore[ttIdx];
+    if (ttEntryFlag === TTFlag.EXACT) {
+      return ttEntryScore;
+    } else if (ttEntryFlag === TTFlag.LOWERBOUND) {
+      alpha = Math.max(alpha, ttEntryScore);
+    } else if (ttEntryFlag === TTFlag.UPPERBOUND) {
+      beta = Math.min(beta, ttEntryScore);
     }
     if (alpha >= beta) {
-      return ttEntry.score;
+      return ttEntryScore;
     }
   }
 
@@ -686,7 +712,7 @@ function minimax(
     return isMaximizing ? -99999 + ply : 99999 - ply;
   }
 
-  const pvMove = ttEntry ? ttEntry.bestMove : null;
+  const pvMove = ttIdx !== -1 ? unpackMove(ttMove[ttIdx]) : null;
   const ordered = orderMoves(board, legalMoves, pvMove, ply);
 
   let bestMove: Move | null = null;
@@ -880,8 +906,8 @@ export function findBestMoveEngine(
     };
 
     const hash = computeZobristHash(board, color);
-    const ttEntry = probeTT(hash);
-    const pvMove = ttEntry ? ttEntry.bestMove : null;
+    const ttIdx = probeTT(hash);
+    const pvMove = ttIdx !== -1 ? unpackMove(ttMove[ttIdx]) : null;
     const ordered = orderMoves(board, legalMoves, pvMove, 0);
 
     let bestMove = ordered[0];
@@ -951,8 +977,8 @@ export function findBestMoveEngine(
     let alpha = -Infinity;
     let beta = Infinity;
 
-    const ttEntry = probeTT(hash);
-    const pvMove = ttEntry ? ttEntry.bestMove : globalBestMove;
+    const ttIdx = probeTT(hash);
+    const pvMove = (ttIdx !== -1 ? unpackMove(ttMove[ttIdx]) : null) ?? globalBestMove;
     const ordered = orderMoves(board, legalMoves, pvMove, 0);
 
     let iterationCompleted = true;

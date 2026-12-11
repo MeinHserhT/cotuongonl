@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { detectPerfTier } from '@/lib/perf-tier';
 
 export interface ChariotChargeData {
   fromR: number;
@@ -61,8 +62,13 @@ export function ChariotChargeAnimation({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const perfTier = detectPerfTier();
+    const dprCap = perfTier === 'low' ? 1 : perfTier === 'balanced' ? 1.5 : 2;
+    const particleScale = perfTier === 'low' ? 0.6 : perfTier === 'balanced' ? 0.8 : 1;
+
     let animId: number;
-    const startTime = performance.now();
+    let animStart: number | null = null;
+    let lastTime = performance.now();
     const chargeDuration = 320;
     const impactDuration = 180;
     const totalDuration = chargeDuration + impactDuration;
@@ -81,8 +87,8 @@ export function ChariotChargeAnimation({
 
     const spawnImpactExplosion = (x: number, y: number, angle: number) => {
       const colors = ['#fef08a', '#facc15', '#fb923c', '#ea580c', '#ef4444', '#ffffff'];
-      const count = 36;
-      for (let i = 0; i < count; i++) {
+      const shrapnelCount = Math.max(12, Math.round(36 * particleScale));
+      for (let i = 0; i < shrapnelCount; i++) {
         const a = angle + (Math.random() - 0.5) * Math.PI * 1.5;
         const speed = 3.0 + Math.random() * 6.0;
         particles.push({
@@ -99,7 +105,8 @@ export function ChariotChargeAnimation({
         });
       }
 
-      for (let i = 0; i < 18; i++) {
+      const debrisCount = Math.max(8, Math.round(18 * particleScale));
+      for (let i = 0; i < debrisCount; i++) {
         const a = angle + (Math.random() - 0.5) * Math.PI * 1.6;
         const speed = 2.0 + Math.random() * 4.5;
         particles.push({
@@ -115,7 +122,8 @@ export function ChariotChargeAnimation({
         });
       }
 
-      for (let i = 0; i < 16; i++) {
+      const smokeCount = Math.max(6, Math.round(16 * particleScale));
+      for (let i = 0; i < smokeCount; i++) {
         const a = Math.random() * Math.PI * 2;
         const speed = 1.0 + Math.random() * 2.5;
         particles.push({
@@ -124,7 +132,7 @@ export function ChariotChargeAnimation({
           vx: Math.cos(a) * speed,
           vy: Math.sin(a) * speed,
           size: 10 + Math.random() * 16,
-          color: 'rgba(80, 50, 30, ',
+          color: 'rgb(80, 50, 30)',
           alpha: 0.8,
           decay: 0.03,
           type: 'smoke'
@@ -132,8 +140,16 @@ export function ChariotChargeAnimation({
       }
     };
 
+    const trailSparkCount = Math.max(2, Math.round(4 * particleScale));
+
     const render = (now: number) => {
-      const elapsed = now - startTime;
+      if (animStart === null) {
+        animStart = now;
+        lastTime = now - 16.667;
+      }
+      const elapsed = Math.max(0, now - animStart);
+      const dtScale = Math.min(2.5, Math.max(0.1, (now - lastTime) / 16.667));
+      lastTime = now;
       const width = canvas.width;
       const height = canvas.height;
 
@@ -198,7 +214,7 @@ export function ChariotChargeAnimation({
       }
 
       if (rawT < 1.0) {
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < trailSparkCount; i++) {
           const side = Math.random() > 0.5 ? 1 : -1;
           const spawnX = currX + normalX * trackOffset * side + (Math.random() - 0.5) * 6;
           const spawnY = currY + normalY * trackOffset * side + (Math.random() - 0.5) * 6;
@@ -224,7 +240,7 @@ export function ChariotChargeAnimation({
             vx: -Math.cos(angle) * (1.5 + Math.random() * 2),
             vy: -Math.sin(angle) * (1.5 + Math.random() * 2),
             size: 8 + Math.random() * 12,
-            color: 'rgba(90, 65, 45, ',
+            color: 'rgb(90, 65, 45)',
             alpha: 0.55,
             decay: 0.028,
             type: 'smoke'
@@ -274,64 +290,81 @@ export function ChariotChargeAnimation({
         ctx.restore();
       }
 
-      ctx.save();
+      // Update particle simulation with delta-time normalization
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.alpha -= p.decay;
+        p.x += p.vx * dtScale;
+        p.y += p.vy * dtScale;
+        p.alpha -= p.decay * dtScale;
 
         if (p.alpha <= 0) {
           particles.splice(i, 1);
           continue;
         }
 
-        if (p.type === 'spark') {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = p.color;
-          ctx.globalAlpha = p.alpha;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.type === 'smoke') {
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.fillStyle = `${p.color}${p.alpha * 0.45})`;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * (1 + (1 - p.alpha) * 0.8), 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.type === 'debris') {
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.fillStyle = p.color;
-          ctx.globalAlpha = p.alpha;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.type === 'shrapnel') {
-          ctx.globalCompositeOperation = 'lighter';
+        if (p.type === 'shrapnel') {
           if (!p.trail) p.trail = [];
           p.trail.push({ x: p.x, y: p.y });
           if (p.trail.length > 5) p.trail.shift();
-
-          if (p.trail.length > 1) {
-            ctx.strokeStyle = p.color;
-            ctx.lineWidth = p.size;
-            ctx.globalAlpha = p.alpha;
-            ctx.beginPath();
-            ctx.moveTo(p.trail[0].x, p.trail[0].y);
-            for (let j = 1; j < p.trail.length; j++) {
-              ctx.lineTo(p.trail[j].x, p.trail[j].y);
-            }
-            ctx.stroke();
-          }
-
-          ctx.fillStyle = '#ffffff';
-          ctx.globalAlpha = p.alpha;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * 0.7, 0, Math.PI * 2);
-          ctx.fill();
         }
       }
-      ctx.restore();
+
+      if (particles.length > 0) {
+        ctx.save();
+
+        // Pass 1: source-over (smoke and debris)
+        ctx.globalCompositeOperation = 'source-over';
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (p.type === 'smoke') {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.alpha * 0.45;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * (1 + (1 - p.alpha) * 0.8), 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.type === 'debris') {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.alpha;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Pass 2: additive lighter (sparks and shrapnel)
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (p.type === 'spark') {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.alpha;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.type === 'shrapnel') {
+            const trail = p.trail;
+            if (trail && trail.length > 1) {
+              ctx.strokeStyle = p.color;
+              ctx.lineWidth = p.size;
+              ctx.globalAlpha = p.alpha;
+              ctx.beginPath();
+              ctx.moveTo(trail[0].x, trail[0].y);
+              for (let j = 1; j < trail.length; j++) {
+                ctx.lineTo(trail[j].x, trail[j].y);
+              }
+              ctx.stroke();
+            }
+
+            ctx.fillStyle = '#ffffff';
+            ctx.globalAlpha = p.alpha;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * 0.7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      }
 
       if (rawT >= 1.0 && elapsed < totalDuration) {
         const impactProgress = (elapsed - chargeDuration) / impactDuration;
@@ -371,9 +404,9 @@ export function ChariotChargeAnimation({
     const updateCanvasSize = () => {
       if (!containerRef.current || !canvas) return;
       const rect = containerRef.current.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
+      const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
     };
 
     updateCanvasSize();

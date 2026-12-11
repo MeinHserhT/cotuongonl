@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Pause, RotateCcw, BarChart3, UserPlus, Check } from 'lucide-react';
+import { detectPerfTier } from '@/lib/perf-tier';
 
 export type MatchResultType = 'victory' | 'defeat' | 'draw';
 
@@ -24,7 +25,6 @@ interface FireworkParticle {
   alpha: number;
   decay: number;
   size: number;
-  trail: { x: number; y: number }[];
 }
 
 interface Rocket {
@@ -128,21 +128,34 @@ export function MatchResultOverlay({
     if (!ctx) return;
 
     if (prefersReducedMotion || !isPlaying) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       return;
     }
 
-    let animId = 0;
-    const startTime = performance.now();
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
+    const perfTier = detectPerfTier();
+    const dprCap = perfTier === 'low' ? 1 : perfTier === 'balanced' ? 1.5 : 2;
+    const particleScale = perfTier === 'low' ? 0.55 : perfTier === 'balanced' ? 0.8 : 1;
 
-    const handleResize = () => {
+    let animId = 0;
+    let animStart: number | null = null;
+    let lastTime = performance.now();
+    let rocketSpawnAccumMs = 0;
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+
+    const syncCanvasSize = () => {
       if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    window.addEventListener('resize', handleResize);
+    syncCanvasSize();
+    window.addEventListener('resize', syncCanvasSize);
 
     const VICTORY_COLORS = [
       '#ffd700',
@@ -176,7 +189,8 @@ export function MatchResultOverlay({
     const petals: PetalParticle[] = [];
 
     if (type === 'victory') {
-      for (let i = 0; i < 45; i++) {
+      const confettiCount = Math.max(18, Math.round(45 * particleScale));
+      for (let i = 0; i < confettiCount; i++) {
         confettis.push({
           x: Math.random() * width,
           y: Math.random() * height - height * 0.5,
@@ -192,7 +206,8 @@ export function MatchResultOverlay({
         });
       }
 
-      for (let i = 0; i < 3; i++) {
+      const initialRockets = perfTier === 'low' ? 2 : 3;
+      for (let i = 0; i < initialRockets; i++) {
         rockets.push({
           x: width * 0.2 + Math.random() * width * 0.6,
           y: height + Math.random() * 40,
@@ -206,7 +221,8 @@ export function MatchResultOverlay({
     }
 
     if (type === 'defeat') {
-      for (let i = 0; i < 35; i++) {
+      const leafCount = Math.max(16, Math.round(35 * particleScale));
+      for (let i = 0; i < leafCount; i++) {
         const pal = LEAF_COLORS[Math.floor(Math.random() * LEAF_COLORS.length)];
         leaves.push({
           x: Math.random() * width,
@@ -226,7 +242,8 @@ export function MatchResultOverlay({
         });
       }
 
-      for (let i = 0; i < 55; i++) {
+      const rainCount = Math.max(24, Math.round(55 * particleScale));
+      for (let i = 0; i < rainCount; i++) {
         raindrops.push({
           x: Math.random() * width,
           y: Math.random() * height,
@@ -239,7 +256,8 @@ export function MatchResultOverlay({
     }
 
     if (type === 'draw') {
-      for (let i = 0; i < 40; i++) {
+      const petalCount = Math.max(18, Math.round(40 * particleScale));
+      for (let i = 0; i < petalCount; i++) {
         petals.push({
           x: Math.random() * width,
           y: Math.random() * height - height,
@@ -256,10 +274,8 @@ export function MatchResultOverlay({
       }
     }
 
-    let frame = 0;
-
     const explodeRocket = (rx: number, ry: number, baseColor: string) => {
-      const count = Math.floor(Math.random() * 25 + 45);
+      const count = Math.max(20, Math.round((Math.random() * 25 + 45) * particleScale));
       const isMultiColor = Math.random() > 0.4;
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
@@ -274,8 +290,7 @@ export function MatchResultOverlay({
             : baseColor,
           alpha: 1,
           decay: Math.random() * 0.018 + 0.012,
-          size: Math.random() * 2.5 + 1.5,
-          trail: []
+          size: Math.random() * 2.5 + 1.5
         });
       }
     };
@@ -356,12 +371,23 @@ export function MatchResultOverlay({
       c.restore();
     };
 
-    const render = () => {
-      frame++;
+    const render = (now: number) => {
+      if (animStart === null) {
+        animStart = now;
+        lastTime = now - 16.667;
+      }
+      const elapsed = Math.max(0, now - animStart);
+      const dtMs = Math.max(0, now - lastTime);
+      const dtScale = Math.min(2.5, Math.max(0.1, dtMs / 16.667));
+      lastTime = now;
+
       ctx.clearRect(0, 0, width, height);
 
       if (type === 'victory') {
-        if (frame % 38 === 0 || (frame < 120 && frame % 25 === 0)) {
+        rocketSpawnAccumMs += dtMs;
+        const spawnIntervalMs = elapsed < 2000 ? 420 : 630;
+        if (rocketSpawnAccumMs >= spawnIntervalMs) {
+          rocketSpawnAccumMs %= spawnIntervalMs;
           rockets.push({
             x: width * 0.15 + Math.random() * width * 0.7,
             y: height + 10,
@@ -378,8 +404,8 @@ export function MatchResultOverlay({
           r.trail.push({ x: r.x, y: r.y });
           if (r.trail.length > 5) r.trail.shift();
 
-          r.y += r.vy;
-          r.vy += 0.08;
+          r.y += r.vy * dtScale;
+          r.vy += 0.08 * dtScale;
 
           ctx.strokeStyle = r.color;
           ctx.lineWidth = 2.5;
@@ -402,39 +428,35 @@ export function MatchResultOverlay({
           }
         }
 
+        const drag = Math.pow(0.98, dtScale);
         for (let i = fireworks.length - 1; i >= 0; i--) {
           const p = fireworks[i];
-          p.trail.push({ x: p.x, y: p.y });
-          if (p.trail.length > 3) p.trail.shift();
-
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vy += 0.06;
-          p.vx *= 0.98;
-          p.vy *= 0.98;
-          p.alpha -= p.decay;
+          p.x += p.vx * dtScale;
+          p.y += p.vy * dtScale;
+          p.vy += 0.06 * dtScale;
+          p.vx *= drag;
+          p.vy *= drag;
+          p.alpha -= p.decay * dtScale;
 
           if (p.alpha <= 0) {
             fireworks.splice(i, 1);
             continue;
           }
 
-          ctx.save();
           ctx.globalAlpha = Math.max(0, p.alpha);
           ctx.fillStyle = p.color;
-
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
-          ctx.restore();
         }
+        ctx.globalAlpha = 1;
 
         for (let i = 0; i < confettis.length; i++) {
           const c = confettis[i];
-          c.x += c.vx;
-          c.y += c.vy;
-          c.angle += c.dAngle;
-          c.flip += c.dFlip;
+          c.x += c.vx * dtScale;
+          c.y += c.vy * dtScale;
+          c.angle += c.dAngle * dtScale;
+          c.flip += c.dFlip * dtScale;
 
           if (c.y > height + 20) {
             c.y = -20;
@@ -454,29 +476,29 @@ export function MatchResultOverlay({
       if (type === 'defeat') {
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
         ctx.lineWidth = 1;
+        ctx.beginPath();
         for (let i = 0; i < raindrops.length; i++) {
           const r = raindrops[i];
-          ctx.beginPath();
           ctx.moveTo(r.x, r.y);
           ctx.lineTo(r.x + r.speedX * 2, r.y + r.length);
-          ctx.stroke();
 
-          r.x += r.speedX;
-          r.y += r.speedY;
+          r.x += r.speedX * dtScale;
+          r.y += r.speedY * dtScale;
 
           if (r.y > height + r.length) {
             r.y = -r.length;
             r.x = Math.random() * width + 50;
           }
         }
+        ctx.stroke();
 
         for (let i = 0; i < leaves.length; i++) {
           const l = leaves[i];
-          l.phase += l.swaySpeed;
-          l.y += l.speedY;
-          l.x += Math.sin(l.phase) * 1.6 - 0.4;
-          l.rotation += l.rotationSpeed;
-          l.flip += l.flipSpeed;
+          l.phase += l.swaySpeed * dtScale;
+          l.y += l.speedY * dtScale;
+          l.x += (Math.sin(l.phase) * 1.6 - 0.4) * dtScale;
+          l.rotation += l.rotationSpeed * dtScale;
+          l.flip += l.flipSpeed * dtScale;
 
           if (l.y > height + l.size * 2) {
             l.y = -l.size * 2;
@@ -500,11 +522,11 @@ export function MatchResultOverlay({
       if (type === 'draw') {
         for (let i = 0; i < petals.length; i++) {
           const p = petals[i];
-          p.phase += p.swaySpeed;
-          p.y += p.speedY;
-          p.x += Math.sin(p.phase) * 1.2;
-          p.rotation += p.rotationSpeed;
-          p.flip += p.flipSpeed;
+          p.phase += p.swaySpeed * dtScale;
+          p.y += p.speedY * dtScale;
+          p.x += Math.sin(p.phase) * 1.2 * dtScale;
+          p.rotation += p.rotationSpeed * dtScale;
+          p.flip += p.flipSpeed * dtScale;
 
           if (p.y > height + p.size * 2) {
             p.y = -p.size * 2;
@@ -515,7 +537,6 @@ export function MatchResultOverlay({
         }
       }
 
-      const elapsed = performance.now() - startTime;
       if (elapsed >= OVERLAY_DURATION_MS) {
         ctx.clearRect(0, 0, width, height);
         setIsPlaying(false);
@@ -529,7 +550,7 @@ export function MatchResultOverlay({
 
     return () => {
       cancelAnimationFrame(animId);
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('resize', syncCanvasSize);
     };
   }, [type, prefersReducedMotion, isPlaying, replayCount]);
 
