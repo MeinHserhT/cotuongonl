@@ -141,7 +141,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                 onClose();
                 onStartReview();
               }}
-              className="ui-ease w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[var(--bg-surface-active)] hover:bg-[var(--accent)] text-[var(--text-accent)] hover:text-[var(--text-inverse)] font-bold text-sm border border-[var(--border-strong)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-2"
+              className="ui-ease w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[var(--bg-surface-active)] hover:bg-[var(--accent)] text-[var(--text-accent)] hover:text-[var(--text-inverse)] font-bold text-sm whitespace-nowrap border border-[var(--border-strong)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-2"
             >
               <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Phân tích ván đấu</span>
@@ -175,7 +175,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                     type="button"
                     disabled={myRematchRequested}
                     onClick={onRematch}
-                    className={`ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg font-bold text-sm transition-[color,background-color,border-color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5 disabled:opacity-70 ${
+                    className={`ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg font-bold text-sm whitespace-nowrap transition-[color,background-color,border-color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5 disabled:opacity-70 ${
                       myRematchRequested
                         ? 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] border border-[var(--border-interactive)]'
                         : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)]'
@@ -186,7 +186,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                       {rematchRequestedByOpponent
                         ? 'Chấp nhận đấu lại'
                         : myRematchRequested
-                        ? 'Đang chờ đối thủ…'
+                        ? 'Đang chờ…'
                         : 'Đấu lại'}
                     </span>
                   </button>
@@ -195,7 +195,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                   <button
                     type="button"
                     onClick={onCreateOnlineRoom}
-                    className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5"
+                    className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5"
                   >
                     <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Tạo phòng mới</span>
@@ -207,14 +207,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                 <button
                   type="button"
                   onClick={onNewGame}
-                  className="ui-ease flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                  className="ui-ease flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                 >
                   Chơi với máy
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="ui-ease min-h-[44px] px-4 py-2 rounded-lg bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                  className="ui-ease min-h-[44px] px-4 py-2 rounded-lg bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                 >
                   Xem bàn cờ
                 </button>
@@ -225,14 +225,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
               <button
                 type="button"
                 onClick={onNewGame}
-                className="ui-ease flex-1 min-h-[44px] py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm whitespace-nowrap transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
               >
                 Chơi ván mới
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="ui-ease min-h-[44px] px-4 py-2.5 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                className="ui-ease min-h-[44px] px-4 py-2.5 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
               >
                 Xem bàn cờ
               </button>
@@ -260,7 +260,7 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
       onClose={onClose}
       size="md"
       titleId="rules-modal-title"
-      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl p-5 max-h-[85dvh] overflow-y-auto overscroll-contain shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
+      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl p-5 max-h-[85svh] overflow-y-auto overscroll-contain shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
     >
       <div className="flex items-center justify-between mb-3.5 pb-3 border-b border-[var(--border-default)]">
         <h2
@@ -289,7 +289,7 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
           role="tab"
           aria-selected={rulesTab === 'standard'}
           onClick={() => setRulesTab('standard')}
-          className={`ui-ease min-h-[44px] py-2 px-3 rounded-lg border text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
+          className={`ui-ease min-h-[44px] py-2 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap flex items-center justify-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
             rulesTab === 'standard'
               ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
               : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
@@ -303,7 +303,7 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
           role="tab"
           aria-selected={rulesTab === 'jieqi'}
           onClick={() => setRulesTab('jieqi')}
-          className={`ui-ease min-h-[44px] py-2 px-3 rounded-lg border text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
+          className={`ui-ease min-h-[44px] py-2 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap flex items-center justify-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
             rulesTab === 'jieqi'
               ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
               : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
@@ -343,7 +343,7 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
         <button
           type="button"
           onClick={onClose}
-          className="ui-ease min-h-[44px] px-5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+          className="ui-ease min-h-[44px] px-5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm whitespace-nowrap transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           Đã hiểu
         </button>
@@ -382,14 +382,14 @@ export const ResignModal: React.FC<ResignModalProps> = React.memo(({ isOpen, onC
         <button
           type="button"
           onClick={onConfirm}
-          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--text-danger-strong)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-sm transition-[opacity,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--text-danger-strong)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-sm whitespace-nowrap transition-[opacity,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           Đầu hàng
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           Hủy bỏ
         </button>
@@ -428,14 +428,14 @@ export const DrawOfferModal: React.FC<DrawOfferModalProps> = React.memo(({ isOpe
         <button
           type="button"
           onClick={onAccept}
-          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm whitespace-nowrap transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           Đồng ý hòa
         </button>
         <button
           type="button"
           onClick={onDecline}
-          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           Từ chối
         </button>

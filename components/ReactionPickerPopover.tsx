@@ -22,6 +22,7 @@ export interface ReactionPickerPopoverProps {
 
 const CATEGORIES: readonly ReactionCategory[] = ['taunt', 'beg'];
 
+// shortcut: custom popover retained over HTML `popover` attribute because browserslist supports Safari >= 15.4 (native popover requires Safari 17+ / iOS 18.3+ for reliable mobile dismiss).
 export function ReactionPickerPopover({
   id,
   isOpen,

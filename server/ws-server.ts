@@ -24,6 +24,11 @@ const server = createServer((req, res) => {
   res.end(JSON.stringify({ error: 'Not Found' }));
 });
 
+server.requestTimeout = 30_000;
+server.headersTimeout = 15_000;
+server.keepAliveTimeout = 65_000;
+server.maxRequestsPerSocket = 1000;
+
 const wss = attachWebSocketUpgrade({
   server,
   roomManager,

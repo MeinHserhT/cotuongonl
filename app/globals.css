@@ -4,7 +4,7 @@
   --font-sans: var(--font-be-vietnam), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: var(--font-newsreader), Georgia, Cambria, "Times New Roman", serif;
   --font-heading: var(--font-newsreader), Georgia, Cambria, "Times New Roman", serif;
-  --font-mono: var(--font-sans);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --font-piece: "Iansui", "Ma Shan Zheng", "Zhi Mang Xing", "LXGW WenKai TC", "STKaiti", "KaiTi", "Kaiti SC", "BiauKai", "DFKai-SB", "ZCOOL XiaoWei", "Noto Serif SC", cursive, serif;
 
   /* Semantic Color Tokens for Backgrounds */
@@ -90,7 +90,7 @@
   --border-strong: #D97706;
   --border-focus: #F59E0B;
 
-  --shadow-surface: 0 10px 30px -5px rgba(0, 0, 0, 0.72);
+  --shadow-surface: 0 10px 30px -5px rgba(18, 14, 10, 0.72);
 }
 
 [data-theme="light"],
@@ -164,6 +164,11 @@
     text-wrap: pretty;
   }
 
+  blockquote,
+  q {
+    hanging-punctuation: first;
+  }
+
   section[id],
   article[id],
   footer[id],
@@ -221,8 +226,8 @@ textarea {
 }
 
 .font-mono {
-  font-family: var(--font-sans);
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
 }
 
 /* Vietnamese Diacritics & Line-Height Preservation:
@@ -272,7 +277,7 @@ textarea {
 @layer components {
   @media (orientation: portrait) {
     :root {
-      --xq-portrait-board-w: min(100%, calc((62dvh - 44px) * 9 / 10 + 20px));
+      --xq-portrait-board-w: min(100%, calc((62svh - 44px) * 9 / 10 + 20px));
     }
     .xq-only-landscape {
       display: none !important;
@@ -338,7 +343,7 @@ textarea {
       right: 0;
       width: 100%;
       max-width: 100%;
-      max-height: min(68dvh, 440px);
+      max-height: min(68svh, 440px);
       transform-origin: bottom right;
     }
   }
@@ -361,7 +366,7 @@ textarea {
     }
     .xq-board-frame {
       width: min(
-        calc((100dvh - 156px) * 9 / 10 + 24px),
+        calc((100svh - 156px) * 9 / 10 + 24px),
         calc(100vw - 2 * var(--xq-side-tray-w) - var(--xq-action-rail-w) - 4 * var(--xq-side-tray-gap) - 48px)
       );
       max-width: 100%;
@@ -427,7 +432,7 @@ textarea {
       right: calc(100% + 0.625rem);
       bottom: 0;
       width: min(332px, calc(100vw - var(--xq-action-rail-w) - 2rem));
-      max-height: min(82dvh, 460px);
+      max-height: min(82svh, 460px);
       transform-origin: bottom right;
     }
   }
@@ -491,7 +496,7 @@ textarea {
 }
 
 .piece:active {
-  transform: scale(0.98);
+  transform: scale(var(--press-scale));
 }
 
 .piece.piece-king,
@@ -842,10 +847,9 @@ textarea {
   content: "";
   height: 100%;
   width: 100%;
-  transform: scaleX(0);
-  transform-origin: left center;
+  clip-path: inset(0 100% 0 0);
   background-color: var(--accent);
-  transition: transform 360ms var(--ease-out-smooth) 320ms;
+  transition: clip-path 320ms var(--ease-out-smooth);
 }
 
 .slider::after {
@@ -858,13 +862,13 @@ textarea {
   bottom: 0.3em;
   background-color: var(--text-muted);
   transition:
-    transform 360ms var(--ease-out-smooth) 320ms,
-    background-color 360ms var(--ease-out-smooth) 320ms;
+    transform 320ms var(--ease-out-smooth),
+    background-color 320ms var(--ease-out-smooth);
   z-index: 10;
 }
 
 .switch input:checked + .slider::before {
-  transform: scaleX(1);
+  clip-path: inset(0 0 0 0);
 }
 
 .switch input:checked + .slider::after {
@@ -880,7 +884,7 @@ textarea {
   width: 62px;
   height: 62px;
   transition:
-    transform 360ms var(--ease-out-smooth),
+    transform 320ms var(--ease-out-smooth),
     color var(--dur-base) var(--ease-out-smooth);
   pointer-events: none;
 }
@@ -900,12 +904,12 @@ textarea {
 
 .switch:focus-within input:checked ~ .hand.right,
 .switch.has-toggled input:checked ~ .hand.right {
-  animation: hand-right 0.7s linear;
+  animation: hand-right 360ms var(--ease-out-smooth);
 }
 
 .switch:focus-within input:not(:checked) ~ .hand.left,
 .switch.has-toggled input:not(:checked) ~ .hand.left {
-  animation: hand-left 0.7s linear;
+  animation: hand-left 360ms var(--ease-out-smooth);
 }
 
 @keyframes hand-left {
@@ -956,11 +960,11 @@ textarea {
 }
 
 .daynight-hit-target:active .daynight-switch {
-  transform: scale(0.96);
+  transform: scale(var(--press-scale));
 }
 
 .daynight-switch-wrapper .daynight-shadow {
-  box-shadow: 0 2px 8px -1px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 2px 8px -1px rgba(18, 14, 10, 0.28);
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -977,8 +981,8 @@ textarea {
   --color-night: #0f405b;
   --color-day: #5ba9d1;
   --color-sun: #f6d35a;
-  --ease: cubic-bezier(0.77, 0, 0.175, 1);
-  --duration: 0.85s;
+  --ease: var(--ease-out-smooth);
+  --duration: 360ms;
   font-size: var(--font-size);
   position: relative;
   width: var(--width);
@@ -1237,10 +1241,52 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
   animation: xq-slide-in-left 220ms var(--ease-out-smooth) both;
 }
 
-/* Smooth height: auto (height is measured and set by AnimatedHeight) */
-.xq-animated-height {
-  overflow: hidden;
-  transition: height 260ms var(--ease-out-smooth);
+/* Native top-layer <dialog> shell (replaces hand-rolled backdrop + focus trap + scroll lock) */
+@layer components {
+  dialog.xq-dialog {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100svh - 2rem);
+    overflow: hidden;
+  }
+
+  dialog.xq-dialog[open] {
+    overscroll-behavior: contain;
+  }
+
+  dialog.xq-dialog::backdrop {
+    background: rgba(18, 14, 10, var(--xq-backdrop-alpha, 0.65));
+    overflow: hidden;
+    overscroll-behavior: contain;
+    animation: xq-backdrop-in var(--dur-base) var(--ease-out-smooth) both;
+  }
+
+  dialog.xq-dialog[data-immediate="true"]::backdrop,
+  dialog.xq-dialog[data-dragging="true"]::backdrop {
+    animation: none;
+  }
+
+  dialog.xq-dialog-modal {
+    margin: auto;
+  }
+
+  dialog.xq-dialog-modal-top {
+    margin: 3.5rem auto auto;
+  }
+
+  dialog.xq-dialog-drawer {
+    margin: 0 0 0 auto;
+    height: 100svh;
+    max-height: 100svh;
+    max-width: 100vw;
+  }
+}
+
+dialog.xq-dialog:not([open]) {
+  display: none !important;
 }
 
 /* Mounted tooltip transition; instant when jumping from an open neighbour */
@@ -1268,7 +1314,7 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
 @keyframes xq-pop {
   from {
     opacity: 0;
-    transform: scale(0.6);
+    transform: scale(var(--popover-scale));
   }
   to {
     opacity: 1;

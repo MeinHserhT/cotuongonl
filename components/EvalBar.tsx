@@ -41,31 +41,23 @@ export const EvalBar: React.FC<EvalBarProps> = React.memo(
         aria-valuenow={Math.round(redPercent)}
         aria-valuetext={advantageLabel}
         title={advantageLabel}
-        className="relative self-stretch w-5 sm:w-6 shrink-0 rounded-lg overflow-hidden border border-[var(--border-default)] bg-gradient-to-b from-[#1C1917] via-[#171717] to-[#0F172A] shadow-[inset_0_1px_3px_rgba(0,0,0,0.65)] select-none"
+        className="relative self-stretch w-9 sm:w-10 shrink-0 rounded-lg overflow-hidden border border-[var(--border-default)] bg-[#1C1611] shadow-[inset_0_1px_3px_rgba(18,14,10,0.65)] select-none"
       >
-        {/* Red advantage fill */}
+        {/* Red advantage fill (GPU-composited scaleY) */}
         <div
           aria-hidden="true"
-          className={`absolute inset-x-0 ${
-            isFlipped ? 'top-0' : 'bottom-0'
-          } bg-gradient-to-b from-[#DC2626] via-[#B91C1C] to-[#991B1B] transition-[height] duration-300 ease-[var(--ease-out-smooth)] ${
-            isLoading ? 'animate-pulse' : ''
+          className={`absolute inset-0 ${
+            isFlipped ? 'origin-top' : 'origin-bottom'
+          } bg-[#B91C1C] transition-transform duration-300 ease-[var(--ease-out-smooth)] ${
+            isLoading ? 'opacity-80' : 'opacity-100'
           }`}
-          style={{ height: `${redPercent}%` }}
+          style={{ transform: `scaleY(${Math.max(0.001, redPercent / 100)})` }}
         />
-
-        {/* Subtle loading shimmer overlay */}
-        {isLoading && (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-amber-400/10 animate-pulse pointer-events-none"
-          />
-        )}
 
         {/* 50% equilibrium tick line */}
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1.5px] bg-amber-300/65 pointer-events-none z-10"
+          className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1.5px] bg-[var(--text-victory)]/70 pointer-events-none z-10"
         />
 
         {/* Formatted score at the advantaged end */}
@@ -73,10 +65,10 @@ export const EvalBar: React.FC<EvalBarProps> = React.memo(
           aria-hidden="true"
           className={`absolute inset-x-0 ${
             scoreAtTop ? 'top-1.5' : 'bottom-1.5'
-          } z-20 flex items-center justify-center px-0.5 text-[9px] sm:text-[10px] font-bold tabular-nums tracking-tighter leading-none pointer-events-none ${
+          } z-20 flex items-center justify-center px-0.5 text-[13px] font-bold tabular-nums tracking-tight leading-none pointer-events-none ${
             isRedAdvantaged
-              ? 'text-[#FFFDF7] drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.85)]'
-              : 'text-[#F1F5F9] drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.9)]'
+              ? 'text-[#FFFDF7]'
+              : 'text-[#EFE6D5]'
           }`}
         >
           {formattedScore}

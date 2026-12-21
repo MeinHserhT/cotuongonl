@@ -7,7 +7,7 @@ import {
 } from '../../lib/xiangqi-types';
 import { createInitialJieqiGame } from '../../lib/jieqi-rules';
 import type { ChatMessage, PlayerInfo, ServerMessage } from '../../lib/multiplayer-types';
-import { type ClientSocket, safeSend } from '../security';
+import { type ClientSocket, safeSend, safeTokenEquals } from '../security';
 import { toPublicStateFor } from '../room-serialization';
 import type { FirebaseAdminAdapter } from '../firebase-admin';
 
@@ -95,8 +95,8 @@ export interface RoomManagerOptions {
 }
 
 export function getPlayerByToken(room: InternalRoom, token: string): InternalPlayer | null {
-  if (room.redPlayer && room.redPlayer.token === token) return room.redPlayer;
-  if (room.blackPlayer && room.blackPlayer.token === token) return room.blackPlayer;
+  if (room.redPlayer && safeTokenEquals(room.redPlayer.token, token)) return room.redPlayer;
+  if (room.blackPlayer && safeTokenEquals(room.blackPlayer.token, token)) return room.blackPlayer;
   return null;
 }
 

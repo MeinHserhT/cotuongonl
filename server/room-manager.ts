@@ -1,5 +1,6 @@
 import { WebSocket, type RawData } from 'ws';
 import type { GameVariant, Move, PieceColor } from '../lib/xiangqi-types';
+import { normalizeSafeDisplayName } from '../lib/input-security';
 import type {
   ClientMessage,
   LeaderboardEntry,
@@ -597,7 +598,7 @@ export class RoomManager {
             return;
           }
           const fromElo = this.auth.resolveEffectiveElo(ws, msg.variant);
-          const fromName = (currentAuth.displayName?.trim() || 'Kỳ thủ').slice(0, 32);
+          const fromName = normalizeSafeDisplayName(currentAuth.displayName, 'Kỳ thủ');
           this.social.createChallenge({
             fromSocket: ws,
             fromAuth: currentAuth,
@@ -1135,7 +1136,7 @@ export class RoomManager {
       roomState: toPublicStateFor(room, assignedColor)
     });
 
-    const targetName = (targetAuth.displayName?.trim() || 'Kỳ thủ').slice(0, 32);
+    const targetName = normalizeSafeDisplayName(targetAuth.displayName, 'Kỳ thủ');
     const effectiveTargetElo = this.auth.resolveEffectiveElo(targetSocket, variant);
 
     joinRoomOpenSeat({

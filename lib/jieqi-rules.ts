@@ -30,18 +30,18 @@ export const INITIAL_ROLE_BOARD: (PieceType | null)[][] = [
 function cryptoRandomInt(maxExclusive: number): number {
   if (maxExclusive <= 1) return 0;
   const cryptoObj = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
-  if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
-    const maxUint32 = 0x100000000;
-    const limit = maxUint32 - (maxUint32 % maxExclusive);
-    const buf = new Uint32Array(1);
-    while (true) {
-      cryptoObj.getRandomValues(buf);
-      if (buf[0] < limit) {
-        return buf[0] % maxExclusive;
-      }
+  if (!cryptoObj || typeof cryptoObj.getRandomValues !== 'function') {
+    throw new Error('CSPRNG (crypto.getRandomValues) is required for Jieqi shuffling.');
+  }
+  const maxUint32 = 0x100000000;
+  const limit = maxUint32 - (maxUint32 % maxExclusive);
+  const buf = new Uint32Array(1);
+  while (true) {
+    cryptoObj.getRandomValues(buf);
+    if (buf[0] < limit) {
+      return buf[0] % maxExclusive;
     }
   }
-  return Math.floor(Math.random() * maxExclusive);
 }
 
 /**

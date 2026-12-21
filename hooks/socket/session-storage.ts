@@ -27,12 +27,7 @@ function generateClientId(): string {
     cryptoObj.getRandomValues(bytes);
     return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   }
-  const timePart = Date.now().toString(36);
-  const perfPart =
-    typeof performance !== 'undefined' && typeof performance.now === 'function'
-      ? Math.floor(performance.now() * 1000).toString(36)
-      : '0';
-  return `id_${timePart}_${perfPart}`.padEnd(16, '0');
+  throw new Error('CSPRNG (crypto.randomUUID / crypto.getRandomValues) is unavailable.');
 }
 
 export function getOrCreateClientId(): string {

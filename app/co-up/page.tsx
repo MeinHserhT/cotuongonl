@@ -3,11 +3,11 @@ import Link from 'next/link';
 import { SeoPageShell } from '@/components/SeoPageShell';
 import { SmoothAnchorLink } from '@/components/ui/SmoothAnchorLink';
 import { JIEQI_COMPARISON_ROWS, JIEQI_RULES } from '@/lib/xiangqi-rules-content';
-import { SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
+import { SITE_NAME, SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
 
-const pageTitle = 'Chơi Cờ Úp Online Miễn Phí (Jieqi) Xếp Hạng Elo';
+const pageTitle = 'Chơi Cờ Úp Online (Jieqi) Xếp Hạng Elo';
 const pageDescription =
-  'Chơi Cờ Úp (Jieqi) trực tuyến miễn phí không cần tải app. Luật 30 quân úp ngẫu nhiên, quân úp đi đúng luật Cờ Tướng, Sĩ và Tượng ở sân nhà không qua sông, ghép trận Elo và đấu AI Cờ Úp 4 cấp độ.';
+  'Chơi Cờ Úp (Jieqi) trực tuyến miễn phí không cần tải app: 30 quân úp ngẫu nhiên, Sĩ và Tượng không qua sông, ghép trận Elo và đấu AI 4 cấp độ.';
 
 export const metadata: Metadata = {
   title: pageTitle,
@@ -19,6 +19,8 @@ export const metadata: Metadata = {
     title: pageTitle,
     description: pageDescription,
     url: `${SITE_URL}/co-up`,
+    siteName: SITE_NAME,
+    locale: 'vi_VN',
     type: 'website',
     images: [{ url: OG_IMAGE_PATH, width: 1200, height: 630, alt: pageTitle }],
   },
@@ -47,6 +49,7 @@ const jsonLd = {
       url: `${SITE_URL}/co-up`,
       image: OG_IMAGE_URL,
       inLanguage: 'vi-VN',
+      isPartOf: { '@id': `${SITE_URL}/#website` },
     },
   ],
 };
@@ -213,12 +216,24 @@ export default function CoUpPage() {
                 Điểm xếp hạng Elo và bảng xếp hạng Kỳ Vương của Cờ Úp tách biệt hoàn toàn với Cờ
                 Ngửa, phản ánh chính xác thực lực từng thể loại.
               </p>
-              <div className="pt-2">
+              <div className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
                 <Link
                   href="/?variant=jieqi"
-                  className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-sm)] active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                  className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center whitespace-nowrap rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-sm)] active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
                 >
                   Bắt đầu ván Cờ Úp
+                </Link>
+                <Link
+                  href="/co-the"
+                  className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  Giải 20 thế cờ
+                </Link>
+                <Link
+                  href="/khai-cuoc"
+                  className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  Học 12 khai cuộc
                 </Link>
               </div>
             </div>

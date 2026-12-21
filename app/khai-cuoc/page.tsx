@@ -4,11 +4,11 @@ import { SeoPageShell } from '@/components/SeoPageShell';
 import { SmoothAnchorLink } from '@/components/ui/SmoothAnchorLink';
 import { OPENING_CATALOG } from '@/lib/xiangqi-openings';
 import { OPENING_CATEGORIES, type OpeningCategoryId } from '@/lib/xiangqi-rules-content';
-import { SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
+import { SITE_NAME, SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
 
-const pageTitle = 'Cẩm Nang 12 Thế Khai Cuộc Cờ Tướng Kinh Điển';
+const pageTitle = '12 Thế Khai Cuộc Cờ Tướng Kinh Điển';
 const pageDescription =
-  'Tổng hợp 12 thế khai cuộc Cờ Tướng kinh điển: Pháo Đầu, Bình Phong Mã, Thuận Pháo, Nghịch Pháo, Phản Cung Mã, Tiên Nhân Chỉ Lộ, Phi Tượng Cuộc... kèm nguyên tắc và luyện tập trực tiếp với AI.';
+  'Tổng hợp 12 thế khai cuộc Cờ Tướng kinh điển: Pháo Đầu, Bình Phong Mã, Thuận Pháo, Nghịch Pháo, Phản Cung Mã, Tiên Nhân Chỉ Lộ kèm luyện tập AI.';
 
 export const metadata: Metadata = {
   title: pageTitle,
@@ -20,6 +20,8 @@ export const metadata: Metadata = {
     title: pageTitle,
     description: pageDescription,
     url: `${SITE_URL}/khai-cuoc`,
+    siteName: SITE_NAME,
+    locale: 'vi_VN',
     type: 'website',
     images: [{ url: OG_IMAGE_PATH, width: 1200, height: 630, alt: pageTitle }],
   },
@@ -32,6 +34,7 @@ export const metadata: Metadata = {
 };
 
 const CATEGORY_ORDER: OpeningCategoryId[] = ['attack', 'defense', 'tactical'];
+const ALL_OPENINGS = Object.values(OPENING_CATALOG);
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -55,6 +58,17 @@ const jsonLd = {
       url: `${SITE_URL}/khai-cuoc`,
       image: OG_IMAGE_URL,
       inLanguage: 'vi-VN',
+      isPartOf: { '@id': `${SITE_URL}/#website` },
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: ALL_OPENINGS.length,
+        itemListElement: ALL_OPENINGS.map((op, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: op.nameVn,
+          url: `${SITE_URL}/khai-cuoc/${op.id}`,
+        })),
+      },
     },
   ],
 };
@@ -341,6 +355,44 @@ export default function KhaiCuocIndexPage() {
                 </div>
               </article>
             ))}
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="khai-cuoc-next-steps"
+          className="rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-6 sm:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6"
+        >
+          <div className="space-y-1.5 max-w-[65ch]">
+            <h2
+              id="khai-cuoc-next-steps"
+              className="font-heading font-bold text-[length:var(--text-step-heading)] tracking-[-0.015em] text-[var(--text-primary)]"
+            >
+              Tiếp tục rèn luyện sát chiêu và luật cờ
+            </h2>
+            <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
+              Kết hợp thuộc bài khai cuộc với luyện giải thế cờ tàn để nâng cao khả năng tính nước
+              và dứt điểm trong thực chiến.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 shrink-0 text-[length:var(--text-step-sm)] font-semibold">
+            <Link
+              href="/co-the"
+              className="min-h-[44px] inline-flex items-center text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Luyện 20 thế cờ hay
+            </Link>
+            <Link
+              href="/luat-choi"
+              className="min-h-[44px] inline-flex items-center text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Xem luật chơi chuẩn
+            </Link>
+            <Link
+              href="/co-up"
+              className="min-h-[44px] inline-flex items-center text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Tìm hiểu Cờ Úp
+            </Link>
           </div>
         </section>
       </div>

@@ -16,6 +16,11 @@ import {
 } from 'firebase/firestore/lite';
 import firebaseConfig from '../firebase-applet-config.json';
 import { getRankTier } from './xiangqi-types';
+import {
+  MAX_EMAIL_LENGTH,
+  isSafeFirestoreUid,
+  normalizeSafeDisplayName
+} from './input-security';
 
 function resolveFirebaseRuntimeConfig() {
   const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim() || firebaseConfig.apiKey;
@@ -194,11 +199,10 @@ export function createDefaultProfile(user: User): UserProfileData {
   const defaultElo = 1200;
   const rank = getRankTier(defaultElo);
   const emailPrefix = user.email ? user.email.split('@')[0]?.trim() : '';
-  const safeName = (
-    user.displayName?.trim() ||
-    (user.isAnonymous ? 'Kỳ thủ Ẩn danh' : (emailPrefix || 'Kỳ thủ mới'))
-  ).slice(0, 90);
-  const safeEmail = user.email ? user.email.slice(0, 100) : null;
+  const fallbackName = user.isAnonymous ? 'Kỳ thủ Ẩn danh' : (emailPrefix || 'Kỳ thủ mới');
+  const safeName = normalizeSafeDisplayName(user.displayName || fallbackName, 'Kỳ thủ mới');
+  const rawEmail = user.emailVerified && typeof user.email === 'string' ? user.email.trim() : '';
+  const safeEmail = rawEmail && rawEmail.length <= MAX_EMAIL_LENGTH ? rawEmail : null;
 
   return {
     uid: user.uid,
@@ -524,13 +528,13 @@ export async function sendFriendRequest(
       }
     }
 
-    let resolvedTargetName = (targetName?.trim() || 'Kỳ thủ').slice(0, 90);
+    let resolvedTargetName = normalizeSafeDisplayName(targetName, 'Kỳ thủ');
     try {
       const targetSnap = await getDoc(doc(db, 'users', cleanTargetUid));
       if (targetSnap.exists()) {
         const tData = targetSnap.data() as Partial<UserProfileData>;
         if (typeof tData.displayName === 'string' && tData.displayName.trim()) {
-          resolvedTargetName = tData.displayName.trim().slice(0, 90);
+          resolvedTargetName = normalizeSafeDisplayName(tData.displayName, resolvedTargetName);
         }
       }
     } catch {
@@ -538,7 +542,7 @@ export async function sendFriendRequest(
     }
 
     const now = new Date().toISOString();
-    const myName = (myUser.displayName?.trim() || 'Kỳ thủ').slice(0, 90);
+    const myName = normalizeSafeDisplayName(myUser.displayName, 'Kỳ thủ');
 
     const myRecord: FriendRecord = {
       uid: cleanTargetUid,
@@ -611,15 +615,16 @@ export async function removeFriend(myUid: string, friendUid: string): Promise<bo
 }
 
 export async function fetchUserH2H(uid: string): Promise<Record<string, H2HRecord>> {
-  if (!uid) return {};
+  if (!uid) return Object.create(null);
   try {
     const h2hCol = collection(db, 'users', uid, 'h2h');
     const snap = await getDocs(query(h2hCol, limit(100)));
-    const result: Record<string, H2HRecord> = {};
+    const result: Record<string, H2HRecord> = Object.create(null);
     for (const d of snap.docs) {
       const data = d.data() as Partial<H2HRecord>;
       const opponentUid =
         typeof data.opponentUid === 'string' && data.opponentUid ? data.opponentUid : d.id;
+      if (!isSafeFirestoreUid(opponentUid)) continue;
       result[opponentUid] = {
         opponentUid,
         opponentName:

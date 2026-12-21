@@ -25,6 +25,7 @@ export const SITE_DESCRIPTION =
 export const OG_IMAGE_PATH = '/og-image.png';
 export const OG_IMAGE_URL = `${SITE_URL}${OG_IMAGE_PATH}`;
 export const CONTENT_LAST_MODIFIED = new Date('2026-12-21T00:00:00.000Z');
+export const CONTENT_LAST_MODIFIED_ISO = CONTENT_LAST_MODIFIED.toISOString();
 
 export const REPO_URL = 'https://github.com/MeinHserhT/cotuongonl';
 export const OPERATOR_NAME =
@@ -33,3 +34,12 @@ export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || ''
 export const OPERATOR_LOCATION =
   process.env.NEXT_PUBLIC_OPERATOR_LOCATION?.trim() || 'Việt Nam';
 export const LEGAL_EFFECTIVE_DATE = '21/12/2026';
+
+export function truncateMetaDescription(text: string, maxLength: number = 158): string {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (normalized.length <= maxLength) return normalized;
+  const slice = normalized.slice(0, maxLength - 1);
+  const lastSpace = slice.lastIndexOf(' ');
+  const boundary = lastSpace > Math.floor(maxLength * 0.6) ? slice.slice(0, lastSpace) : slice;
+  return `${boundary.replace(/[,.;:\-–—]+$/, '').trim()}…`;
+}

@@ -60,6 +60,7 @@ export interface GameStageLayoutProps {
   isReviewing: boolean;
   reviewProgress: { completed: number; total: number };
   reviewSummary: GameReviewSummary | null;
+  reviewError?: string | null;
   activeReviewPly: number | null;
   onSelectReviewPly: (ply: number) => void;
   onCloseReview: () => void;
@@ -110,6 +111,7 @@ export const GameStageLayout = React.memo(function GameStageLayout({
   isReviewing,
   reviewProgress,
   reviewSummary,
+  reviewError = null,
   activeReviewPly,
   onSelectReviewPly,
   onCloseReview,
@@ -348,6 +350,7 @@ export const GameStageLayout = React.memo(function GameStageLayout({
               isReviewing={isReviewing}
               progress={reviewProgress}
               summary={reviewSummary}
+              error={reviewError}
               activePly={activeReviewPly}
               onSelectPly={onSelectReviewPly}
               onClose={onCloseReview}

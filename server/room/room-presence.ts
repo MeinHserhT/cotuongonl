@@ -1,5 +1,5 @@
 import type { PieceColor } from '../../lib/xiangqi-types';
-import { type ClientSocket, safeSend } from '../security';
+import { type ClientSocket, safeSend, safeTokenEquals } from '../security';
 import {
   DISCONNECT_GRACE_SECONDS,
   type InternalRoom,
@@ -67,7 +67,7 @@ export function handleSocketDisconnect(params: {
   if (session.isSpectator) {
     const beforeCount = room.spectators.length;
     room.spectators = room.spectators.filter(
-      (s) => !(s.token === session.token && s.ws === ws)
+      (s) => !(safeTokenEquals(s.token, session.token) && s.ws === ws)
     );
     if (room.spectators.length !== beforeCount) {
       broadcastRoomState(room);

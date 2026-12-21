@@ -66,7 +66,7 @@ export function OpeningBookModal({
       onClose={onClose}
       size="2xl"
       titleId="opening-book-title"
-      panelClassName="max-h-[85dvh] flex flex-col bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
+      panelClassName="max-h-[85svh] flex flex-col bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
     >
       <div className="flex items-center justify-between px-4 py-3 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-default)] shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">

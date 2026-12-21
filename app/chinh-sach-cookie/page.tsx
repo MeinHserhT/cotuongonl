@@ -20,9 +20,38 @@ export const metadata: Metadata = {
     title: pageTitle,
     description: pageDescription,
     url: `${SITE_URL}/chinh-sach-cookie`,
+    siteName: SITE_NAME,
+    locale: 'vi_VN',
     type: 'website',
     images: [{ url: OG_IMAGE_PATH, width: 1200, height: 630, alt: pageTitle }],
   },
+  twitter: {
+    card: 'summary_large_image',
+    title: pageTitle,
+    description: pageDescription,
+    images: [OG_IMAGE_PATH],
+  },
+};
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: SITE_URL },
+        { '@type': 'ListItem', position: 2, name: 'Chính sách Cookie', item: `${SITE_URL}/chinh-sach-cookie` },
+      ],
+    },
+    {
+      '@type': 'WebPage',
+      name: pageTitle,
+      description: pageDescription,
+      url: `${SITE_URL}/chinh-sach-cookie`,
+      inLanguage: 'vi-VN',
+      isPartOf: { '@id': `${SITE_URL}/#website` },
+    },
+  ],
 };
 
 const STORAGE_ROWS = [
@@ -65,7 +94,11 @@ export default function CookiePolicyPage() {
       playHref="/"
       playLabel="Vào bàn cờ"
     >
-      <article className="space-y-10 max-w-3xl">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+      />
+      <article className="space-y-10 max-w-[65ch]">
         <header className="space-y-3 border-b border-[var(--border-default)] pb-6">
           <h1 className="font-heading font-bold text-[length:var(--text-step-display)] tracking-[-0.025em] leading-[1.18] text-[var(--text-primary)]">
             Chính sách Cookie &amp; Bộ nhớ trình duyệt
@@ -96,7 +129,7 @@ export default function CookiePolicyPage() {
                     <dt className="font-mono text-[length:var(--text-step-sm)] font-semibold text-[var(--text-primary)] break-all">
                       {row.key}
                     </dt>
-                    <span className="text-[12px] font-semibold text-[var(--text-accent)]">
+                    <span className="text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)]">
                       {row.kind}
                     </span>
                   </div>

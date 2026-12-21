@@ -149,8 +149,9 @@ export class RoomSocialManager {
     friendUids: string[],
     isSocketInActiveRoom: (ws: ClientSocket) => boolean
   ): Record<string, FriendOnlineStatus> {
-    const statuses: Record<string, FriendOnlineStatus> = {};
+    const statuses: Record<string, FriendOnlineStatus> = Object.create(null);
     for (const uid of friendUids) {
+      if (uid === '__proto__' || uid === 'constructor' || uid === 'prototype') continue;
       const openSockets = this.getOpenSocketsForUid(uid);
       if (openSockets.length === 0) {
         statuses[uid] = 'offline';

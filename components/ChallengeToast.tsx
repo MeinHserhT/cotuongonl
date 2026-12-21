@@ -51,13 +51,13 @@ export function ChallengeToast({
             <Swords className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--text-accent)]">
+            <p className="text-[13px] font-semibold text-[var(--text-accent)]">
               Lời thách đấu mới
             </p>
             <p className="text-sm font-bold truncate text-[var(--text-primary)]">
               {challenge.fromName}
             </p>
-            <div className="flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)] tabular-nums">
+            <div className="flex items-center gap-1.5 text-[13px] text-[var(--text-secondary)] tabular-nums">
               <span>Elo {challenge.fromElo}</span>
               <span>·</span>
               <span className="font-semibold text-[var(--text-primary)]">{variantLabel}</span>
@@ -67,7 +67,7 @@ export function ChallengeToast({
 
         <span
           aria-label={`Còn ${secondsLeft} giây`}
-          className="px-2 py-0.5 rounded-md bg-[var(--bg-surface-active)] border border-[var(--border-interactive)] text-[12px] font-bold tabular-nums text-[var(--text-accent)] shrink-0"
+          className="px-2 py-0.5 rounded-md bg-[var(--bg-surface-active)] border border-[var(--border-interactive)] text-[13px] font-bold tabular-nums text-[var(--text-accent)] shrink-0"
         >
           {secondsLeft}s
         </span>
@@ -77,7 +77,7 @@ export function ChallengeToast({
         <button
           type="button"
           onClick={() => onRespond(challenge.challengeId, true)}
-          className="ui-ease flex-1 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold flex items-center justify-center gap-1.5 transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+          className="ui-ease flex-1 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Chấp nhận</span>
@@ -85,7 +85,7 @@ export function ChallengeToast({
         <button
           type="button"
           onClick={() => onRespond(challenge.challengeId, false)}
-          className="ui-ease flex-1 min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+          className="ui-ease flex-1 min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           <X className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Từ chối</span>

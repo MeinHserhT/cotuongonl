@@ -1,9 +1,15 @@
-import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { REACTION_COOLDOWN_MS, isValidReactionId } from '../lib/game-reactions';
+import {
+  MAX_DISPLAY_NAME_LENGTH,
+  isSafeFirestoreUid,
+  sanitizeChatText,
+  sanitizeDisplayName
+} from '../lib/input-security';
 import { CLIENT_ID_REGEX, type ClientMessage } from '../lib/multiplayer-types';
 import type { GameVariant } from '../lib/xiangqi-types';
 
-export { CLIENT_ID_REGEX, REACTION_COOLDOWN_MS };
+export { CLIENT_ID_REGEX, REACTION_COOLDOWN_MS, isSafeFirestoreUid, sanitizeChatText, sanitizeDisplayName };
 
 export const REMOTE_IP_HEADER = 'x-xiangqi-remote-ip';
 export const MAX_HTTP_BODY_BYTES = 16384;
@@ -30,7 +36,7 @@ export const MAX_RANKED_PAIR_MATCHES_PER_HOUR = 3;
 export const CHALLENGE_COOLDOWN_MS = 15_000;
 export const MAX_ROOM_MOVES = 400;
 export const NO_CAPTURE_DRAW_PLIES = 120;
-export const MAX_PLAYER_NAME_LENGTH = 32;
+export const MAX_PLAYER_NAME_LENGTH = MAX_DISPLAY_NAME_LENGTH;
 export const MAX_ROOM_CODE_LENGTH = 12;
 export const MAX_CHAT_TEXT_LENGTH = 160;
 export const MAX_ID_TOKEN_LENGTH = 8192;
@@ -38,19 +44,111 @@ export const MAX_PLAYER_TOKEN_LENGTH = 128;
 export const MAX_FRIENDS_PRESENCE_QUERY = 50;
 export const FIREBASE_UID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 export const CHALLENGE_ID_REGEX = /^[a-zA-Z0-9_-]{8,128}$/;
+export const BEARER_HEADER_REGEX = /^Bearer[ \t]+(\S+)$/i;
 
 const WS_READY_STATE_OPEN = 1;
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const TRUSTED_SINGLE_IP_HEADERS = [
+const ALLOWED_TRUSTED_IP_HEADERS = new Set([
   'cf-connecting-ip',
   'x-vercel-forwarded-for',
-  'fly-client-ip'
-] as const;
+  'fly-client-ip',
+  'x-forwarded-for'
+]);
 
 export interface ClientSocket {
   send(data: string): void;
   sendObject?(msg: object): void;
   readyState?: number;
+}
+
+/**
+ * Constant-time token comparison backed by SHA-256 + crypto.timingSafeEqual
+ * so secret token length or prefix timing cannot be leaked.
+ */
+export function safeTokenEquals(
+  a: string | undefined | null,
+  b: string | undefined | null
+): boolean {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length === 0 || b.length === 0) {
+    return false;
+  }
+  const digestA = createHash('sha256').update(a, 'utf8').digest();
+  const digestB = createHash('sha256').update(b, 'utf8').digest();
+  return timingSafeEqual(digestA, digestB);
+}
+
+/**
+ * Extract a bounded Bearer token from an Authorization header without ReDoS backtracking.
+ */
+export function extractBearerToken(
+  authHeader: string | null | undefined,
+  maxTokenBytes: number = MAX_ID_TOKEN_LENGTH
+): string | null {
+  if (typeof authHeader !== 'string') return null;
+  const trimmed = authHeader.trim();
+  if (trimmed.length === 0 || trimmed.length > maxTokenBytes + 16) return null;
+  const match = BEARER_HEADER_REGEX.exec(trimmed);
+  const token = match?.[1];
+  if (!token || token.length > maxTokenBytes) return null;
+  return token;
+}
+
+/**
+ * Stream-read an HTTP Request body with a hard UTF-8 byte cap before buffering into memory.
+ */
+export async function readBoundedUtf8Body(
+  req: { body: ReadableStream<Uint8Array> | null },
+  maxBytes: number
+): Promise<{ ok: true; text: string } | { ok: false; status: 400 | 413 }> {
+  const bodyStream = req.body;
+  if (!bodyStream) {
+    return { ok: true, text: '' };
+  }
+
+  const reader = bodyStream.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          // Ignore stream cancel errors
+        }
+        return { ok: false, status: 413 };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, status: 400 };
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // Ignore if lock already released
+    }
+  }
+
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(combined);
+    return { ok: true, text };
+  } catch {
+    return { ok: false, status: 400 };
+  }
 }
 
 export function isValidClientId(value: unknown): value is string {
@@ -145,25 +243,41 @@ export function extractTrustedForwardedHost(
   return parts[parts.length - 1];
 }
 
+function resolveConfiguredTrustedIpHeader(): string {
+  const configured = process.env.TRUSTED_IP_HEADER?.trim().toLowerCase();
+  if (configured && ALLOWED_TRUSTED_IP_HEADERS.has(configured)) {
+    return configured;
+  }
+  // On Vercel serverless, trust Vercel's edge header exclusively unless explicitly overridden.
+  if (process.env.VERCEL === '1') {
+    return 'x-vercel-forwarded-for';
+  }
+  // Default behind generic reverse proxies (Render, Koyeb, Nginx) is rightmost X-Forwarded-For hop
+  // so clients cannot spoof unrelated provider headers such as CF-Connecting-IP.
+  return 'x-forwarded-for';
+}
+
 function resolveTrustedProxyIp(
   getHeader: (name: string) => string | string[] | null | undefined
 ): string | undefined {
-  for (const headerName of TRUSTED_SINGLE_IP_HEADERS) {
-    const raw = getHeader(headerName);
-    const candidate = Array.isArray(raw) ? raw.join(',') : raw;
-    if (typeof candidate === 'string' && candidate.trim()) {
-      const normalized = normalizeRemoteIp(candidate);
-      if (normalized !== 'unknown') return normalized;
-    }
+  const trustedHeader = resolveConfiguredTrustedIpHeader();
+  if (trustedHeader === 'x-forwarded-for') {
+    return extractTrustedClientIpFromXff(getHeader('x-forwarded-for'));
   }
-  return extractTrustedClientIpFromXff(getHeader('x-forwarded-for'));
+  const raw = getHeader(trustedHeader);
+  const candidate = Array.isArray(raw) ? raw.join(',') : raw;
+  if (typeof candidate === 'string' && candidate.trim()) {
+    const normalized = normalizeRemoteIp(candidate);
+    if (normalized !== 'unknown') return normalized;
+  }
+  return undefined;
 }
 
 export function resolveClientIpFromNodeRequest(req: {
   headers: Record<string, string | string[] | undefined>;
   socket?: { remoteAddress?: string | undefined } | null;
 }): string | undefined {
-  if (process.env.TRUST_PROXY === '1') {
+  if (process.env.TRUST_PROXY === '1' || process.env.VERCEL === '1') {
     const proxyIp = resolveTrustedProxyIp((name) => req.headers[name]);
     if (proxyIp) return proxyIp;
   }
@@ -178,7 +292,7 @@ export function resolveClientIpFromNodeRequest(req: {
 export function resolveClientIpFromHeaders(headers: {
   get(name: string): string | null;
 }): string | undefined {
-  if (process.env.TRUST_PROXY === '1') {
+  if (process.env.TRUST_PROXY === '1' || process.env.VERCEL === '1') {
     const proxyIp = resolveTrustedProxyIp((name) => headers.get(name));
     if (proxyIp) return proxyIp;
   }
@@ -213,14 +327,33 @@ function parseConfiguredOrigin(raw: string): string | null {
   }
 }
 
-function matchesHostHeader(normalizedOrigin: string, hostValue: string | undefined | null): boolean {
+function isLoopbackHostname(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return lower === 'localhost' || lower === '127.0.0.1' || lower === '[::1]' || lower === '::1';
+}
+
+function matchesHostHeader(
+  normalizedOrigin: string,
+  hostValue: string | undefined | null,
+  isDev: boolean
+): boolean {
   if (typeof hostValue !== 'string') return false;
   const trimmedHost = hostValue.trim();
   if (!trimmedHost || /[/?#@\s\\]/.test(trimmedHost)) return false;
 
-  for (const scheme of ['http', 'https'] as const) {
+  // In production, require HTTPS for non-loopback hosts; allow http only for loopback or dev.
+  const schemes = isDev ? (['http', 'https'] as const) : (['https', 'http'] as const);
+
+  for (const scheme of schemes) {
     try {
       const hostUrl = new URL(`${scheme}://${trimmedHost}`);
+      if (
+        !isDev &&
+        scheme === 'http' &&
+        !isLoopbackHostname(hostUrl.hostname)
+      ) {
+        continue;
+      }
       if (
         hostUrl.origin !== 'null' &&
         hostUrl.pathname === '/' &&
@@ -269,15 +402,20 @@ export function isAllowedOrigin(
     return false;
   }
 
+  const isDev = options?.isDev ?? process.env.NODE_ENV !== 'production';
   const normalizedOrigin = parsed.origin.toLowerCase();
 
-  // 1. Exact same-origin Host match (http or https, normalizing default ports and IPv6)
-  if (matchesHostHeader(normalizedOrigin, host)) {
+  // 1. Exact same-origin Host match (HTTPS required for non-loopback hosts in production)
+  if (matchesHostHeader(normalizedOrigin, host, isDev)) {
     return true;
   }
 
-  // 2. Trusted reverse-proxy X-Forwarded-Host match (only when TRUST_PROXY=1)
-  if (process.env.TRUST_PROXY === '1' && matchesHostHeader(normalizedOrigin, options?.forwardedHost)) {
+  // 2. Trusted reverse-proxy X-Forwarded-Host match (explicit opt-in via TRUST_FORWARDED_HOST=1)
+  if (
+    process.env.TRUST_PROXY === '1' &&
+    process.env.TRUST_FORWARDED_HOST === '1' &&
+    matchesHostHeader(normalizedOrigin, options?.forwardedHost, isDev)
+  ) {
     return true;
   }
 
@@ -302,7 +440,6 @@ export function isAllowedOrigin(
   }
 
   // 5. Loopback origins allowed in local development only
-  const isDev = options?.isDev ?? process.env.NODE_ENV !== 'production';
   if (isDev) {
     const hostname = parsed.hostname.toLowerCase();
     if (
@@ -565,12 +702,12 @@ export function validateClientMessage(raw: unknown): ClientMessageValidationResu
     }
 
     case 'ROOM_CREATE': {
-      if (
-        typeof raw.hostName !== 'string' ||
-        raw.hostName.length > 64 ||
-        raw.hostName.trim().length > MAX_PLAYER_NAME_LENGTH
-      ) {
-        return { ok: false, error: 'Tên kỳ thủ không hợp lệ (tối đa 32 ký tự).' };
+      const sanitizedHostName = sanitizeDisplayName(raw.hostName, {
+        allowEmpty: true,
+        maxLength: MAX_PLAYER_NAME_LENGTH
+      });
+      if (!sanitizedHostName.ok) {
+        return { ok: false, error: sanitizedHostName.error };
       }
 
       let hostColor: 'r' | 'b' | 'random' | undefined;
@@ -650,7 +787,7 @@ export function validateClientMessage(raw: unknown): ClientMessageValidationResu
         ok: true,
         message: {
           type: 'ROOM_CREATE',
-          hostName: raw.hostName.trim(),
+          hostName: sanitizedHostName.value,
           ...(hostColor !== undefined ? { hostColor } : {}),
           timeLimit,
           isPublic,
@@ -674,14 +811,14 @@ export function validateClientMessage(raw: unknown): ClientMessageValidationResu
 
       let playerName = '';
       if (raw.playerName !== undefined) {
-        if (
-          typeof raw.playerName !== 'string' ||
-          raw.playerName.length > 64 ||
-          raw.playerName.trim().length > MAX_PLAYER_NAME_LENGTH
-        ) {
-          return { ok: false, error: 'Tên kỳ thủ không hợp lệ (tối đa 32 ký tự).' };
+        const sanitizedPlayerName = sanitizeDisplayName(raw.playerName, {
+          allowEmpty: true,
+          maxLength: MAX_PLAYER_NAME_LENGTH
+        });
+        if (!sanitizedPlayerName.ok) {
+          return { ok: false, error: sanitizedPlayerName.error };
         }
-        playerName = raw.playerName.trim();
+        playerName = sanitizedPlayerName.value;
       }
 
       let playerToken: string | undefined;
@@ -767,7 +904,7 @@ export function validateClientMessage(raw: unknown): ClientMessageValidationResu
       if (typeof raw.text !== 'string' || raw.text.length > 320) {
         return { ok: false, error: 'Nội dung tin nhắn không hợp lệ.' };
       }
-      const trimmedText = raw.text.trim();
+      const trimmedText = sanitizeChatText(raw.text);
       if (trimmedText.length === 0 || trimmedText.length > MAX_CHAT_TEXT_LENGTH) {
         return { ok: false, error: 'Tin nhắn phải từ 1 đến 160 ký tự.' };
       }
@@ -825,7 +962,7 @@ export function validateClientMessage(raw: unknown): ClientMessageValidationResu
           return { ok: false, error: 'Mã kỳ thủ trong danh sách bạn bè không hợp lệ.' };
         }
         const trimmed = item.trim();
-        if (!FIREBASE_UID_REGEX.test(trimmed)) {
+        if (!isSafeFirestoreUid(trimmed)) {
           return { ok: false, error: 'Mã kỳ thủ trong danh sách bạn bè không hợp lệ.' };
         }
         if (!seen.has(trimmed)) {
@@ -847,7 +984,7 @@ export function validateClientMessage(raw: unknown): ClientMessageValidationResu
         return { ok: false, error: 'Mã kỳ thủ đối thủ không hợp lệ.' };
       }
       const targetUid = raw.targetUid.trim();
-      if (!FIREBASE_UID_REGEX.test(targetUid)) {
+      if (!isSafeFirestoreUid(targetUid)) {
         return { ok: false, error: 'Mã kỳ thủ đối thủ không hợp lệ.' };
       }
       if (raw.variant !== 'standard' && raw.variant !== 'jieqi') {

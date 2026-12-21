@@ -24,10 +24,10 @@ function resolveConfiguredWsOrigin(): string | null {
 const configuredWsOrigin = resolveConfiguredWsOrigin();
 const wsConnectSrc = configuredWsOrigin
   ? isProd
-    ? `${configuredWsOrigin} ws://localhost:* ws://127.0.0.1:*`
+    ? configuredWsOrigin
     : `${configuredWsOrigin} wss: ws:`
   : isProd
-    ? 'wss: ws://localhost:* ws://127.0.0.1:*'
+    ? 'wss:'
     : 'wss: ws:';
 
 const contentSecurityPolicy = [
@@ -43,13 +43,16 @@ const contentSecurityPolicy = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  ...(isProd ? ["require-trusted-types-for 'script'", "trusted-types default nextjs#bundler goog#html"] : []),
+  ...(isProd ? ["require-trusted-types-for 'script'", "trusted-types default xq#parse nextjs#bundler goog#html"] : []),
 ].join('; ') + ';';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   typescript: {
     ignoreBuildErrors: false,
+  },
+  images: {
+    formats: ['image/avif', 'image/webp'],
   },
   experimental: {
     inlineCss: true,

@@ -10,7 +10,7 @@ export function easeInOutCubic(t: number): number {
 export function computeScrollDuration(distancePx: number): number {
   const abs = Math.abs(distancePx);
   if (abs < 2) return 0;
-  return Math.min(1600, Math.max(750, Math.round(750 + abs * 0.22)));
+  return Math.min(550, Math.max(240, Math.round(240 + abs * 0.14)));
 }
 
 export interface ScrollToHashOptions {
@@ -79,7 +79,10 @@ function animateScrollTo(
 
   const startY = window.scrollY;
   const destY = getDestY();
-  const duration = computeScrollDuration(destY - startY);
+  const prefersReducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration = prefersReducedMotion ? 0 : computeScrollDuration(destY - startY);
 
   if (duration === 0) {
     window.scrollTo(0, destY);
@@ -143,8 +146,8 @@ function animateScrollTo(
 }
 
 /**
- * Smoothly scrolls to an in-page hash target using rAF and easeInOutCubic.
- * Explicit anchor clicks keep gradual motion even under prefers-reduced-motion.
+ * Smoothly scrolls to an in-page hash target using rAF and easeInOutCubic,
+ * jumping immediately when prefers-reduced-motion: reduce is active.
  */
 export function scrollToHash(hash: string, options: ScrollToHashOptions = {}): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;

@@ -36,8 +36,8 @@ export default function GlobalError({
       <head>
         <title>Cập nhật phiên bản | Cờ Tướng Master</title>
       </head>
-      <body className="min-h-[100dvh] bg-[var(--bg-canvas,#120E0A)] text-[var(--text-primary,#EFE6D5)] flex items-center justify-center p-4">
-        <main className="max-w-md w-full bg-[var(--bg-surface,#1F1812)] border border-[var(--border-interactive,#8A735C)] rounded-xl p-6 text-center shadow-[var(--shadow-surface,0_10px_30px_-5px_rgba(0,0,0,0.72))]">
+      <body className="min-h-[100svh] bg-[var(--bg-canvas,#120E0A)] text-[var(--text-primary,#EFE6D5)] flex items-center justify-center p-4">
+        <main className="max-w-md w-full bg-[var(--bg-surface,#1F1812)] border border-[var(--border-interactive,#8A735C)] rounded-xl p-6 text-center shadow-[var(--shadow-surface,0_10px_30px_-5px_rgba(18,14,10,0.72))]">
           <h1 className="text-xl font-bold text-[var(--text-accent,#F59E0B)] mb-2 font-heading">
             Cập nhật phiên bản
           </h1>

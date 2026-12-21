@@ -14,7 +14,7 @@ import {
 
 const pageTitle = 'Chính Sách Bảo Mật';
 const pageDescription =
-  'Thông tin minh bạch về dữ liệu mà Cờ Tướng - Xiangqi Master thu thập, mục đích sử dụng, bên thứ ba xử lý và cách xóa tài khoản cùng toàn bộ dữ liệu của bạn.';
+  'Thông tin minh bạch về dữ liệu Cờ Tướng - Xiangqi Master thu thập, mục đích sử dụng, bên thứ ba xử lý và cách xóa toàn bộ dữ liệu tài khoản.';
 
 export const metadata: Metadata = {
   title: pageTitle,
@@ -24,9 +24,38 @@ export const metadata: Metadata = {
     title: pageTitle,
     description: pageDescription,
     url: `${SITE_URL}/chinh-sach-bao-mat`,
+    siteName: SITE_NAME,
+    locale: 'vi_VN',
     type: 'website',
     images: [{ url: OG_IMAGE_PATH, width: 1200, height: 630, alt: pageTitle }],
   },
+  twitter: {
+    card: 'summary_large_image',
+    title: pageTitle,
+    description: pageDescription,
+    images: [OG_IMAGE_PATH],
+  },
+};
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: SITE_URL },
+        { '@type': 'ListItem', position: 2, name: 'Chính sách bảo mật', item: `${SITE_URL}/chinh-sach-bao-mat` },
+      ],
+    },
+    {
+      '@type': 'WebPage',
+      name: pageTitle,
+      description: pageDescription,
+      url: `${SITE_URL}/chinh-sach-bao-mat`,
+      inLanguage: 'vi-VN',
+      isPartOf: { '@id': `${SITE_URL}/#website` },
+    },
+  ],
 };
 
 export default function PrivacyPolicyPage() {
@@ -36,12 +65,16 @@ export default function PrivacyPolicyPage() {
       playHref="/"
       playLabel="Vào bàn cờ"
     >
-      <article className="space-y-10 max-w-3xl">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+      />
+      <article className="space-y-10 max-w-[65ch]">
         <header className="space-y-3 border-b border-[var(--border-default)] pb-6">
           <h1 className="font-heading font-bold text-[length:var(--text-step-display)] tracking-[-0.025em] leading-[1.18] text-[var(--text-primary)]">
             Chính sách bảo mật
           </h1>
-          <p className="text-[length:var(--text-step-sm)] text-[var(--text-muted)]">
+          <p className="text-[length:var(--text-step-sm)] text-[var(--text-muted)] [overflow-wrap:anywhere]">
             Hiệu lực từ ngày {LEGAL_EFFECTIVE_DATE} · Áp dụng cho {SITE_NAME} ({SITE_URL})
           </p>
           <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
@@ -56,7 +89,7 @@ export default function PrivacyPolicyPage() {
             id="privacy-operator"
             className="font-heading font-bold text-[length:var(--text-step-heading)] text-[var(--text-primary)]"
           >
-            1. Đơn vị vận hành &amp; Liên hệ
+            1. Đơn vị vận hành &amp; liên hệ
           </h2>
           <ul className="space-y-1.5 text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed list-disc pl-5">
             <li>
@@ -67,12 +100,12 @@ export default function PrivacyPolicyPage() {
               <strong className="text-[var(--text-primary)]">Khu vực hoạt động:</strong>{' '}
               {OPERATOR_LOCATION}
             </li>
-            <li>
+            <li className="[overflow-wrap:anywhere]">
               <strong className="text-[var(--text-primary)]">Kênh liên hệ về quyền riêng tư:</strong>{' '}
               {CONTACT_EMAIL ? (
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
-                  className="font-medium text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)]"
+                  className="font-medium text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] [overflow-wrap:anywhere]"
                 >
                   {CONTACT_EMAIL}
                 </a>
@@ -81,7 +114,7 @@ export default function PrivacyPolicyPage() {
                   href={`${REPO_URL}/issues`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)]"
+                  className="font-medium text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] [overflow-wrap:anywhere]"
                 >
                   GitHub Issues ({REPO_URL})
                 </a>
@@ -157,7 +190,7 @@ export default function PrivacyPolicyPage() {
             id="privacy-email"
             className="font-heading font-bold text-[length:var(--text-step-heading)] text-[var(--text-primary)]"
           >
-            4. Email &amp; Thông báo tiếp thị
+            4. Email &amp; thông báo tiếp thị
           </h2>
           <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
             Chúng tôi <strong className="text-[var(--text-primary)]">không</strong> gửi bản tin,
@@ -187,7 +220,7 @@ export default function PrivacyPolicyPage() {
             id="privacy-deletion"
             className="font-heading font-bold text-[length:var(--text-step-heading)] text-[var(--text-primary)]"
           >
-            6. Quyền kiểm soát &amp; Xóa dữ liệu của bạn
+            6. Quyền kiểm soát &amp; xóa dữ liệu của bạn
           </h2>
           <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
             Bạn có toàn quyền tự xóa tài khoản và dữ liệu bất cứ lúc nào ngay trong ứng dụng:

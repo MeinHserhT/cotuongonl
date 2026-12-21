@@ -6,7 +6,8 @@ import {
   cryptoRandomBool,
   generatePlayerId,
   generateSecureToken,
-  safeSend
+  safeSend,
+  safeTokenEquals
 } from '../security';
 import { toPublicStateFor } from '../room-serialization';
 import type { VerifiedFirebaseUser } from '../firebase-admin';
@@ -128,7 +129,7 @@ export function joinRoomAsSpectator(params: {
   }
 
   const existingSpectator = room.spectators.find(
-    (s) => s.ws === ws || (Boolean(playerToken) && s.token === playerToken)
+    (s) => s.ws === ws || safeTokenEquals(s.token, playerToken)
   );
   if (existingSpectator) {
     const prevWs = existingSpectator.ws;
@@ -211,12 +212,11 @@ export function reconnectSeatedPlayerByToken(params: {
   ) => boolean;
 }): boolean {
   const { ws, room, playerToken, verifiedAuth, wsToSession, attachSeat } = params;
-  const targetPlayer =
-    room.redPlayer?.token === playerToken
-      ? room.redPlayer
-      : room.blackPlayer?.token === playerToken
-        ? room.blackPlayer
-        : null;
+  const targetPlayer = safeTokenEquals(room.redPlayer?.token, playerToken)
+    ? room.redPlayer
+    : safeTokenEquals(room.blackPlayer?.token, playerToken)
+      ? room.blackPlayer
+      : null;
 
   if (!targetPlayer) return false;
 

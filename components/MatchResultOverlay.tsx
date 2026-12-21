@@ -158,14 +158,14 @@ export function MatchResultOverlay({
     window.addEventListener('resize', syncCanvasSize);
 
     const VICTORY_COLORS = [
-      '#ffd700',
-      '#ff4444',
-      '#ff9f1c',
-      '#2ec4b6',
-      '#e71d36',
-      '#ffffff',
-      '#f72585',
-      '#7209b7'
+      '#F59E0B',
+      '#D97706',
+      '#DC2626',
+      '#B91C1C',
+      '#FCD34D',
+      '#EFE6D5',
+      '#0F766E',
+      '#EA580C'
     ];
 
     const LEAF_COLORS = [
@@ -474,7 +474,7 @@ export function MatchResultOverlay({
       }
 
       if (type === 'defeat') {
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+        ctx.strokeStyle = 'rgba(201, 184, 163, 0.2)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         for (let i = 0; i < raindrops.length; i++) {
@@ -577,26 +577,20 @@ export function MatchResultOverlay({
   return (
     <>
       <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden" aria-hidden="true">
-        {type === 'victory' && (
-          <div className="absolute inset-0 bg-radial from-amber-500/10 via-transparent to-transparent" />
-        )}
         {type === 'defeat' && (
-          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/30 via-slate-900/20 to-amber-950/20" />
-        )}
-        {type === 'draw' && (
-          <div className="absolute inset-0 bg-radial from-rose-500/10 via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-[#120E0A]/25" />
         )}
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
       </div>
 
       {(canShowAddFriend || onStartReview || !prefersReducedMotion) && (
-        <div className="fixed bottom-4 right-4 z-[60] pointer-events-auto flex items-center gap-2">
+        <div className="fixed bottom-4 right-4 z-[60] pointer-events-auto flex flex-wrap justify-end items-center gap-2">
           {canShowAddFriend && (
             <button
               type="button"
               disabled={friendRequested || sendingFriend}
               onClick={() => void handleAddFriendClick()}
-              className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg text-[13px] font-semibold shadow-[var(--shadow-surface)] ui-ease transition-[color,background-color,border-color,opacity] duration-150 ease-[var(--ease-out-smooth)] ${
+              className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap shadow-[var(--shadow-surface)] ui-ease transition-[color,background-color,border-color,opacity] duration-150 ease-[var(--ease-out-smooth)] ${
                 friendRequested
                   ? 'bg-[var(--bg-surface-subtle)] border border-[var(--border-strong)] text-[var(--text-success)] cursor-default'
                   : 'bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-accent)] hover:bg-[var(--bg-surface-active)] disabled:opacity-60'
@@ -622,7 +616,7 @@ export function MatchResultOverlay({
                 setIsPlaying(false);
                 onStartReview();
               }}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold shadow-[var(--shadow-surface)] ui-ease transition-[color,background-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold whitespace-nowrap shadow-[var(--shadow-surface)] ui-ease transition-[color,background-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
             >
               <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Phân tích ván đấu</span>
@@ -640,7 +634,7 @@ export function MatchResultOverlay({
                 }
               }}
               aria-label={isPlaying ? 'Tạm dừng hiệu ứng kết quả' : 'Phát lại hiệu ứng kết quả'}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-primary)] text-[13px] font-semibold shadow-[var(--shadow-surface)] hover:bg-[var(--bg-surface-active)] ui-ease transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-primary)] text-[13px] font-semibold whitespace-nowrap shadow-[var(--shadow-surface)] hover:bg-[var(--bg-surface-active)] ui-ease transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
             >
               {isPlaying ? (
                 <>
