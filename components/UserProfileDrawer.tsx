@@ -37,6 +37,7 @@ export interface UserProfileDrawerProps {
   onClose: () => void;
   profile: UserProfileData | null;
   onSignOut: () => void;
+  onDeleteAccount?: () => Promise<'full' | 'client' | 'local'>;
   onResumeGame?: (savedGame: SavedGameData) => void;
   onSaveCurrentGame?: () => void;
   onOpenAuthModal?: () => void;
@@ -61,6 +62,7 @@ export function UserProfileDrawer({
   onClose,
   profile,
   onSignOut,
+  onDeleteAccount,
   onResumeGame,
   onSaveCurrentGame,
   onOpenAuthModal,
@@ -85,6 +87,9 @@ export function UserProfileDrawer({
   const [savedError, setSavedError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
 
   const profileUid = profile?.uid ?? null;
 
@@ -813,24 +818,114 @@ export function UserProfileDrawer({
         )}
       </div>
 
-      {profile && (
-        <div className="p-4 border-t border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3 shrink-0">
-          <span className="text-[13px] text-[var(--text-secondary)] font-medium truncate">
-            {profile.isAnonymous ? 'Tài khoản khách' : profile.email || 'Kỳ thủ'}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              onSignOut();
-              onClose();
-            }}
-            className="ui-ease min-h-[44px] px-3.5 py-2 rounded-lg border border-[var(--text-danger-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-danger)] text-[13px] font-semibold flex items-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] shrink-0"
+      <div className="p-4 border-t border-[var(--border-default)] bg-[var(--bg-surface-subtle)] space-y-3 shrink-0">
+        {deleteAccountError && (
+          <div
+            role="alert"
+            className="p-3 rounded-lg border border-[var(--text-danger-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-[12px] flex items-start gap-2"
           >
-            <LogOut className="w-4 h-4" aria-hidden="true" />
-            <span>Đăng xuất</span>
-          </button>
-        </div>
-      )}
+            <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-danger)] mt-0.5" aria-hidden="true" />
+            <span className="leading-relaxed">{deleteAccountError}</span>
+          </div>
+        )}
+
+        {confirmDeleteAccount && onDeleteAccount ? (
+          <div className="p-3 rounded-xl border border-[var(--text-danger-strong)] bg-[var(--bg-surface)] space-y-2.5">
+            <p className="text-[13px] font-bold text-[var(--text-primary)]">
+              {profile ? 'Xóa vĩnh viễn tài khoản và dữ liệu?' : 'Xóa toàn bộ dữ liệu lưu trên trình duyệt?'}
+            </p>
+            <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+              {profile
+                ? 'Hành động này không thể hoàn tác. Tài khoản, ván cờ đã lưu, lịch sử trận đấu, bạn bè, tiến độ luyện tập và dữ liệu trình duyệt sẽ bị xóa.'
+                : 'Điểm Elo cục bộ, cài đặt giao diện và tiến độ giải Cờ Thế / Khai Cuộc trên trình duyệt này sẽ bị xóa.'}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={async () => {
+                  setDeletingAccount(true);
+                  setDeleteAccountError(null);
+                  try {
+                    await onDeleteAccount();
+                    setConfirmDeleteAccount(false);
+                    onClose();
+                  } catch (err: unknown) {
+                    setDeleteAccountError(
+                      err instanceof Error ? err.message : 'Không thể xóa dữ liệu. Vui lòng thử lại.'
+                    );
+                  } finally {
+                    setDeletingAccount(false);
+                  }
+                }}
+                className="ui-ease flex-1 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--text-danger-strong)] hover:opacity-90 text-[var(--text-inverse)] text-[13px] font-bold disabled:opacity-60 transition-[opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+              >
+                {deletingAccount ? 'Đang xóa…' : 'Xác nhận xóa vĩnh viễn'}
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => {
+                  setConfirmDeleteAccount(false);
+                  setDeleteAccountError(null);
+                }}
+                className="ui-ease flex-1 min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-semibold disabled:opacity-60 transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+              >
+                Hủy
+              </button>
+            </div>
+          </div>
+        ) : profile ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[13px] text-[var(--text-secondary)] font-medium truncate min-w-0 flex-1">
+              {profile.isAnonymous ? 'Tài khoản khách' : profile.email || 'Kỳ thủ'}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              {onDeleteAccount && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteAccountError(null);
+                    setConfirmDeleteAccount(true);
+                  }}
+                  className="ui-ease min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-danger)] text-[13px] font-semibold flex items-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                >
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  <span>Xóa tài khoản</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  onSignOut();
+                  onClose();
+                }}
+                className="ui-ease min-h-[44px] px-3.5 py-2 rounded-lg border border-[var(--text-danger-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-danger)] text-[13px] font-semibold flex items-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" />
+                <span>Đăng xuất</span>
+              </button>
+            </div>
+          </div>
+        ) : onDeleteAccount ? (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[12px] text-[var(--text-secondary)]">
+              Dữ liệu chỉ lưu cục bộ trên trình duyệt này.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteAccountError(null);
+                setConfirmDeleteAccount(true);
+              }}
+              className="ui-ease min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-danger)] text-[13px] font-semibold flex items-center gap-1.5 shrink-0 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+              <span>Xóa dữ liệu cục bộ</span>
+            </button>
+          </div>
+        ) : null}
+      </div>
     </ModalShell>
   );
 }

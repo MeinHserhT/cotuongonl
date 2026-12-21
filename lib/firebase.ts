@@ -193,7 +193,6 @@ function sanitizeHttpsPhotoUrl(value: unknown): string | null {
 export function createDefaultProfile(user: User): UserProfileData {
   const defaultElo = 1200;
   const rank = getRankTier(defaultElo);
-  const safePhoto = sanitizeHttpsPhotoUrl(user.photoURL);
   const emailPrefix = user.email ? user.email.split('@')[0]?.trim() : '';
   const safeName = (
     user.displayName?.trim() ||
@@ -205,7 +204,7 @@ export function createDefaultProfile(user: User): UserProfileData {
     uid: user.uid,
     email: safeEmail,
     displayName: safeName,
-    photoURL: safePhoto,
+    photoURL: null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     elo: defaultElo,
@@ -526,7 +525,6 @@ export async function sendFriendRequest(
     }
 
     let resolvedTargetName = (targetName?.trim() || 'Kỳ thủ').slice(0, 90);
-    let resolvedTargetPhoto: string | null = null;
     try {
       const targetSnap = await getDoc(doc(db, 'users', cleanTargetUid));
       if (targetSnap.exists()) {
@@ -534,7 +532,6 @@ export async function sendFriendRequest(
         if (typeof tData.displayName === 'string' && tData.displayName.trim()) {
           resolvedTargetName = tData.displayName.trim().slice(0, 90);
         }
-        resolvedTargetPhoto = sanitizeHttpsPhotoUrl(tData.photoURL);
       }
     } catch {
       // Target profile may be restricted; fall back to provided targetName
@@ -542,19 +539,18 @@ export async function sendFriendRequest(
 
     const now = new Date().toISOString();
     const myName = (myUser.displayName?.trim() || 'Kỳ thủ').slice(0, 90);
-    const myPhoto = sanitizeHttpsPhotoUrl(myUser.photoURL);
 
     const myRecord: FriendRecord = {
       uid: cleanTargetUid,
       displayName: resolvedTargetName,
-      photoURL: resolvedTargetPhoto,
+      photoURL: null,
       status: 'pending_sent',
       updatedAt: now
     };
     const targetRecord: FriendRecord = {
       uid: myUser.uid,
       displayName: myName,
-      photoURL: myPhoto,
+      photoURL: null,
       status: 'pending_received',
       updatedAt: now
     };
@@ -738,4 +734,78 @@ export async function syncTrainerProgressWithCloud(
     console.warn('[Firestore] Error syncing trainer progress:', extractSafeFirestoreCode(error));
     return null;
   }
+}
+
+const APP_LOCAL_STORAGE_PREFIXES = ['xq_', 'xiangqi_', 'cotuong_trainer_'] as const;
+const APP_SESSION_STORAGE_PREFIXES = ['xq_', 'chunk_'] as const;
+
+function removePrefixedKeys(storage: Pick<Storage, 'length' | 'key' | 'removeItem'> | undefined, prefixes: readonly string[]): void {
+  if (!storage) return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (k && prefixes.some((prefix) => k.startsWith(prefix))) {
+        keys.push(k);
+      }
+    }
+    for (const k of keys) {
+      storage.removeItem(k);
+    }
+  } catch {
+    // Storage unavailable in restricted/private contexts
+  }
+}
+
+export function clearLocalAppData(target?: {
+  localStorage?: Pick<Storage, 'length' | 'key' | 'removeItem'>;
+  sessionStorage?: Pick<Storage, 'length' | 'key' | 'removeItem'>;
+}): void {
+  const ls = target ? target.localStorage : typeof window !== 'undefined' ? window.localStorage : undefined;
+  const ss = target ? target.sessionStorage : typeof window !== 'undefined' ? window.sessionStorage : undefined;
+  removePrefixedKeys(ls, APP_LOCAL_STORAGE_PREFIXES);
+  removePrefixedKeys(ss, APP_SESSION_STORAGE_PREFIXES);
+}
+
+export async function deleteClientOwnedCloudData(uid: string): Promise<void> {
+  if (!uid || !VALID_UID_REGEX.test(uid)) return;
+
+  const deletions: Promise<unknown>[] = [];
+
+  try {
+    const savedSnap = await getDocs(query(collection(db, 'users', uid, 'savedGames'), limit(100)));
+    for (const d of savedSnap.docs) {
+      deletions.push(deleteDoc(d.ref));
+    }
+  } catch {
+    // Ignore transient read errors during best-effort cleanup
+  }
+
+  try {
+    const matchesSnap = await getDocs(query(collection(db, 'users', uid, 'matches'), limit(200)));
+    for (const d of matchesSnap.docs) {
+      const oppType = (d.data() as Partial<MatchRecordData>).opponentType;
+      if (oppType === 'ai' || oppType === 'pvp') {
+        deletions.push(deleteDoc(d.ref));
+      }
+    }
+  } catch {
+    // Ignore transient read errors during best-effort cleanup
+  }
+
+  try {
+    const friendsSnap = await getDocs(query(collection(db, 'users', uid, 'friends'), limit(200)));
+    for (const d of friendsSnap.docs) {
+      deletions.push(deleteDoc(d.ref));
+      if (VALID_UID_REGEX.test(d.id)) {
+        deletions.push(deleteDoc(doc(db, 'users', d.id, 'friends', uid)));
+      }
+    }
+  } catch {
+    // Ignore transient read errors during best-effort cleanup
+  }
+
+  deletions.push(deleteDoc(doc(db, 'users', uid, 'trainerProgress', 'summary')));
+
+  await Promise.allSettled(deletions);
 }

@@ -203,6 +203,7 @@ export function HorseKickAnimation({
   return (
     <div
       ref={containerRef}
+      aria-hidden="true"
       className="absolute inset-0 pointer-events-none z-55 overflow-visible"
     >
       <canvas

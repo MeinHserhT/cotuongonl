@@ -352,23 +352,47 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                 <span>Biểu đồ ưu thế (nhấn để xem nước)</span>
                 <span className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]" aria-hidden="true" />
                     Đỏ
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" aria-hidden="true" />
                     Đen
                   </span>
                 </span>
               </div>
 
               <svg
-                role="img"
-                aria-label="Biểu đồ ưu thế theo từng nước đi"
+                role="slider"
+                tabIndex={0}
+                aria-label="Biểu đồ ưu thế theo từng nước đi (dùng phím mũi tên Trái/Phải để duyệt nước)"
+                aria-valuemin={1}
+                aria-valuemax={items.length}
+                aria-valuenow={activeIndex >= 0 ? activeIndex + 1 : 1}
+                aria-valuetext={
+                  activeItem
+                    ? `Nước ${activeIndex + 1}/${items.length}, ${formatEvalScore(activeItem.evalAfterCp)}`
+                    : `${items.length} nước đi`
+                }
                 viewBox={`0 0 ${GRAPH_W} ${GRAPH_H}`}
                 preserveAspectRatio="none"
                 onClick={handleGraphClick}
-                className="w-full h-22 sm:h-24 cursor-pointer select-none overflow-visible"
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    handleStep(-1);
+                  } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    handleStep(1);
+                  } else if (e.key === 'Home' && items.length > 0) {
+                    e.preventDefault();
+                    onSelectPly(items[0].ply);
+                  } else if (e.key === 'End' && items.length > 0) {
+                    e.preventDefault();
+                    onSelectPly(items[items.length - 1].ply);
+                  }
+                }}
+                className="w-full h-22 sm:h-24 cursor-pointer select-none overflow-visible rounded focus-visible:outline-2 focus-visible:outline-[var(--border-focus)]"
               >
                 <defs>
                   <clipPath id={redClipId}>

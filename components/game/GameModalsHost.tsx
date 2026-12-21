@@ -148,6 +148,7 @@ export interface GameModalsHostProps {
   signInGuest: () => Promise<User>;
   signOutUser: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  deleteAccountAndData: () => Promise<'full' | 'client' | 'local'>;
   refreshProfile: (currUser?: User | null) => Promise<void>;
   refreshProfileTrigger: number;
   isBoardVisible: boolean;
@@ -243,6 +244,7 @@ export const GameModalsHost = React.memo(function GameModalsHost({
   signInGuest,
   signOutUser,
   resetPassword,
+  deleteAccountAndData,
   refreshProfile,
   refreshProfileTrigger,
   isBoardVisible,
@@ -508,6 +510,17 @@ export const GameModalsHost = React.memo(function GameModalsHost({
             void signOutUser();
             onCloseProfileDrawer();
             showToast('Đã đăng xuất.');
+          }}
+          onDeleteAccount={async () => {
+            const mode = await deleteAccountAndData();
+            onCloseProfileDrawer();
+            showToast(
+              mode === 'local'
+                ? 'Đã xóa toàn bộ dữ liệu cục bộ trên trình duyệt.'
+                : 'Đã xóa tài khoản và dữ liệu của bạn.'
+            );
+            window.setTimeout(() => window.location.reload(), 600);
+            return mode;
           }}
           onResumeGame={onResumeSavedGame}
           onSaveCurrentGame={() => {

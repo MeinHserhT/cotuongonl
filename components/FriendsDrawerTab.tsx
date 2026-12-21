@@ -240,7 +240,7 @@ export function FriendsDrawerTab({
           >
             {copiedCode ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
+                <Check className="w-3.5 h-3.5 text-[var(--text-success)]" aria-hidden="true" />
                 <span>Đã sao chép</span>
               </>
             ) : (
@@ -297,7 +297,7 @@ export function FriendsDrawerTab({
             }}
             placeholder="Dán mã kỳ thủ của bạn bè..."
             maxLength={128}
-            className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-[13px] focus:outline-none focus:border-[var(--border-strong)]"
+            className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-[13px] focus:border-[var(--border-focus)]"
           />
           <button
             type="submit"
@@ -509,9 +509,9 @@ export function FriendsDrawerTab({
                         <span
                           className={
                             status === 'online'
-                              ? 'text-emerald-500 font-medium'
+                              ? 'text-[var(--text-success)] font-medium'
                               : status === 'in_game'
-                              ? 'text-amber-500 font-medium'
+                              ? 'text-[var(--text-warning)] font-medium'
                               : 'text-[var(--text-muted)]'
                           }
                         >
