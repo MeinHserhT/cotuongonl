@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   X,
   Mail,
@@ -29,7 +30,7 @@ export interface AuthModalProps {
   onSuccess?: () => void;
 }
 
-type AuthField = 'displayName' | 'email' | 'password' | 'confirmPassword';
+type AuthField = 'displayName' | 'email' | 'password' | 'confirmPassword' | 'consent';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -49,6 +50,7 @@ export function AuthModal({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [acceptedConsent, setAcceptedConsent] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -60,6 +62,7 @@ export function AuthModal({
   const emailRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
   const confirmPasswordRef = useRef<HTMLInputElement | null>(null);
+  const consentRef = useRef<HTMLInputElement | null>(null);
 
   const showError = (msg: string, field: AuthField | null = null) => {
     setErrorMsg(msg);
@@ -70,6 +73,7 @@ export function AuthModal({
       email: emailRef,
       password: passwordRef,
       confirmPassword: confirmPasswordRef,
+      consent: consentRef,
     };
     if (field) {
       fieldRefs[field].current?.focus();
@@ -151,6 +155,13 @@ export function AuthModal({
       }
       if (password !== confirmPassword) {
         showError('Mật khẩu xác nhận không khớp.', 'confirmPassword');
+        return;
+      }
+      if (!acceptedConsent) {
+        showError(
+          'Vui lòng xác nhận độ tuổi (từ 16 tuổi hoặc có sự đồng ý của người giám hộ) và đồng ý với Điều khoản sử dụng & Chính sách bảo mật.',
+          'consent'
+        );
         return;
       }
     }
@@ -432,32 +443,79 @@ export function AuthModal({
               )}
 
               {tab === 'register' && (
-                <div>
-                  <label
-                    htmlFor="auth-confirm-password"
-                    className="block text-[13px] font-semibold text-[var(--text-secondary)] mb-1"
-                  >
-                    Nhập lại mật khẩu
-                  </label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
-                    <input
-                      ref={confirmPasswordRef}
-                      id="auth-confirm-password"
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={confirmPassword}
-                      onChange={(e) => {
-                        setConfirmPassword(e.target.value);
-                        clearFieldError('confirmPassword');
-                      }}
-                      placeholder="Nhập lại mật khẩu"
-                      aria-invalid={invalidField === 'confirmPassword'}
-                      aria-describedby={invalidField === 'confirmPassword' ? 'auth-form-error' : undefined}
-                      className={`w-full min-h-[44px] pl-9 pr-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${inputBorderClass('confirmPassword')}`}
-                    />
+                <>
+                  <div>
+                    <label
+                      htmlFor="auth-confirm-password"
+                      className="block text-[13px] font-semibold text-[var(--text-secondary)] mb-1"
+                    >
+                      Nhập lại mật khẩu
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
+                      <input
+                        ref={confirmPasswordRef}
+                        id="auth-confirm-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        value={confirmPassword}
+                        onChange={(e) => {
+                          setConfirmPassword(e.target.value);
+                          clearFieldError('confirmPassword');
+                        }}
+                        placeholder="Nhập lại mật khẩu"
+                        aria-invalid={invalidField === 'confirmPassword'}
+                        aria-describedby={invalidField === 'confirmPassword' ? 'auth-form-error' : undefined}
+                        className={`w-full min-h-[44px] pl-9 pr-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${inputBorderClass('confirmPassword')}`}
+                      />
+                    </div>
                   </div>
-                </div>
+
+                  <label
+                    htmlFor="auth-consent"
+                    className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-[13px] leading-relaxed text-[var(--text-secondary)] ${
+                      invalidField === 'consent'
+                        ? 'border-[var(--text-danger-strong)] bg-[var(--bg-surface-subtle)]'
+                        : 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)]'
+                    }`}
+                  >
+                    <input
+                      ref={consentRef}
+                      id="auth-consent"
+                      type="checkbox"
+                      checked={acceptedConsent}
+                      onChange={(e) => {
+                        setAcceptedConsent(e.target.checked);
+                        clearFieldError('consent');
+                      }}
+                      aria-invalid={invalidField === 'consent'}
+                      aria-describedby={invalidField === 'consent' ? 'auth-form-error' : undefined}
+                      className="mt-0.5 h-5 w-5 shrink-0 rounded border-[var(--border-interactive)] accent-[var(--accent)]"
+                    />
+                    <span>
+                      Tôi xác nhận từ 16 tuổi trở lên (hoặc có sự đồng ý của người giám hộ) và đồng ý
+                      với{' '}
+                      <Link
+                        href="/dieu-khoan"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[var(--text-accent)] underline underline-offset-2 hover:text-[var(--accent-hover)]"
+                      >
+                        Điều khoản sử dụng
+                      </Link>{' '}
+                      và{' '}
+                      <Link
+                        href="/chinh-sach-bao-mat"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[var(--text-accent)] underline underline-offset-2 hover:text-[var(--accent-hover)]"
+                      >
+                        Chính sách bảo mật
+                      </Link>
+                      .
+                    </span>
+                  </label>
+                </>
               )}
 
               <button
@@ -536,6 +594,38 @@ export function AuthModal({
                     <UserIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Chơi với tư cách khách</span>
                   </button>
+
+                  <p className="pt-1 text-center text-[12px] leading-relaxed text-[var(--text-secondary)]">
+                    Bằng việc tiếp tục, bạn xác nhận từ 16 tuổi trở lên (hoặc có sự đồng ý của người
+                    giám hộ) và đồng ý với{' '}
+                    <Link
+                      href="/dieu-khoan"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[var(--text-accent)] underline underline-offset-2 hover:text-[var(--accent-hover)]"
+                    >
+                      Điều khoản
+                    </Link>
+                    ,{' '}
+                    <Link
+                      href="/chinh-sach-bao-mat"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[var(--text-accent)] underline underline-offset-2 hover:text-[var(--accent-hover)]"
+                    >
+                      Bảo mật
+                    </Link>{' '}
+                    và{' '}
+                    <Link
+                      href="/chinh-sach-cookie"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[var(--text-accent)] underline underline-offset-2 hover:text-[var(--accent-hover)]"
+                    >
+                      Cookie
+                    </Link>
+                    .
+                  </p>
                 </div>
               </>
             )}

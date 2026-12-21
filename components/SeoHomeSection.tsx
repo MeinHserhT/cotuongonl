@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { OPENING_CATALOG } from '@/lib/xiangqi-openings';
 import { SmoothAnchorLink } from '@/components/ui/SmoothAnchorLink';
+import { CONTACT_EMAIL, OPERATOR_NAME, REPO_URL } from '@/lib/site-config';
 
 const FEATURED_OPENING_IDS = [
   'trung-phao',
@@ -170,50 +171,90 @@ export function SeoHomeSection() {
         aria-label="Thông tin bản quyền và liên kết"
         className="border-t border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
       >
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-[length:var(--text-step-sm)] text-[var(--text-muted)]">
-          <p>
-            Nền hồ cá Koi pixel-art lấy cảm hứng thẩm mỹ từ{' '}
-            <a
-              href="https://github.com/msk1039/nagomi"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4 transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
-            >
-              Nagomi
-            </a>{' '}
-            của Mayank Kadam.
-          </p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-medium text-[var(--text-secondary)]">
-            <Link
-              href="/co-the"
-              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
-            >
-              Cờ Thế
-            </Link>
-            <Link
-              href="/co-up"
-              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
-            >
-              Cờ Úp
-            </Link>
-            <Link
-              href="/luat-choi"
-              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
-            >
-              Luật chơi
-            </Link>
-            <Link
-              href="/khai-cuoc"
-              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
-            >
-              12 khai cuộc
-            </Link>
-            <SmoothAnchorLink
-              href="#top"
-              className="min-h-[44px] inline-flex items-center text-[var(--text-muted)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
-            >
-              Quay lại bàn cờ
-            </SmoothAnchorLink>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-3 text-[length:var(--text-step-sm)] text-[var(--text-muted)]">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <p>
+              Vận hành bởi <span className="font-medium text-[var(--text-secondary)]">{OPERATOR_NAME}</span>
+              {' · '}
+              {CONTACT_EMAIL ? (
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4 transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  {CONTACT_EMAIL}
+                </a>
+              ) : (
+                <a
+                  href={REPO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4 transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  Mã nguồn GitHub
+                </a>
+              )}
+              {' · '}
+              Nền hồ cá Koi lấy cảm hứng từ{' '}
+              <a
+                href="https://github.com/msk1039/nagomi"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4 transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Nagomi
+              </a>
+              .
+            </p>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-medium text-[var(--text-secondary)]">
+              <Link
+                href="/co-the"
+                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Cờ Thế
+              </Link>
+              <Link
+                href="/co-up"
+                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Cờ Úp
+              </Link>
+              <Link
+                href="/luat-choi"
+                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Luật chơi
+              </Link>
+              <Link
+                href="/khai-cuoc"
+                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                12 khai cuộc
+              </Link>
+              <Link
+                href="/chinh-sach-bao-mat"
+                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Bảo mật
+              </Link>
+              <Link
+                href="/dieu-khoan"
+                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Điều khoản
+              </Link>
+              <Link
+                href="/chinh-sach-cookie"
+                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Cookie
+              </Link>
+              <SmoothAnchorLink
+                href="#top"
+                className="min-h-[44px] inline-flex items-center text-[var(--text-muted)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Quay lại bàn cờ
+              </SmoothAnchorLink>
+            </div>
           </div>
         </div>
       </footer>

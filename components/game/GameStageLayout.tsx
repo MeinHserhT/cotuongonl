@@ -137,7 +137,11 @@ export const GameStageLayout = React.memo(function GameStageLayout({
 
   if (!isBoardVisible) {
     return (
-      <main className="relative z-10 flex-1 w-full flex items-center justify-center p-4 pointer-events-none">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative z-10 flex-1 w-full flex items-center justify-center p-4 pointer-events-none"
+      >
         <h1 className="sr-only">{PAGE_H1_TITLE}</h1>
         {!startMenuOpen && !isOnlineModalOpen && (
           <button
@@ -246,7 +250,11 @@ export const GameStageLayout = React.memo(function GameStageLayout({
   const shouldMountLandscape = mountedOrientation !== 'portrait';
 
   return (
-    <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto flex justify-center gap-2.5 sm:gap-3 xq-main-stage xq-stage-enter">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto flex justify-center gap-2.5 sm:gap-3 xq-main-stage xq-stage-enter"
+    >
       <h1 className="sr-only">{PAGE_H1_TITLE}</h1>
 
       <div

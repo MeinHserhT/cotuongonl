@@ -231,18 +231,12 @@ function buildDefaultUserProfile(player: RankedMatchPlayerInput, nowIso: string)
     typeof player.email === 'string' && player.email.trim().length > 0
       ? player.email.trim().slice(0, 100)
       : null;
-  const safePhoto =
-    typeof player.photoURL === 'string' &&
-    player.photoURL.startsWith('https://') &&
-    player.photoURL.length <= 480
-      ? player.photoURL
-      : null;
 
   return {
     uid: player.uid,
     email: safeEmail,
     displayName: safeName,
-    photoURL: safePhoto,
+    photoURL: null,
     createdAt: nowIso,
     updatedAt: nowIso,
     isAnonymous: Boolean(player.isAnonymous),
@@ -339,7 +333,14 @@ function buildPlayerUpdatePayload(
   };
 }
 
-export async function verifyFirebaseIdToken(token: string): Promise<VerifiedFirebaseUser | null> {
+export function isFirebaseAdminAvailable(): boolean {
+  return getLazyAdminContext() !== null;
+}
+
+export async function verifyFirebaseIdToken(
+  token: string,
+  checkRevoked: boolean = false
+): Promise<VerifiedFirebaseUser | null> {
   if (typeof token !== 'string') return null;
   const trimmed = token.trim();
   if (trimmed.length === 0 || trimmed.length > MAX_ID_TOKEN_LENGTH) {
@@ -350,7 +351,7 @@ export async function verifyFirebaseIdToken(token: string): Promise<VerifiedFire
   if (!ctx) return null;
 
   try {
-    const decoded: DecodedIdToken = await ctx.auth.verifyIdToken(trimmed);
+    const decoded: DecodedIdToken = await ctx.auth.verifyIdToken(trimmed, checkRevoked);
     if (!decoded || typeof decoded.uid !== 'string' || !FIRESTORE_ID_REGEX.test(decoded.uid)) {
       return null;
     }
@@ -358,11 +359,60 @@ export async function verifyFirebaseIdToken(token: string): Promise<VerifiedFire
       uid: decoded.uid,
       email: typeof decoded.email === 'string' ? decoded.email : null,
       displayName: typeof decoded.name === 'string' ? decoded.name : null,
-      photoURL: typeof decoded.picture === 'string' ? decoded.picture : null,
+      photoURL: null,
       isAnonymous: decoded.firebase?.sign_in_provider === 'anonymous'
     };
   } catch {
     return null;
+  }
+}
+
+export async function deleteUserAccountAndData(
+  uid: string
+): Promise<'deleted' | 'unavailable' | 'error'> {
+  if (typeof uid !== 'string' || !FIRESTORE_ID_REGEX.test(uid)) {
+    return 'error';
+  }
+
+  const ctx = getLazyAdminContext();
+  if (!ctx) return 'unavailable';
+
+  try {
+    const userDocRef = ctx.db.collection('users').doc(uid);
+    // Clean up reciprocal friend pointers before deleting the user's own subcollections.
+    const friendsSnap = await userDocRef.collection('friends').limit(500).get();
+    if (!friendsSnap.empty) {
+      await Promise.allSettled(
+        friendsSnap.docs
+          .filter((d) => FIRESTORE_ID_REGEX.test(d.id))
+          .map((d) =>
+            ctx.db.collection('users').doc(d.id).collection('friends').doc(uid).delete()
+          )
+      );
+    }
+
+    await ctx.db.recursiveDelete(userDocRef);
+
+    try {
+      await ctx.auth.deleteUser(uid);
+    } catch (authErr) {
+      const code =
+        authErr && typeof authErr === 'object' && 'code' in authErr && typeof authErr.code === 'string'
+          ? authErr.code
+          : '';
+      if (code !== 'auth/user-not-found') {
+        throw authErr;
+      }
+    }
+
+    return 'deleted';
+  } catch (err) {
+    const code =
+      err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+        ? err.code
+        : 'unknown';
+    console.warn(`[firebase-admin] Account deletion failed (${code}).`);
+    return 'error';
   }
 }
 

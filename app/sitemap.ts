@@ -49,6 +49,24 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly',
       priority: 0.85,
     },
+    {
+      url: `${SITE_URL}/chinh-sach-bao-mat`,
+      lastModified: CONTENT_LAST_MODIFIED,
+      changeFrequency: 'yearly',
+      priority: 0.4,
+    },
+    {
+      url: `${SITE_URL}/dieu-khoan`,
+      lastModified: CONTENT_LAST_MODIFIED,
+      changeFrequency: 'yearly',
+      priority: 0.4,
+    },
+    {
+      url: `${SITE_URL}/chinh-sach-cookie`,
+      lastModified: CONTENT_LAST_MODIFIED,
+      changeFrequency: 'yearly',
+      priority: 0.4,
+    },
     ...openingEntries,
     ...puzzleEntries,
   ];

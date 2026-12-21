@@ -167,7 +167,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
               (function() {
                 try {
                   if (window.trustedTypes && window.trustedTypes.createPolicy && !window.trustedTypes.defaultPolicy) {
-                    var allowedScriptHost = /^(www\\.googletagmanager\\.com|www\\.google-analytics\\.com|apis\\.google\\.com|[a-z0-9-]+\\.firebaseapp\\.com|[a-z0-9-]+\\.googleapis\\.com)$/i;
+                    var allowedScriptHost = /^(apis\\.google\\.com|[a-z0-9-]+\\.firebaseapp\\.com|[a-z0-9-]+\\.googleapis\\.com)$/i;
                     window.trustedTypes.createPolicy('default', {
                       createHTML: function(input) {
                         var html = String(input == null ? '' : input);
@@ -248,38 +248,12 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                 window.addEventListener('unhandledrejection', function(event) {
                   checkAndRecover(event.reason);
                 });
-                // Defer Google Tag Manager until real user interaction so it never blocks FCP/LCP/TBT
-                var gtmLoaded = false;
-                function loadGTM(evt) {
-                  if (gtmLoaded || (evt && evt.isTrusted === false)) return;
-                  gtmLoaded = true;
-                  ['pointerdown', 'keydown', 'touchstart'].forEach(function(name) {
-                    window.removeEventListener(name, loadGTM);
-                  });
-                  window.dataLayer = window.dataLayer || [];
-                  window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
-                  var j = document.createElement('script');
-                  j.async = true;
-                  j.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-5Z7H2M7D';
-                  document.head.appendChild(j);
-                }
-                ['pointerdown', 'keydown', 'touchstart'].forEach(function(name) {
-                  window.addEventListener(name, loadGTM, { passive: true });
-                });
               })();
             `,
           }}
         />
       </head>
       <body className="antialiased bg-[var(--bg-canvas)] text-[var(--text-primary)] selection:bg-[var(--accent)] selection:text-[var(--text-inverse)]" suppressHydrationWarning>
-        <noscript>
-          <iframe
-            src="https://www.googletagmanager.com/ns.html?id=GTM-5Z7H2M7D"
-            height="0"
-            width="0"
-            style={{ display: 'none', visibility: 'hidden' }}
-          />
-        </noscript>
         {children}
       </body>
     </html>

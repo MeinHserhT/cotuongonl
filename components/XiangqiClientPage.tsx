@@ -142,6 +142,7 @@ export function XiangqiClientPage() {
     signInGuest,
     signOutUser,
     resetPassword,
+    deleteAccountAndData,
     refreshProfile
   } = useAuth();
 
@@ -1144,6 +1145,13 @@ export function XiangqiClientPage() {
       onPointerDown={handlePondPointerDown}
       className="relative isolate min-h-screen min-h-[100dvh] flex flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] xq-page-shell sm:p-4 select-none overflow-x-clip font-sans transition-[background-color,color] duration-200 ease-[var(--ease-out-smooth)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:min-h-[44px] focus:px-4 focus:inline-flex focus:items-center focus:rounded-[var(--radius-sm)] focus:bg-[var(--accent)] focus:text-[var(--text-inverse)] focus:font-semibold focus:text-[length:var(--text-step-sm)]"
+      >
+        Chuyển tới nội dung chính
+      </a>
+
       {enableKoiPond && (
         <KoiPondBackground
           colorMode={colorMode}
@@ -1233,6 +1241,7 @@ export function XiangqiClientPage() {
         signInGuest={signInGuest}
         signOutUser={signOutUser}
         resetPassword={resetPassword}
+        deleteAccountAndData={deleteAccountAndData}
         refreshProfile={refreshProfile}
         refreshProfileTrigger={ui.refreshProfileTrigger}
         isBoardVisible={ui.isBoardVisible}

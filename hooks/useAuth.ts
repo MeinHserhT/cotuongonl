@@ -334,6 +334,70 @@ export function useAuth() {
     }
   }, []);
 
+  const deleteAccountAndData = useCallback(async (): Promise<'full' | 'client' | 'local'> => {
+    setAuthError(null);
+    const { clearLocalAppData, deleteClientOwnedCloudData, auth } = await import('@/lib/firebase');
+    const currentUser = auth.currentUser ?? user;
+
+    if (!currentUser) {
+      clearLocalAppData();
+      setUser(null);
+      setProfile(null);
+      return 'local';
+    }
+
+    try {
+      const idToken = await currentUser.getIdToken(true);
+      const res = await fetch('/api/account/delete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`
+        },
+        body: JSON.stringify({ confirm: true })
+      });
+
+      if (res.ok) {
+        const { signOut } = await import('firebase/auth');
+        await signOut(auth).catch(() => {});
+        clearLocalAppData();
+        syncedTrainerUidRef.current = null;
+        setUser(null);
+        setProfile(null);
+        return 'full';
+      }
+
+      const payload = (await res.json().catch(() => null)) as { code?: string; error?: string } | null;
+      if (res.status !== 501 && payload?.code !== 'admin-unavailable') {
+        throw new Error(payload?.error || 'Không thể xóa tài khoản lúc này. Vui lòng thử lại sau.');
+      }
+
+      // Fallback when Admin SDK is not configured on the frontend host:
+      // Check recent-login window before deleting client-owned subcollections so we never partially wipe data before `requires-recent-login`.
+      if (!currentUser.isAnonymous) {
+        const tokenResult = await currentUser.getIdTokenResult();
+        const authMs = Date.parse(tokenResult.authTime);
+        if (Number.isFinite(authMs) && Date.now() - authMs > 4.5 * 60 * 1000) {
+          throw new Error('auth/requires-recent-login');
+        }
+      }
+
+      await deleteClientOwnedCloudData(currentUser.uid);
+      const { deleteUser } = await import('firebase/auth');
+      await deleteUser(currentUser);
+      clearLocalAppData();
+      syncedTrainerUidRef.current = null;
+      setUser(null);
+      setProfile(null);
+      return 'client';
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Xóa tài khoản thất bại';
+      const friendlyMsg = getFriendlyErrorMessage(message);
+      setAuthError(friendlyMsg);
+      throw new Error(friendlyMsg);
+    }
+  }, [user]);
+
   return {
     user,
     profile,
@@ -346,6 +410,7 @@ export function useAuth() {
     signInGuest,
     signOutUser,
     resetPassword,
+    deleteAccountAndData,
     refreshProfile
   };
 }
@@ -368,6 +433,9 @@ function getFriendlyErrorMessage(msg: string): string {
   }
   if (msg.includes('auth/account-exists-with-different-credential')) {
     return 'Email này đã liên kết với tài khoản bằng mật khẩu. Vui lòng đăng nhập bằng Email và Mật khẩu.';
+  }
+  if (msg.includes('auth/requires-recent-login')) {
+    return 'Vì lý do bảo mật, vui lòng đăng xuất rồi đăng nhập lại trước khi xóa tài khoản.';
   }
   if (msg.includes('auth/invalid-email')) return 'Email không hợp lệ. Vui lòng kiểm tra lại.';
   if (msg.includes('auth/user-not-found')) return 'Không tìm thấy tài khoản với email này.';

@@ -8,6 +8,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { useColorMode } from '@/components/game/useColorMode';
 import { DayNightSwitch } from '@/components/ui/DayNightSwitch';
 import { SmoothAnchorLink } from '@/components/ui/SmoothAnchorLink';
+import { CONTACT_EMAIL, OPERATOR_NAME } from '@/lib/site-config';
 
 export interface BreadcrumbItem {
   label: string;
@@ -254,7 +255,18 @@ export function SeoPageShell({
       <footer className="border-t border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-[length:var(--text-step-sm)] text-[var(--text-secondary)]">
           <p className="text-[var(--text-muted)]">
-            Cờ Tướng Master · Cờ Ngửa và Cờ Úp trực tuyến miễn phí
+            {OPERATOR_NAME} · Miễn phí
+            {CONTACT_EMAIL ? (
+              <>
+                {' · '}
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4"
+                >
+                  {CONTACT_EMAIL}
+                </a>
+              </>
+            ) : null}
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-medium">
             <Link
@@ -286,6 +298,24 @@ export function SeoPageShell({
               className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
               12 khai cuộc
+            </Link>
+            <Link
+              href="/chinh-sach-bao-mat"
+              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Bảo mật
+            </Link>
+            <Link
+              href="/dieu-khoan"
+              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Điều khoản
+            </Link>
+            <Link
+              href="/chinh-sach-cookie"
+              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+            >
+              Cookie
             </Link>
             <SmoothAnchorLink
               href="#top"

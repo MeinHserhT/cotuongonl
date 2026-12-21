@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import {
   X,
   Volume2,
@@ -300,52 +301,74 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
           </div>
         </section>
 
-        {(onOpenOpeningBook || onOpenRules) && (
-          <section className="py-3.5 space-y-1.5" aria-labelledby="settings-section-docs">
-            <h3
-              id="settings-section-docs"
-              className="text-[13px] font-semibold text-[var(--text-secondary)] mb-1"
-            >
-              Tài liệu
-            </h3>
+        <section className="py-3.5 space-y-1.5" aria-labelledby="settings-section-docs">
+          <h3
+            id="settings-section-docs"
+            className="text-[13px] font-semibold text-[var(--text-secondary)] mb-1"
+          >
+            Tài liệu &amp; Pháp lý
+          </h3>
 
-            <div className="space-y-1">
-              {onOpenOpeningBook && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenOpeningBook();
-                  }}
-                  className="ui-ease w-[calc(100%+1.25rem)] -mx-2.5 min-h-[44px] px-2.5 py-2.5 rounded-lg flex items-center justify-between text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <BookOpen className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
-                    <span>Cẩm nang khai cuộc</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-                </button>
-              )}
+          <div className="space-y-1">
+            {onOpenOpeningBook && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenOpeningBook();
+                }}
+                className="ui-ease w-[calc(100%+1.25rem)] -mx-2.5 min-h-[44px] px-2.5 py-2.5 rounded-lg flex items-center justify-between text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+              >
+                <span className="flex items-center gap-2.5">
+                  <BookOpen className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+                  <span>Cẩm nang khai cuộc</span>
+                </span>
+                <ChevronRight className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+              </button>
+            )}
 
-              {onOpenRules && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenRules();
-                  }}
-                  className="ui-ease w-[calc(100%+1.25rem)] -mx-2.5 min-h-[44px] px-2.5 py-2.5 rounded-lg flex items-center justify-between text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <HelpCircle className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
-                    <span>Luật chơi</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-                </button>
-              )}
+            {onOpenRules && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenRules();
+                }}
+                className="ui-ease w-[calc(100%+1.25rem)] -mx-2.5 min-h-[44px] px-2.5 py-2.5 rounded-lg flex items-center justify-between text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+              >
+                <span className="flex items-center gap-2.5">
+                  <HelpCircle className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+                  <span>Luật chơi</span>
+                </span>
+                <ChevronRight className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+              </button>
+            )}
+
+            <div className="pt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium text-[var(--text-secondary)]">
+              <Link
+                href="/chinh-sach-bao-mat"
+                onClick={onClose}
+                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] underline underline-offset-4"
+              >
+                Bảo mật
+              </Link>
+              <Link
+                href="/dieu-khoan"
+                onClick={onClose}
+                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] underline underline-offset-4"
+              >
+                Điều khoản
+              </Link>
+              <Link
+                href="/chinh-sach-cookie"
+                onClick={onClose}
+                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] underline underline-offset-4"
+              >
+                Cookie
+              </Link>
             </div>
-          </section>
-        )}
+          </div>
+        </section>
       </div>
     </ModalShell>
   );
