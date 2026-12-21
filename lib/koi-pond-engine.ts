@@ -1920,16 +1920,9 @@ export class KoiPondEngine {
   }
 
   public tick(dt: number): void {
-    if (this.reducedMotion) {
-      if (this.ripples.length > 0) {
-        this.updateRipplesOnly(dt, 0.55);
-        this.renderFrame(this.simTime);
-      }
-      return;
-    }
-
-    this.simTime += dt;
-    this.updateSimulation(dt, this.simTime, 1);
+    const motionScale = this.reducedMotion ? 0.55 : 1;
+    this.simTime += dt * motionScale;
+    this.updateSimulation(dt, this.simTime, motionScale);
 
     const renderStart = performance.now();
     this.renderFrame(this.simTime);
