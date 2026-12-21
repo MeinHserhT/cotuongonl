@@ -158,6 +158,25 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                     var allowedScriptHost = /^(apis\\.google\\.com|[a-z0-9-]+\\.firebaseapp\\.com|[a-z0-9-]+\\.googleapis\\.com)$/i;
                     var blockedTags = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, BASE: 1, META: 1, LINK: 1, SVG: 1, MATH: 1, TEMPLATE: 1, NOSCRIPT: 1 };
                     var urlAttrs = { href: 1, src: 1, action: 1, formaction: 1, 'xlink:href': 1, poster: 1, background: 1 };
+                    var emptyScriptTag = '<script>' + '<' + '/script>';
+                    var allowedJsonLdSinks = {
+                      'HTMLScriptElement text': 1,
+                      'HTMLScriptElement textContent': 1,
+                      'HTMLScriptElement innerText': 1,
+                      'HTMLScriptElement innerHTML': 1
+                    };
+                    function serializeSafeSchemaOrgJsonLd(raw) {
+                      if (raw.length < 2 || raw.length > 262144 || raw.charCodeAt(0) !== 123 || raw.charCodeAt(raw.length - 1) !== 125 || raw.indexOf('<') !== -1) {
+                        return null;
+                      }
+                      try {
+                        var parsed = JSON.parse(raw);
+                        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed['@context'] === 'https://schema.org') {
+                          return JSON.stringify(parsed).replace(/</g, '\\\\u003c');
+                        }
+                      } catch (e) {}
+                      return null;
+                    }
                     var parsePolicy = null;
                     try {
                       parsePolicy = window.trustedTypes.createPolicy('xq#parse', {
@@ -167,8 +186,15 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                     window.trustedTypes.createPolicy('default', {
                       createHTML: function(input) {
                         var raw = String(input == null ? '' : input);
+                        if (raw === emptyScriptTag) {
+                          return emptyScriptTag;
+                        }
                         if (raw.length > 262144) {
                           throw new TypeError('Blocked oversized untrusted HTML');
+                        }
+                        var safeJsonLd = serializeSafeSchemaOrgJsonLd(raw);
+                        if (safeJsonLd !== null) {
+                          return safeJsonLd;
                         }
                         if (typeof DOMParser !== 'function' || !parsePolicy) {
                           return raw.replace(/[<>]/g, '');
@@ -206,7 +232,14 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                         }
                         return doc.body.innerHTML;
                       },
-                      createScript: function() {
+                      createScript: function(input, type, sink) {
+                        var raw = String(input == null ? '' : input);
+                        if (allowedJsonLdSinks[sink]) {
+                          var safeJsonLd = serializeSafeSchemaOrgJsonLd(raw);
+                          if (safeJsonLd !== null) {
+                            return safeJsonLd;
+                          }
+                        }
                         throw new TypeError('Blocked untrusted dynamic script');
                       },
                       createScriptURL: function(input) {
