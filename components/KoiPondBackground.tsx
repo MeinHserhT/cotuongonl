@@ -165,10 +165,8 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
         }
       };
 
-      const shouldRunMainLoop = (): boolean => {
-        if (!engine || computeEffectivePaused()) return false;
-        return !engine.isReducedMotion() || engine.hasActiveRipples();
-      };
+      const shouldRunMainLoop = (): boolean =>
+        Boolean(engine) && !computeEffectivePaused();
 
       const mainTick = (now: number): void => {
         mainRafId = null;
@@ -245,7 +243,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
         }
         mainTimeOfDayInterval = window.setInterval(() => {
           if (!engine || computeEffectivePaused()) return;
-          if (engine.syncTimeOfDay() && engine.isReducedMotion()) {
+          if (engine.syncTimeOfDay() && !shouldRunMainLoop()) {
             engine.renderCurrentFrame();
           }
         }, 60_000);
@@ -253,8 +251,17 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
         syncMainLoop();
       };
 
+      let workerReadyTimeout: number | null = null;
+      const clearWorkerReadyTimeout = (): void => {
+        if (workerReadyTimeout !== null) {
+          window.clearTimeout(workerReadyTimeout);
+          workerReadyTimeout = null;
+        }
+      };
+
       const fallbackToMainThread = (): void => {
         if (disposed) return;
+        clearWorkerReadyTimeout();
         if (worker) {
           try {
             worker.terminate();
@@ -305,13 +312,24 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
           worker = createdWorker;
           worker.onmessage = (ev: MessageEvent<KoiPondWorkerOutMessage>) => {
-            if (ev.data?.type === 'fallback') {
+            if (ev.data?.type === 'ready') {
+              clearWorkerReadyTimeout();
+            } else if (ev.data?.type === 'fallback') {
               fallbackToMainThread();
             }
           };
           worker.onerror = () => {
             fallbackToMainThread();
           };
+          worker.onmessageerror = () => {
+            fallbackToMainThread();
+          };
+          workerReadyTimeout = window.setTimeout(() => {
+            workerReadyTimeout = null;
+            if (!disposed && worker && !engine) {
+              fallbackToMainThread();
+            }
+          }, 2000);
 
           const initMsg: KoiPondWorkerInMessage = {
             type: 'init',
@@ -326,6 +344,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
           };
           worker.postMessage(initMsg, [offscreen]);
         } catch {
+          clearWorkerReadyTimeout();
           if (createdWorker) {
             try {
               createdWorker.terminate();
@@ -546,6 +565,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
 
       return () => {
         disposed = true;
+        clearWorkerReadyTimeout();
         stopMainLoop();
         if (rebakeRafId !== null) {
           cancelAnimationFrame(rebakeRafId);

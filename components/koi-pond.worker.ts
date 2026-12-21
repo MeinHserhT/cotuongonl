@@ -32,7 +32,7 @@ export type KoiPondWorkerInMessage =
     }
   | { type: 'dispose' };
 
-export type KoiPondWorkerOutMessage = { type: 'fallback' };
+export type KoiPondWorkerOutMessage = { type: 'fallback' } | { type: 'ready' };
 
 interface PondWorkerScope {
   onmessage: ((event: MessageEvent<KoiPondWorkerInMessage>) => void) | null;
@@ -70,8 +70,7 @@ function stopLoop(): void {
 }
 
 function shouldRunLoop(): boolean {
-  if (!engine || paused) return false;
-  return !engine.isReducedMotion() || engine.hasActiveRipples();
+  return Boolean(engine) && !paused;
 }
 
 function scheduleNextFrame(): void {
@@ -165,12 +164,13 @@ scope.onmessage = (event: MessageEvent<KoiPondWorkerInMessage>) => {
 
         timeOfDayInterval = scope.setInterval(() => {
           if (!engine || paused) return;
-          if (engine.syncTimeOfDay() && engine.isReducedMotion()) {
+          if (engine.syncTimeOfDay() && !shouldRunLoop()) {
             engine.renderCurrentFrame();
           }
         }, 60_000);
 
         syncLoop();
+        scope.postMessage({ type: 'ready' });
       } catch {
         disposeWorkerState();
         scope.postMessage({ type: 'fallback' });

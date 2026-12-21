@@ -171,7 +171,7 @@ rounded:
 
 Motion is GPU-composited (`transform`, `opacity`, `clip-path`, and CSS Grid `0fr -> 1fr` disclosures), uses smooth ease-out deceleration (`cubic-bezier(0.22, 1, 0.36, 1)`), and stays inside `140ms`–`380ms`. Tactile button press dips to `scale(0.97)`; popovers and feedback indicators enter from `scale(0.95)` (never `scale(0)`).
 
-- **Reduced motion:** Under `prefers-reduced-motion: reduce`, ambient canvas/scroll/decorative animations are suppressed (`0.01ms` or instant jump) while explicit user-triggered `.ui-ease` state toggles remain responsive.
+- **Reduced motion:** Under `prefers-reduced-motion: reduce`, CSS decorative/scroll animations are suppressed (`0.01ms` or instant jump), the Koi Pond background slows calmly to `0.55x` without scatter jumps (and can be turned off in Settings), and explicit user-triggered `.ui-ease` state toggles remain responsive.
 - **Theme switch:** Color transitions are frozen for one frame (`html.theme-switching`) during theme swaps and cross-tab storage syncs; ViewTransition clip-path reveal runs in `360ms`.
 - **Hidden overlays:** Closed disclosures and tooltips carry `inert`; modals use native top-layer `<dialog>`.
 
