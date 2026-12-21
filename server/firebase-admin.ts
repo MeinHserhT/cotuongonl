@@ -11,11 +11,15 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import { type GameVariant, type PieceColor, getRankTier } from '../lib/xiangqi-types';
 import type { UserProfileData } from '../lib/firebase';
+import {
+  MAX_EMAIL_LENGTH,
+  isSafeFirestoreUid,
+  normalizeSafeDisplayName
+} from '../lib/input-security';
 import { DEFAULT_PLAYER_ELO, clampElo } from './security';
 import { type InternalLeaderboardEntry, calculateEloDelta } from './leaderboard';
 
 const ADMIN_APP_NAME = 'xiangqi-server-admin';
-const FIRESTORE_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 const MAX_ID_TOKEN_LENGTH = 8192;
 
 export interface VerifiedFirebaseUser {
@@ -226,11 +230,10 @@ function getLazyAdminContext(): AdminContext | null {
 
 function buildDefaultUserProfile(player: RankedMatchPlayerInput, nowIso: string): UserProfileData {
   const defaultTier = getRankTier(DEFAULT_PLAYER_ELO).tier;
-  const safeName = (player.name?.trim() || 'Kỳ thủ').slice(0, 90);
+  const safeName = normalizeSafeDisplayName(player.name, 'Kỳ thủ');
+  const trimmedEmail = typeof player.email === 'string' ? player.email.trim() : '';
   const safeEmail =
-    typeof player.email === 'string' && player.email.trim().length > 0
-      ? player.email.trim().slice(0, 100)
-      : null;
+    trimmedEmail.length > 0 && trimmedEmail.length <= MAX_EMAIL_LENGTH ? trimmedEmail : null;
 
   return {
     uid: player.uid,
@@ -352,13 +355,13 @@ export async function verifyFirebaseIdToken(
 
   try {
     const decoded: DecodedIdToken = await ctx.auth.verifyIdToken(trimmed, checkRevoked);
-    if (!decoded || typeof decoded.uid !== 'string' || !FIRESTORE_ID_REGEX.test(decoded.uid)) {
+    if (!decoded || !isSafeFirestoreUid(decoded.uid)) {
       return null;
     }
     return {
       uid: decoded.uid,
-      email: typeof decoded.email === 'string' ? decoded.email : null,
-      displayName: typeof decoded.name === 'string' ? decoded.name : null,
+      email: typeof decoded.email === 'string' && decoded.email_verified === true ? decoded.email : null,
+      displayName: typeof decoded.name === 'string' ? normalizeSafeDisplayName(decoded.name, '') || null : null,
       photoURL: null,
       isAnonymous: decoded.firebase?.sign_in_provider === 'anonymous'
     };
@@ -370,7 +373,7 @@ export async function verifyFirebaseIdToken(
 export async function deleteUserAccountAndData(
   uid: string
 ): Promise<'deleted' | 'unavailable' | 'error'> {
-  if (typeof uid !== 'string' || !FIRESTORE_ID_REGEX.test(uid)) {
+  if (!isSafeFirestoreUid(uid)) {
     return 'error';
   }
 
@@ -384,7 +387,7 @@ export async function deleteUserAccountAndData(
     if (!friendsSnap.empty) {
       await Promise.allSettled(
         friendsSnap.docs
-          .filter((d) => FIRESTORE_ID_REGEX.test(d.id))
+          .filter((d) => isSafeFirestoreUid(d.id))
           .map((d) =>
             ctx.db.collection('users').doc(d.id).collection('friends').doc(uid).delete()
           )
@@ -417,7 +420,7 @@ export async function deleteUserAccountAndData(
 }
 
 export async function getUserElosFromFirestore(uid: string): Promise<UserElos | null> {
-  if (typeof uid !== 'string' || !FIRESTORE_ID_REGEX.test(uid)) {
+  if (!isSafeFirestoreUid(uid)) {
     return null;
   }
 
@@ -494,12 +497,11 @@ export async function fetchGlobalLeaderboardFromFirestore(
       );
       const total = wins + losses + draws;
       const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
-      const rawName = typeof data.displayName === 'string' ? data.displayName.trim() : '';
 
       entries.push({
         uid: docSnap.id,
         rank: entries.length + 1,
-        name: rawName ? rawName.slice(0, 32) : 'Kỳ thủ',
+        name: normalizeSafeDisplayName(data.displayName, 'Kỳ thủ'),
         elo,
         tier: getRankTier(elo).tier,
         wins,
@@ -519,7 +521,7 @@ export async function fetchGlobalLeaderboardFromFirestore(
 export async function getAcceptedFriendUidsFromFirestore(
   uid: string
 ): Promise<Set<string> | null> {
-  if (typeof uid !== 'string' || !FIRESTORE_ID_REGEX.test(uid)) {
+  if (!isSafeFirestoreUid(uid)) {
     return null;
   }
 
@@ -537,7 +539,7 @@ export async function getAcceptedFriendUidsFromFirestore(
 
     const accepted = new Set<string>();
     for (const docSnap of snap.docs) {
-      if (FIRESTORE_ID_REGEX.test(docSnap.id)) {
+      if (isSafeFirestoreUid(docSnap.id)) {
         accepted.add(docSnap.id);
       }
     }
@@ -560,9 +562,9 @@ export async function persistRankedMatchTransaction(
     return false;
   }
   if (
-    !FIRESTORE_ID_REGEX.test(params.red.uid) ||
-    !FIRESTORE_ID_REGEX.test(params.black.uid) ||
-    !FIRESTORE_ID_REGEX.test(params.matchId)
+    !isSafeFirestoreUid(params.red.uid) ||
+    !isSafeFirestoreUid(params.black.uid) ||
+    !isSafeFirestoreUid(params.matchId)
   ) {
     return false;
   }
@@ -660,8 +662,8 @@ export async function persistRankedMatchTransaction(
         typeof params.pgn === 'string' && params.pgn.trim().length > 0
           ? params.pgn.slice(0, 10000)
           : undefined;
-      const safeBlackName = (params.black.name?.trim() || 'Kỳ thủ Online').slice(0, 90);
-      const safeRedName = (params.red.name?.trim() || 'Kỳ thủ Online').slice(0, 90);
+      const safeBlackName = normalizeSafeDisplayName(params.black.name, 'Kỳ thủ Online');
+      const safeRedName = normalizeSafeDisplayName(params.red.name, 'Kỳ thủ Online');
 
       const redMatchDoc: Record<string, unknown> = {
         userId: params.red.uid,

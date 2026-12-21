@@ -150,14 +150,28 @@ export function useAuth() {
   const signUpWithEmail = useCallback(async (email: string, pass: string, displayName: string) => {
     setAuthError(null);
     try {
-      const [{ createUserWithEmailAndPassword, updateProfile }, { auth, getOrCreateUserProfile }] = await Promise.all([
+      const [
+        { createUserWithEmailAndPassword, updateProfile },
+        { auth, getOrCreateUserProfile },
+        { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, isValidEmailAddress, sanitizeDisplayName }
+      ] = await Promise.all([
         import('firebase/auth'),
-        import('@/lib/firebase')
+        import('@/lib/firebase'),
+        import('@/lib/input-security')
       ]);
-      const res = await createUserWithEmailAndPassword(auth, email.trim(), pass);
-      if (displayName.trim()) {
-        await updateProfile(res.user, { displayName: displayName.trim() });
+      const cleanEmail = email.trim();
+      if (!isValidEmailAddress(cleanEmail)) {
+        throw new Error('Địa chỉ email không hợp lệ. Vui lòng kiểm tra lại.');
       }
+      if (pass.length < MIN_PASSWORD_LENGTH || pass.length > MAX_PASSWORD_LENGTH) {
+        throw new Error(`Mật khẩu phải từ ${MIN_PASSWORD_LENGTH} đến ${MAX_PASSWORD_LENGTH} ký tự.`);
+      }
+      const nameCheck = sanitizeDisplayName(displayName);
+      if (!nameCheck.ok) {
+        throw new Error(nameCheck.error);
+      }
+      const res = await createUserWithEmailAndPassword(auth, cleanEmail, pass);
+      await updateProfile(res.user, { displayName: nameCheck.value });
       try { localStorage.setItem('xq_auth_active', '1'); } catch {}
       setUser(res.user);
       void ensureAuthListener();
@@ -440,7 +454,7 @@ function getFriendlyErrorMessage(msg: string): string {
   if (msg.includes('auth/invalid-email')) return 'Email không hợp lệ. Vui lòng kiểm tra lại.';
   if (msg.includes('auth/user-not-found')) return 'Không tìm thấy tài khoản với email này.';
   if (msg.includes('auth/wrong-password') || msg.includes('auth/invalid-credential')) return 'Mật khẩu hoặc email không chính xác.';
-  if (msg.includes('auth/email-already-in-use')) return 'Email này đã được đăng ký. Vui lòng chuyển sang tab Đăng Nhập.';
+  if (msg.includes('auth/email-already-in-use')) return 'Email này đã được đăng ký. Vui lòng chuyển sang tab Đăng nhập.';
   if (msg.includes('auth/weak-password')) return 'Mật khẩu quá ngắn. Vui lòng nhập tối thiểu 6 ký tự.';
   if (msg.includes('auth/network-request-failed')) return 'Lỗi kết nối mạng. Vui lòng thử lại sau.';
   return msg;

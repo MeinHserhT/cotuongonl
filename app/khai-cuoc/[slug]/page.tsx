@@ -7,7 +7,14 @@ import { SmoothAnchorLink } from '@/components/ui/SmoothAnchorLink';
 import { OPENING_CATALOG, OPENING_PRACTICE_PRESETS } from '@/lib/xiangqi-openings';
 import { INITIAL_BOARD } from '@/lib/xiangqi-types';
 import { OPENING_CATEGORIES, getOpeningCategory } from '@/lib/xiangqi-rules-content';
-import { SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
+import {
+  CONTENT_LAST_MODIFIED_ISO,
+  OG_IMAGE_PATH,
+  OG_IMAGE_URL,
+  SITE_NAME,
+  SITE_URL,
+  truncateMetaDescription,
+} from '@/lib/site-config';
 
 export const dynamicParams = false;
 
@@ -26,8 +33,8 @@ export async function generateMetadata({
     return { title: 'Không tìm thấy khai cuộc' };
   }
 
-  const title = `${opening.nameVn} (${opening.nameCn}) - Khai Cuộc Cờ Tướng`;
-  const description = `${opening.tagline}. ${opening.description.slice(0, 145)}`;
+  const title = `${opening.nameVn} (${opening.nameCn}) - Khai Cuộc`;
+  const description = truncateMetaDescription(`${opening.tagline}. ${opening.description}`, 158);
 
   return {
     title,
@@ -39,6 +46,8 @@ export async function generateMetadata({
       title,
       description,
       url: `${SITE_URL}/khai-cuoc/${slug}`,
+      siteName: SITE_NAME,
+      locale: 'vi_VN',
       type: 'article',
       images: [{ url: OG_IMAGE_PATH, width: 1200, height: 630, alt: title }],
     },
@@ -97,9 +106,13 @@ export default async function KhaiCuocDetailPage({
         headline: `${opening.nameVn} (${opening.nameCn}) - Khai Cuộc Cờ Tướng`,
         description: opening.description,
         url: `${SITE_URL}/khai-cuoc/${opening.id}`,
+        mainEntityOfPage: { '@type': 'WebPage', '@id': `${SITE_URL}/khai-cuoc/${opening.id}` },
         image: OG_IMAGE_URL,
+        datePublished: CONTENT_LAST_MODIFIED_ISO,
+        dateModified: CONTENT_LAST_MODIFIED_ISO,
         inLanguage: 'vi-VN',
-        author: { '@type': 'Organization', name: 'Cờ Tướng - Xiangqi Master' },
+        author: { '@id': `${SITE_URL}/#organization` },
+        publisher: { '@id': `${SITE_URL}/#organization` },
       },
     ],
   };
@@ -149,9 +162,9 @@ export default async function KhaiCuocDetailPage({
           <div className="pt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
             <Link
               href={`/?opening=${opening.id}`}
-              className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center text-center rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-body)] active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center whitespace-nowrap rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-body)] active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
-              Bày thế và luyện với AI ({practiceSideLabel})
+              Luyện thế này với AI
             </Link>
             <Link
               href="/khai-cuoc"
@@ -217,7 +230,8 @@ export default async function KhaiCuocDetailPage({
             <InteractiveTrainerBoard
               mode="opening"
               itemId={opening.id}
-              title={`Luyện tập ${opening.nameVn}`}
+              title={`Thực hành ${opening.nameVn}`}
+              headingLevel="h3"
               subtitle={`${opening.nameCn} · ${practiceSideLabel}`}
               initialBoard={INITIAL_BOARD}
               playerSide={preset.mode === 'pve-black' ? 'b' : 'r'}
@@ -265,15 +279,21 @@ export default async function KhaiCuocDetailPage({
             >
               Cách đối phó và biến hóa thường gặp
             </h2>
-            <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
+            <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
               {opening.counters}
             </p>
-            <div className="pt-1">
+            <div className="pt-1 flex flex-wrap items-center gap-x-5 gap-y-1">
               <Link
                 href="/luat-choi"
                 className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
               >
                 Ôn lại luật đi quân Cờ Tướng
+              </Link>
+              <Link
+                href="/co-the"
+                className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              >
+                Giải 20 thế cờ sát chiêu
               </Link>
             </div>
           </section>

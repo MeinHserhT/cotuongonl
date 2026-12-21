@@ -33,7 +33,7 @@ export default function ErrorBoundary({
   }, [error]);
 
   return (
-    <main className="min-h-[100dvh] bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-4">
+    <main className="min-h-[100svh] bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl p-6 shadow-[var(--shadow-surface)] text-center">
         <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-strong)] flex items-center justify-center">
           <RotateCcw className="w-7 h-7 text-[var(--text-accent)]" aria-hidden="true" />

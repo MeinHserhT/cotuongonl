@@ -2,11 +2,11 @@
 
 import React, { useCallback, useId, useMemo } from 'react';
 import {
+  AlertCircle,
   BarChart3,
   ChevronLeft,
   ChevronRight,
   RotateCcw,
-  Sparkles,
   X
 } from 'lucide-react';
 import {
@@ -21,6 +21,7 @@ export interface GameReviewPanelProps {
   isReviewing: boolean;
   progress: { completed: number; total: number };
   summary: GameReviewSummary | null;
+  error?: string | null;
   activePly: number | null;
   onSelectPly: (ply: number) => void;
   onClose: () => void;
@@ -41,63 +42,72 @@ const CLASSIFICATION_META: Record<
     label: string;
     description: string;
     dotColor: string;
-    pillBorder: string;
-    pillBg: string;
+    shape: 'circle' | 'triangle' | 'diamond';
     textColor: string;
   }
 > = {
   best: {
     label: 'Tốt nhất',
     description: 'Nước đi tối ưu theo đánh giá AI',
-    dotColor: '#10B981',
-    pillBorder: 'border-emerald-500/35',
-    pillBg: 'bg-emerald-500/12',
+    dotColor: 'var(--text-success)',
+    shape: 'circle',
     textColor: 'text-[var(--text-success)]'
   },
   good: {
     label: 'Chính xác',
     description: 'Nước đi vững chắc, duy trì thế cờ',
-    dotColor: '#38BDF8',
-    pillBorder: 'border-sky-500/35',
-    pillBg: 'bg-sky-500/12',
+    dotColor: 'var(--text-secondary)',
+    shape: 'circle',
     textColor: 'text-[var(--text-primary)]'
   },
   inaccuracy: {
     label: 'Chưa tối ưu',
     description: 'Có phương án chủ động hơn',
-    dotColor: '#F59E0B',
-    pillBorder: 'border-amber-500/35',
-    pillBg: 'bg-amber-500/12',
-    textColor: 'text-[var(--text-warning)]'
+    dotColor: 'var(--text-accent)',
+    shape: 'circle',
+    textColor: 'text-[var(--text-accent)]'
   },
   mistake: {
     label: 'Sai lầm',
     description: 'Làm suy giảm đáng kể ưu thế',
-    dotColor: '#F97316',
-    pillBorder: 'border-orange-500/40',
-    pillBg: 'bg-orange-500/15',
+    dotColor: 'var(--text-warning)',
+    shape: 'triangle',
     textColor: 'text-[var(--text-warning)]'
   },
   blunder: {
-    label: 'Blunder',
+    label: 'Sai lầm nặng',
     description: 'Sai lầm nghiêm trọng làm đảo chiều thế trận',
-    dotColor: '#EF4444',
-    pillBorder: 'border-red-500/40',
-    pillBg: 'bg-red-500/15',
+    dotColor: 'var(--text-danger-strong)',
+    shape: 'diamond',
     textColor: 'text-[var(--text-danger-strong)]'
   }
 };
 
+function MarkerGlyph({ shape, color }: { shape: 'circle' | 'triangle' | 'diamond'; color: string }) {
+  return (
+    <svg className="w-2.5 h-2.5 shrink-0" viewBox="0 0 10 10" aria-hidden="true">
+      {shape === 'diamond' ? (
+        <polygon points="5,0.5 9.5,5 5,9.5 0.5,5" fill={color} />
+      ) : shape === 'triangle' ? (
+        <polygon points="5,1 9.5,9 0.5,9" fill={color} />
+      ) : (
+        <circle cx="5" cy="5" r="3.5" fill={color} />
+      )}
+    </svg>
+  );
+}
+
 const GRAPH_W = 320;
-const GRAPH_H = 88;
+const GRAPH_H = 96;
 const GRAPH_PAD_X = 8;
-const GRAPH_PAD_Y = 7;
+const GRAPH_PAD_Y = 8;
 const GRAPH_MID_Y = GRAPH_H / 2;
 
 export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
   isReviewing,
   progress,
   summary,
+  error = null,
   activePly,
   onSelectPly,
   onClose,
@@ -207,38 +217,38 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
     <section
       aria-label="Phân tích ván đấu AI"
       data-pond-solid="true"
-      className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-surface)] p-3 sm:p-3.5 flex flex-col gap-2.5"
+      className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-surface)] p-3.5 sm:p-4 flex flex-col gap-3"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="w-7 h-7 rounded-lg bg-[var(--accent)]/15 border border-[var(--border-strong)]/40 text-[var(--text-accent)] flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 rounded-lg bg-[var(--bg-surface-active)] text-[var(--text-accent)] flex items-center justify-center shrink-0">
             <BarChart3 className="w-4 h-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <h2 className="text-sm font-bold leading-tight truncate text-[var(--text-primary)]">
               Phân tích ván đấu
             </h2>
-            <p className="text-[11px] text-[var(--text-muted)] leading-tight truncate">
+            <p className="text-[13px] text-[var(--text-muted)] leading-snug truncate tabular-nums">
               {isReviewing
                 ? `Đang chấm điểm ${progress.completed}/${progress.total} nước...`
                 : summary && items.length > 0
                 ? `${items.length} nước đi đã được AI đánh giá`
-                : 'Đánh giá độ chính xác & tìm nước đi tốt nhất'}
+                : 'Đánh giá độ chính xác và tìm nước đi tốt nhất'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {!isReviewing && summary && items.length > 0 && (
             <button
               type="button"
               onClick={onStartReview}
               title="Phân tích lại"
               aria-label="Phân tích lại"
-              className="w-8 h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
+              className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
           <button
@@ -246,7 +256,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
             onClick={onClose}
             title={isReviewing ? 'Hủy phân tích' : 'Đóng phân tích'}
             aria-label={isReviewing ? 'Hủy phân tích' : 'Đóng phân tích'}
-            className="w-8 h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
+            className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -255,15 +265,15 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
 
       {/* Reviewing Progress Bar */}
       {isReviewing && (
-        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-2.5 flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2 text-xs">
+        <div className="rounded-lg bg-[var(--bg-surface-subtle)] p-3 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2 text-[13px]">
             <span className="font-semibold text-[var(--text-secondary)] tabular-nums">
               Tiến độ: {progress.completed}/{progress.total} nước ({progressPct}%)
             </span>
             <button
               type="button"
               onClick={onClose}
-              className="px-2 py-0.5 rounded-md text-[11px] font-semibold border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              className="min-h-[44px] px-3 rounded-lg text-[13px] font-semibold border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap transition-colors"
             >
               Hủy
             </button>
@@ -277,25 +287,46 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
             className="w-full h-2 rounded-full bg-[var(--bg-surface-active)] overflow-hidden"
           >
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#D97706] to-[#F59E0B] transition-[width] duration-200 ease-[var(--ease-out-smooth)]"
-              style={{ width: `${progressPct}%` }}
+              className="h-full w-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-200 ease-[var(--ease-out-smooth)]"
+              style={{ transform: `scaleX(${progressPct / 100})` }}
             />
           </div>
         </div>
       )}
 
+      {/* Error State */}
+      {!isReviewing && error && (
+        <div
+          role="alert"
+          className="rounded-lg border-l-2 border-l-[var(--text-danger)] bg-[var(--text-danger)]/10 p-3 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-2 text-[13px] text-[var(--text-danger)] min-w-0 flex-1">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onStartReview}
+            className="shrink-0 min-h-[44px] px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold text-[13px] flex items-center gap-1.5 whitespace-nowrap transition-colors"
+          >
+            <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Thử lại</span>
+          </button>
+        </div>
+      )}
+
       {/* Ready / Empty State */}
-      {!isReviewing && (!summary || items.length === 0) && (
-        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-3 flex items-center justify-between gap-3">
-          <p className="text-xs text-[var(--text-secondary)]">
+      {!isReviewing && !error && (!summary || items.length === 0) && (
+        <div className="rounded-lg bg-[var(--bg-surface-subtle)] p-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[13px] text-[var(--text-secondary)] flex-1 min-w-[200px]">
             Chạy phân tích AI để xem biểu đồ ưu thế, độ chính xác và các nước sai lầm.
           </p>
           <button
             type="button"
             onClick={onStartReview}
-            className="shrink-0 px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-xs flex items-center gap-1.5 transition-colors"
+            className="shrink-0 min-h-[44px] px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[13px] flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Phân tích</span>
           </button>
         </div>
@@ -305,10 +336,10 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
       {summary && items.length > 0 && (
         <>
           {/* Red & Black Accuracy Row */}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2.5 py-2 flex flex-col gap-1">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-lg bg-[var(--bg-surface-elevated)] px-3 py-2.5 flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-1.5">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+                <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-secondary)]">
                   <span className="w-2 h-2 rounded-full bg-[#DC2626] shrink-0" aria-hidden="true" />
                   Đỏ
                 </span>
@@ -318,17 +349,17 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
               </div>
               <div className="w-full h-1.5 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#B91C1C] to-[#EF4444] transition-[width] duration-300"
-                  style={{ width: `${Math.min(100, Math.max(0, summary.redAccuracy))}%` }}
+                  className="h-full w-full origin-left rounded-full bg-[#DC2626] transition-transform duration-300 ease-[var(--ease-out-smooth)]"
+                  style={{ transform: `scaleX(${Math.min(100, Math.max(0, summary.redAccuracy)) / 100})` }}
                 />
               </div>
-              <span className="text-[10px] text-[var(--text-muted)]">Độ chính xác</span>
+              <span className="text-[13px] text-[var(--text-muted)]">Độ chính xác</span>
             </div>
 
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] px-2.5 py-2 flex flex-col gap-1">
+            <div className="rounded-lg bg-[var(--bg-surface-elevated)] px-3 py-2.5 flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-1.5">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
-                  <span className="w-2 h-2 rounded-full bg-slate-500 shrink-0" aria-hidden="true" />
+                <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-secondary)]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--text-secondary)] shrink-0" aria-hidden="true" />
                   Đen
                 </span>
                 <span className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
@@ -337,26 +368,26 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
               </div>
               <div className="w-full h-1.5 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-slate-600 to-slate-400 transition-[width] duration-300"
-                  style={{ width: `${Math.min(100, Math.max(0, summary.blackAccuracy))}%` }}
+                  className="h-full w-full origin-left rounded-full bg-[var(--text-secondary)] transition-transform duration-300 ease-[var(--ease-out-smooth)]"
+                  style={{ transform: `scaleX(${Math.min(100, Math.max(0, summary.blackAccuracy)) / 100})` }}
                 />
               </div>
-              <span className="text-[10px] text-[var(--text-muted)]">Độ chính xác</span>
+              <span className="text-[13px] text-[var(--text-muted)]">Độ chính xác</span>
             </div>
           </div>
 
           {/* Interactive SVG Advantage Graph */}
           {graphData && (
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-2 flex flex-col gap-1">
-              <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] px-0.5">
+            <div className="rounded-lg bg-[var(--bg-surface-subtle)] p-2.5 flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--text-muted)] px-0.5">
                 <span>Biểu đồ ưu thế (nhấn để xem nước)</span>
-                <span className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]" aria-hidden="true" />
+                <span className="flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-[#DC2626]" aria-hidden="true" />
                     Đỏ
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-[var(--text-secondary)]" aria-hidden="true" />
                     Đen
                   </span>
                 </span>
@@ -375,7 +406,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                     : `${items.length} nước đi`
                 }
                 viewBox={`0 0 ${GRAPH_W} ${GRAPH_H}`}
-                preserveAspectRatio="none"
+                preserveAspectRatio="xMidYMid meet"
                 onClick={handleGraphClick}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowLeft') {
@@ -392,7 +423,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                     onSelectPly(items[items.length - 1].ply);
                   }
                 }}
-                className="w-full h-22 sm:h-24 cursor-pointer select-none overflow-visible rounded focus-visible:outline-2 focus-visible:outline-[var(--border-focus)]"
+                className="w-full aspect-[10/3] max-h-28 cursor-pointer select-none overflow-visible rounded focus-visible:outline-2 focus-visible:outline-[var(--border-focus)]"
               >
                 <defs>
                   <clipPath id={redClipId}>
@@ -425,7 +456,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                 {/* Black advantage area (below midline) */}
                 <path
                   d={graphData.areaPath}
-                  fill="rgba(100, 116, 139, 0.28)"
+                  fill="rgba(138, 115, 92, 0.28)"
                   clipPath={`url(#${blackClipId})`}
                 />
 
@@ -439,7 +470,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                   strokeLinecap="round"
                 />
 
-                {/* Critical move markers (mistake / blunder) */}
+                {/* Critical move markers: distinct shapes for blunder (diamond) vs mistake (triangle) */}
                 {graphData.points.map(({ x, y, item }) => {
                   const isActive = item.ply === activePly;
                   if (
@@ -450,6 +481,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                     return null;
                   }
                   const meta = CLASSIFICATION_META[item.classification];
+                  const size = isActive ? 4.4 : 3.2;
                   return (
                     <g key={`pt-${item.ply}`}>
                       {isActive && (
@@ -463,14 +495,30 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                           strokeDasharray="2 2"
                         />
                       )}
-                      <circle
-                        cx={x}
-                        cy={y}
-                        r={isActive ? 4.2 : 2.6}
-                        fill={meta.dotColor}
-                        stroke="var(--bg-surface)"
-                        strokeWidth={isActive ? 1.6 : 1}
-                      />
+                      {item.classification === 'blunder' ? (
+                        <polygon
+                          points={`${x},${y - size} ${x + size},${y} ${x},${y + size} ${x - size},${y}`}
+                          fill={meta.dotColor}
+                          stroke="var(--bg-surface)"
+                          strokeWidth={isActive ? 1.6 : 1}
+                        />
+                      ) : item.classification === 'mistake' ? (
+                        <polygon
+                          points={`${x},${y - size} ${x + size},${y + size * 0.85} ${x - size},${y + size * 0.85}`}
+                          fill={meta.dotColor}
+                          stroke="var(--bg-surface)"
+                          strokeWidth={isActive ? 1.6 : 1}
+                        />
+                      ) : (
+                        <circle
+                          cx={x}
+                          cy={y}
+                          r={isActive ? 4.2 : 2.8}
+                          fill={meta.dotColor}
+                          stroke="var(--bg-surface)"
+                          strokeWidth={isActive ? 1.6 : 1}
+                        />
+                      )}
                     </g>
                   );
                 })}
@@ -478,7 +526,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
             </div>
           )}
 
-          {/* Compact Classification Pill Counts */}
+          {/* Compact Classification Filter Counts */}
           <div className="flex flex-wrap gap-1.5">
             {CLASSIFICATION_ORDER.map((cls) => {
               const meta = CLASSIFICATION_META[cls];
@@ -492,17 +540,13 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                   disabled={total === 0}
                   onClick={() => handleJumpClassification(cls)}
                   title={`${meta.label}: Đỏ ${redCount}, Đen ${blackCount}`}
-                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-[11px] font-semibold transition-opacity ${
-                    meta.pillBorder
-                  } ${meta.pillBg} ${
-                    total === 0 ? 'opacity-45' : 'hover:opacity-90'
+                  className={`min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[13px] font-semibold whitespace-nowrap transition-colors ${
+                    total === 0
+                      ? 'opacity-45'
+                      : 'hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-active)]'
                   }`}
                 >
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: meta.dotColor }}
-                    aria-hidden="true"
-                  />
+                  <MarkerGlyph shape={meta.shape} color={meta.dotColor} />
                   <span className="text-[var(--text-primary)]">{meta.label}</span>
                   <span className="tabular-nums text-[var(--text-secondary)]">
                     {redCount}/{blackCount}
@@ -512,41 +556,35 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
             })}
           </div>
 
-          {/* Active Ply Inspection Badge */}
+          {/* Active Ply Inspection Row */}
           {activeItem && (
-            <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] p-2.5 flex items-center justify-between gap-2">
-              <div className="min-w-0 flex flex-col gap-0.5">
-                <div className="flex items-center flex-wrap gap-1.5">
+            <div className="rounded-lg bg-[var(--bg-surface-elevated)] p-3 flex items-center justify-between gap-2.5">
+              <div className="min-w-0 flex flex-col gap-1">
+                <div className="flex items-center flex-wrap gap-2 text-[13px]">
                   <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-bold ${
-                      CLASSIFICATION_META[activeItem.classification].pillBorder
-                    } ${CLASSIFICATION_META[activeItem.classification].pillBg} ${
+                    className={`inline-flex items-center gap-1.5 font-bold ${
                       CLASSIFICATION_META[activeItem.classification].textColor
                     }`}
                   >
-                    <span
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{
-                        backgroundColor:
-                          CLASSIFICATION_META[activeItem.classification].dotColor
-                      }}
-                      aria-hidden="true"
+                    <MarkerGlyph
+                      shape={CLASSIFICATION_META[activeItem.classification].shape}
+                      color={CLASSIFICATION_META[activeItem.classification].dotColor}
                     />
                     {CLASSIFICATION_META[activeItem.classification].label}
                   </span>
 
-                  <span className="text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+                  <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                     Nước {activeIndex + 1} · {activeItem.side === 'r' ? 'Đỏ' : 'Đen'}
                   </span>
 
-                  <span className="text-xs font-bold tabular-nums text-[var(--text-accent)]">
+                  <span className="font-bold tabular-nums text-[var(--text-accent)]">
                     {formatEvalScore(activeItem.evalAfterCp)}
                   </span>
                 </div>
 
-                <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
+                <p className="text-[13px] text-[var(--text-secondary)] leading-snug tabular-nums">
                   {activeItem.cpLoss > 0
-                    ? `Mất ${Math.round(activeItem.cpLoss)} cp — ${
+                    ? `Mất ${Math.round(activeItem.cpLoss)} cp: ${
                         CLASSIFICATION_META[activeItem.classification].description
                       }.`
                     : `${CLASSIFICATION_META[activeItem.classification].description}.`}
@@ -557,14 +595,14 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
               </div>
 
               {items.length > 1 && (
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => handleStep(-1)}
                     disabled={activeIndex <= 0}
                     aria-label="Nước trước"
                     title="Nước trước"
-                    className="w-7 h-7 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] disabled:opacity-35 flex items-center justify-center text-[var(--text-primary)] transition-colors"
+                    className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] disabled:opacity-35 flex items-center justify-center text-[var(--text-primary)] transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -574,7 +612,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                     disabled={activeIndex >= items.length - 1}
                     aria-label="Nước sau"
                     title="Nước sau"
-                    className="w-7 h-7 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] disabled:opacity-35 flex items-center justify-center text-[var(--text-primary)] transition-colors"
+                    className="min-h-[44px] min-w-[44px] rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] disabled:opacity-35 flex items-center justify-center text-[var(--text-primary)] transition-colors"
                   >
                     <ChevronRight className="w-4 h-4" aria-hidden="true" />
                   </button>

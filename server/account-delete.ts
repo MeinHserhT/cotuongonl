@@ -6,8 +6,10 @@ import {
 } from './firebase-admin';
 import { getRoomManager } from './room-manager';
 import {
+  extractBearerToken,
   extractTrustedForwardedHost,
   isAllowedOrigin,
+  readBoundedUtf8Body,
   resolveClientIpFromHeaders
 } from './security';
 
@@ -46,7 +48,7 @@ export async function handleAccountDeleteRequest(
   } else {
     const host = req.headers.get('host') || req.nextUrl.host || null;
     const forwardedHost =
-      process.env.TRUST_PROXY === '1'
+      process.env.TRUST_PROXY === '1' && process.env.TRUST_FORWARDED_HOST === '1'
         ? extractTrustedForwardedHost(req.headers.get('x-forwarded-host'))
         : null;
     if (!isAllowedOrigin(origin, host, { forwardedHost })) {
@@ -68,25 +70,34 @@ export async function handleAccountDeleteRequest(
   }
 
   // 3. Require explicit `{ confirm: true }` JSON confirmation payload (bounded <= 1KB).
-  let bodyText = '';
-  try {
-    bodyText = await req.text();
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: 'Không thể đọc yêu cầu.' },
-      { status: 400, headers: NO_STORE_HEADERS }
-    );
+  const contentLengthHeader = req.headers.get('content-length');
+  if (contentLengthHeader !== null) {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > MAX_DELETE_BODY_BYTES) {
+      return NextResponse.json(
+        { ok: false, error: 'Yêu cầu vượt quá kích thước cho phép.' },
+        { status: 413, headers: NO_STORE_HEADERS }
+      );
+    }
   }
-  if (Buffer.byteLength(bodyText, 'utf8') > MAX_DELETE_BODY_BYTES) {
+
+  const bodyResult = await readBoundedUtf8Body(req, MAX_DELETE_BODY_BYTES);
+  if (!bodyResult.ok) {
     return NextResponse.json(
-      { ok: false, error: 'Yêu cầu vượt quá kích thước cho phép.' },
-      { status: 413, headers: NO_STORE_HEADERS }
+      {
+        ok: false,
+        error:
+          bodyResult.status === 413
+            ? 'Yêu cầu vượt quá kích thước cho phép.'
+            : 'Không thể đọc yêu cầu.'
+      },
+      { status: bodyResult.status, headers: NO_STORE_HEADERS }
     );
   }
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(bodyText);
+    parsed = JSON.parse(bodyResult.text);
   } catch {
     return NextResponse.json(
       { ok: false, error: 'Dữ liệu xác nhận không hợp lệ.' },
@@ -115,9 +126,7 @@ export async function handleAccountDeleteRequest(
   }
 
   // 5. Verify Bearer Firebase ID token (with revocation check).
-  const authHeader = req.headers.get('authorization');
-  const bearerMatch = authHeader ? /^Bearer\s+(.+)$/i.exec(authHeader.trim()) : null;
-  const bearerToken = bearerMatch?.[1]?.trim() || '';
+  const bearerToken = extractBearerToken(req.headers.get('authorization'));
   if (!bearerToken) {
     return NextResponse.json(
       { ok: false, error: 'Thiếu mã xác thực tài khoản.' },

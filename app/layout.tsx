@@ -8,7 +8,6 @@ import {
   SITE_TITLE,
   SITE_DESCRIPTION,
   OG_IMAGE_PATH,
-  OG_IMAGE_URL,
 } from '@/lib/site-config';
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -105,41 +104,30 @@ export const metadata: Metadata = {
   },
 };
 
-const jsonLd = {
+const siteJsonLd = {
   '@context': 'https://schema.org',
-  '@type': ['VideoGame', 'WebApplication'],
-  name: SITE_TITLE,
-  alternateName: [
-    'Cờ Tướng Online',
-    'Chơi Cờ Tướng',
-    'Cờ Úp Online',
-    'Game Cờ Tướng Miễn Phí',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${SITE_URL}/apple-icon`,
+      },
+      sameAs: ['https://github.com/MeinHserhT/cotuongonl'],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: SITE_NAME,
+      description: SITE_DESCRIPTION,
+      inLanguage: 'vi-VN',
+      publisher: { '@id': `${SITE_URL}/#organization` },
+    },
   ],
-  url: SITE_URL,
-  image: OG_IMAGE_URL,
-  screenshot: OG_IMAGE_URL,
-  description: SITE_DESCRIPTION,
-  keywords:
-    'cờ tướng, chơi cờ, chơi cờ tướng, cờ tướng online, cờ úp, cờ úp online, đấu cờ tướng, cờ tướng AI, xiangqi, jieqi',
-  genre: ['Board Game', 'Strategy Game', 'Xiangqi', 'Jieqi', 'Chinese Chess'],
-  gamePlatform: ['Web Browser', 'Mobile Web', 'Desktop'],
-  applicationCategory: 'GameApplication',
-  operatingSystem: 'All',
-  inLanguage: 'vi-VN',
-  playMode: ['MultiPlayer', 'SinglePlayer', 'CoOp'],
-  featureList: [
-    'Chơi Cờ Tướng (Cờ Ngửa) và Cờ Úp (Jieqi) trực tuyến miễn phí',
-    'Ghép trận đấu xếp hạng Elo tự động công bằng theo thể loại cờ',
-    'Đấu với máy AI 4 cấp độ từ Nhập Môn đến Kiện Tướng',
-    'Đấu 2 người trên cùng thiết bị và tạo phòng đấu bạn bè',
-    'Cẩm nang khai cuộc cờ tướng, biên bản kỳ phổ chuẩn và xem trực tiếp',
-  ],
-  offers: {
-    '@type': 'Offer',
-    price: '0',
-    priceCurrency: 'VND',
-    availability: 'https://schema.org/InStock',
-  },
 };
 
 export default function RootLayout({children}: {children: React.ReactNode}) {
@@ -159,7 +147,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd).replace(/</g, '\\u003c') }}
         />
         <script
           dangerouslySetInnerHTML={{
@@ -168,43 +156,55 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                 try {
                   if (window.trustedTypes && window.trustedTypes.createPolicy && !window.trustedTypes.defaultPolicy) {
                     var allowedScriptHost = /^(apis\\.google\\.com|[a-z0-9-]+\\.firebaseapp\\.com|[a-z0-9-]+\\.googleapis\\.com)$/i;
+                    var blockedTags = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, BASE: 1, META: 1, LINK: 1, SVG: 1, MATH: 1, TEMPLATE: 1, NOSCRIPT: 1 };
+                    var urlAttrs = { href: 1, src: 1, action: 1, formaction: 1, 'xlink:href': 1, poster: 1, background: 1 };
+                    var parsePolicy = null;
+                    try {
+                      parsePolicy = window.trustedTypes.createPolicy('xq#parse', {
+                        createHTML: function(s) { return String(s == null ? '' : s); }
+                      });
+                    } catch (e) {}
                     window.trustedTypes.createPolicy('default', {
                       createHTML: function(input) {
-                        var html = String(input == null ? '' : input);
-                        var prev;
-                        var pass = 0;
-                        do {
-                          prev = html;
-                          html = html
-                            .replace(/<\\s*script\\b[^>]*>[\\s\\S]*?<\\s*\\/\\s*script\\s*>/gi, '')
-                            .replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, function(tag) {
-                              var headMatch = tag.match(/^<\\s*\\/?[a-z0-9:-]+/i);
-                              if (!headMatch) return tag;
-                              var head = headMatch[0];
-                              var rest = tag.slice(head.length, tag.length - 1);
-                              var selfClose = /\\/\\s*$/.test(rest);
-                              if (selfClose) rest = rest.replace(/\\/\\s*$/, '');
-                              var cleanAttrs = rest.replace(/(?:[\\s/]+)([a-z0-9_:-]+)(?:\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>"']+)))?/gi, function(full, name, dq, sq, uq) {
-                                var lower = name.toLowerCase();
-                                if (/^on/.test(lower) || lower === 'srcdoc') return '';
-                                var rawVal = dq !== undefined ? dq : (sq !== undefined ? sq : (uq !== undefined ? uq : ''));
-                                var decoded = rawVal
-                                  .replace(/&#x([0-9a-f]+);?/gi, function(_, hex) { return String.fromCharCode(parseInt(hex, 16) || 0); })
-                                  .replace(/&#([0-9]+);?/g, function(_, dec) { return String.fromCharCode(parseInt(dec, 10) || 0); })
-                                  .replace(/&colon;/gi, ':')
-                                  .replace(/[\\x00-\\x20]+/g, '');
-                                if (/^(?:java|vb)script:/i.test(decoded) || /^data:text\\/html/i.test(decoded)) return '';
-                                return full;
-                              });
-                              return head + cleanAttrs + (selfClose ? '/>' : '>');
-                            });
-                          pass++;
-                        } while (html !== prev && pass < 8);
-                        html = html.replace(/<\\s*\\/?\\s*script\\b[^>]*>?/gi, '');
-                        if (/<\\s*script\\b/i.test(html)) {
-                          throw new TypeError('Blocked untrusted HTML');
+                        var raw = String(input == null ? '' : input);
+                        if (raw.length > 262144) {
+                          throw new TypeError('Blocked oversized untrusted HTML');
                         }
-                        return html;
+                        if (typeof DOMParser !== 'function' || !parsePolicy) {
+                          return raw.replace(/[<>]/g, '');
+                        }
+                        var getAttrNames = Element.prototype.getAttributeNames;
+                        var getAttr = Element.prototype.getAttribute;
+                        var removeAttr = Element.prototype.removeAttribute;
+                        var removeEl = Element.prototype.remove;
+                        var doc = new DOMParser().parseFromString(parsePolicy.createHTML(raw), 'text/html');
+                        var elements = doc.body.querySelectorAll('*');
+                        for (var i = elements.length - 1; i >= 0; i--) {
+                          var el = elements[i];
+                          var upperTag = (el.nodeName || '').toUpperCase();
+                          var isForeignNs = Boolean(el.namespaceURI && el.namespaceURI !== 'http://www.w3.org/1999/xhtml');
+                          if (isForeignNs || blockedTags[upperTag]) {
+                            removeEl.call(el);
+                            continue;
+                          }
+                          var attrNames = getAttrNames.call(el);
+                          for (var j = attrNames.length - 1; j >= 0; j--) {
+                            var attrName = attrNames[j];
+                            var lower = attrName.toLowerCase();
+                            if (lower.indexOf('on') === 0 || lower === 'srcdoc') {
+                              removeAttr.call(el, attrName);
+                              continue;
+                            }
+                            if (urlAttrs[lower]) {
+                              var attrVal = getAttr.call(el, attrName) || '';
+                              var cleaned = attrVal.replace(/[\\x00-\\x20]+/g, '').toLowerCase();
+                              if (cleaned.indexOf('javascript:') === 0 || cleaned.indexOf('vbscript:') === 0 || cleaned.indexOf('data:text/html') === 0 || cleaned.indexOf('data:image/svg') === 0) {
+                                removeAttr.call(el, attrName);
+                              }
+                            }
+                          }
+                        }
+                        return doc.body.innerHTML;
                       },
                       createScript: function() {
                         throw new TypeError('Blocked untrusted dynamic script');

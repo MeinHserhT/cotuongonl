@@ -5,7 +5,9 @@ import {
   MAX_CHAT_MESSAGES,
   MAX_CHAT_TEXT_LENGTH,
   REACTION_COOLDOWN_MS,
-  generateChatId
+  generateChatId,
+  safeTokenEquals,
+  sanitizeChatText
 } from '../security';
 import { getPlayerByToken, type InternalPlayer, type InternalRoom } from './room-types';
 
@@ -94,23 +96,23 @@ export function createPlayerChatMessage(
   isQuick: boolean
 ): ChatMessage | null {
   if (typeof text !== 'string') return null;
-  const trimmed = text.trim();
+  const trimmed = sanitizeChatText(text);
   if (!trimmed) return null;
 
   let senderName = 'Khán giả';
   let senderColor: PieceColor | undefined = undefined;
   let isSpectator = true;
 
-  if (room.redPlayer && room.redPlayer.token === sessionToken) {
+  if (room.redPlayer && safeTokenEquals(room.redPlayer.token, sessionToken)) {
     senderName = room.redPlayer.name;
     senderColor = 'r';
     isSpectator = false;
-  } else if (room.blackPlayer && room.blackPlayer.token === sessionToken) {
+  } else if (room.blackPlayer && safeTokenEquals(room.blackPlayer.token, sessionToken)) {
     senderName = room.blackPlayer.name;
     senderColor = 'b';
     isSpectator = false;
   } else {
-    const spec = room.spectators.find((s) => s.token === sessionToken);
+    const spec = room.spectators.find((s) => safeTokenEquals(s.token, sessionToken));
     if (spec) senderName = spec.name;
   }
 

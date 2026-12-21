@@ -3,9 +3,11 @@ import { getRoomManager } from '@/server/room-manager';
 import {
   MAX_HTTP_BATCH_SIZE,
   MAX_HTTP_BODY_BYTES,
+  extractBearerToken,
   extractTrustedForwardedHost,
   isAllowedOrigin,
   isValidClientId,
+  readBoundedUtf8Body,
   resolveClientIpFromHeaders
 } from '@/server/security';
 import type { ClientMessage } from '@/lib/multiplayer-types';
@@ -14,61 +16,6 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const;
-
-async function readBoundedUtf8Body(
-  req: NextRequest,
-  maxBytes: number
-): Promise<{ ok: true; text: string } | { ok: false; status: 400 | 413 }> {
-  const bodyStream = req.body;
-  if (!bodyStream) {
-    return { ok: true, text: '' };
-  }
-
-  const reader = bodyStream.getReader();
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value || value.byteLength === 0) continue;
-
-      totalBytes += value.byteLength;
-      if (totalBytes > maxBytes) {
-        try {
-          await reader.cancel();
-        } catch {
-          // Ignore stream cancel errors
-        }
-        return { ok: false, status: 413 };
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return { ok: false, status: 400 };
-  } finally {
-    try {
-      reader.releaseLock();
-    } catch {
-      // Ignore if lock already released
-    }
-  }
-
-  const combined = new Uint8Array(totalBytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  try {
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(combined);
-    return { ok: true, text };
-  } catch {
-    return { ok: false, status: 400 };
-  }
-}
 
 export async function POST(req: NextRequest) {
   // 1. Origin check (required in production unless ALLOW_MISSING_ORIGIN=1)
@@ -85,7 +32,7 @@ export async function POST(req: NextRequest) {
   } else {
     const host = req.headers.get('host') || req.nextUrl.host || null;
     const forwardedHost =
-      process.env.TRUST_PROXY === '1'
+      process.env.TRUST_PROXY === '1' && process.env.TRUST_FORWARDED_HOST === '1'
         ? extractTrustedForwardedHost(req.headers.get('x-forwarded-host'))
         : null;
     if (!isAllowedOrigin(origin, host, { forwardedHost })) {
@@ -195,9 +142,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 5b. Verify optional Firebase ID token (Authorization: Bearer <idToken>) before synchronous poll
-  const authHeader = req.headers.get('authorization');
-  const bearerMatch = authHeader ? /^Bearer\s+(.+)$/i.exec(authHeader.trim()) : null;
-  const bearerToken = bearerMatch?.[1]?.trim() || null;
+  const bearerToken = extractBearerToken(req.headers.get('authorization'));
 
   if (bearerToken) {
     const verifiedUser = await roomManager.verifyAuthToken(bearerToken);

@@ -594,7 +594,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 overflow-clip"
       >
-        <div ref={hostRef} className="sticky top-0 h-[100dvh] w-full" />
+        <div ref={hostRef} className="sticky top-0 h-[100svh] w-full" />
       </div>
     );
   }

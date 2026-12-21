@@ -9,7 +9,6 @@ import {
   Flame,
   Lightbulb,
   RotateCcw,
-  Sparkles,
   Trophy,
 } from 'lucide-react';
 import { XiangqiBoard } from '@/components/XiangqiBoard';
@@ -42,6 +41,7 @@ export interface InteractiveTrainerBoardProps {
   itemId: string;
   title: string;
   subtitle?: string;
+  headingLevel?: 'h2' | 'h3';
   initialBoard: (string | null)[][];
   playerSide: PieceColor;
   solution: Move[];
@@ -74,6 +74,7 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
   itemId,
   title,
   subtitle,
+  headingLevel = 'h2',
   initialBoard,
   playerSide,
   solution,
@@ -87,6 +88,8 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
   const { colorMode } = useColorMode();
   const opponentSide: PieceColor = playerSide === 'r' ? 'b' : 'r';
   const opponentStartsFirst = mode === 'opening' && playerSide === 'b';
+  const HeadingTag = headingLevel;
+  const SubHeadingTag = headingLevel === 'h3' ? 'h4' : 'h3';
 
   const [boardTheme, setBoardTheme] = useState<BoardTheme>('imperial');
   const [board, setBoard] = useState<(string | null)[][]>(() =>
@@ -396,7 +399,7 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
       } else {
         setFeedback({
           kind: 'error',
-          message: 'Chưa chính xác — hãy thử lại hoặc xem gợi ý',
+          message: 'Chưa chính xác. Hãy thử lại hoặc xem gợi ý.',
         });
         setBoardShake('capture');
         scheduleTimer(() => setBoardShake(null), 200);
@@ -490,7 +493,7 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
             <div className="inline-flex items-center gap-2">
               <span
                 className={`inline-block w-2.5 h-2.5 rounded-full ${
-                  playerSide === 'r' ? 'bg-[#DC2626]' : 'bg-[#0F172A] ring-1 ring-[var(--border-interactive)]'
+                  playerSide === 'r' ? 'bg-[#DC2626]' : 'bg-[#26201A] ring-1 ring-[var(--border-interactive)]'
                 }`}
                 aria-hidden="true"
               />
@@ -498,20 +501,20 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
                 {sideLabel}
               </span>
               {isOpponentMoving && (
-                <span className="text-xs text-[var(--text-muted)]">
+                <span className="text-[13px] text-[var(--text-muted)]">
                   · Đối thủ đang đi...
                 </span>
               )}
             </div>
 
-            <div className="inline-flex items-center gap-2">
+            <div className="inline-flex items-center gap-3 text-[13px] font-semibold">
               {wasPreviouslyCompleted && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--bg-surface-active)] text-[var(--text-success)] border border-[var(--border-default)]">
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 text-[var(--text-success)]">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{mode === 'puzzle' ? 'Đã giải' : 'Đã thuộc'}</span>
                 </span>
               )}
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-accent)]">
+              <span className="tabular-nums text-[var(--text-accent)]">
                 Bước {currentPlayerStepDisplay}/{totalPlayerSteps}
               </span>
             </div>
@@ -545,18 +548,12 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
           </div>
         </div>
 
-        {/* Control & Guidance Sidebar */}
-        <div className="flex flex-col gap-4 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4 sm:p-5">
+        {/* Control & Guidance Sidebar (flattened inside outer card) */}
+        <div className="flex flex-col gap-4 rounded-[var(--radius-sm)] bg-[var(--bg-surface-subtle)] p-4 sm:p-5">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-accent)]">
-              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                {mode === 'puzzle' ? 'Luyện giải cờ thế' : 'Luyện khai cuộc từng nước'}
-              </span>
-            </div>
-            <h2 className="font-heading text-lg sm:text-xl font-bold text-[var(--text-primary)] leading-snug">
+            <HeadingTag className="font-heading text-lg sm:text-xl font-bold text-[var(--text-primary)] leading-snug">
               {title}
-            </h2>
+            </HeadingTag>
             {subtitle && (
               <p className="text-[length:var(--text-step-sm)] text-[var(--text-secondary)]">
                 {subtitle}
@@ -566,7 +563,7 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
 
           {/* Progress Bar */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-muted)]">
+            <div className="flex items-center justify-between text-[13px] font-semibold text-[var(--text-muted)]">
               <span>Tiến độ</span>
               <span className="tabular-nums text-[var(--text-primary)]">
                 {completedPlayerSteps}/{totalPlayerSteps} nước
@@ -581,8 +578,8 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
               className="h-2 w-full rounded-full bg-[var(--bg-surface-active)] overflow-hidden"
             >
               <div
-                className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-[var(--dur-base)] ease-[var(--ease-out-smooth)]"
-                style={{ width: `${progressPct}%` }}
+                className="h-full w-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-[var(--dur-base)] ease-[var(--ease-out-smooth)]"
+                style={{ transform: `scaleX(${progressPct / 100})` }}
               />
             </div>
           </div>
@@ -592,12 +589,12 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
             <div
               role={feedback.kind === 'error' ? 'alert' : 'status'}
               aria-live="polite"
-              className={`rounded-[var(--radius-sm)] border p-3 text-[length:var(--text-step-sm)] flex items-start gap-2.5 ${
+              className={`rounded-[var(--radius-sm)] border-l-2 p-3 text-[length:var(--text-step-sm)] flex items-start gap-2.5 ${
                 feedback.kind === 'error'
-                  ? 'border-[var(--text-danger)]/45 bg-[var(--text-danger)]/10 text-[var(--text-danger)]'
+                  ? 'border-l-[var(--text-danger)] bg-[var(--text-danger)]/10 text-[var(--text-danger)]'
                   : feedback.kind === 'success'
-                  ? 'border-[var(--text-success)]/45 bg-[var(--text-success)]/10 text-[var(--text-success)]'
-                  : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                  ? 'border-l-[var(--text-success)] bg-[var(--text-success)]/10 text-[var(--text-success)]'
+                  : 'border-l-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
               }`}
             >
               {feedback.kind === 'error' ? (
@@ -614,11 +611,11 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
             <div
               role="status"
               aria-live="polite"
-              className="rounded-[var(--radius-sm)] border border-[var(--border-strong)]/60 bg-[var(--bg-surface)] p-3 space-y-1.5 text-[length:var(--text-step-sm)]"
+              className="rounded-[var(--radius-sm)] border-l-2 border-l-[var(--border-strong)] bg-[var(--bg-surface)] p-3 space-y-1.5 text-[length:var(--text-step-sm)]"
             >
               <div className="flex items-center gap-1.5 font-semibold text-[var(--text-accent)]">
                 <Lightbulb className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Gợi ý {hintLevel}/2</span>
+                <span className="tabular-nums">Gợi ý {hintLevel}/2</span>
               </div>
               <p className="text-[var(--text-secondary)] leading-relaxed">
                 {hintText ||
@@ -634,9 +631,9 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
             </div>
           )}
 
-          {/* Solved Card + Explanation */}
+          {/* Solved Summary + Explanation */}
           {isSolved && (
-            <div className="rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 space-y-3">
+            <div className="rounded-[var(--radius-sm)] border-l-2 border-l-[var(--border-strong)] bg-[var(--bg-surface)] p-4 space-y-3">
               <div className="flex items-center gap-2 text-[var(--text-victory)] font-bold">
                 <Trophy className="w-5 h-5 shrink-0" aria-hidden="true" />
                 <span>
@@ -645,8 +642,8 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
               </div>
 
               {streakState && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--bg-surface-active)] text-[var(--text-accent)] border border-[var(--border-default)]">
-                  <Flame className="w-3.5 h-3.5" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-accent)] tabular-nums">
+                  <Flame className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
                     Chuỗi ngày: {streakState.currentStreak} · Kỷ lục: {streakState.bestStreak}
                   </span>
@@ -663,7 +660,7 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
                 {nextHref && (
                   <Link
                     href={nextHref}
-                    className="ui-ease min-h-[44px] flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[length:var(--text-step-sm)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] active:scale-[var(--press-scale)]"
+                    className="ui-ease min-h-[44px] flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[length:var(--text-step-sm)] whitespace-nowrap transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] active:scale-[var(--press-scale)]"
                   >
                     <span>{nextLabel || 'Thế cờ tiếp theo'}</span>
                     <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -672,7 +669,7 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
                 <button
                   type="button"
                   onClick={resetTrainer}
-                  className="ui-ease min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-[var(--radius-sm)] border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-[length:var(--text-step-sm)] transition-[background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                  className="ui-ease min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-[var(--radius-sm)] border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-[length:var(--text-step-sm)] whitespace-nowrap transition-[background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                 >
                   <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Làm lại</span>
@@ -688,14 +685,14 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
                 type="button"
                 onClick={handleHintClick}
                 disabled={isOpponentMoving || hintLevel >= 2 || !expectedMove}
-                className="ui-ease min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] disabled:opacity-50 text-[var(--text-accent)] font-semibold text-[length:var(--text-step-sm)] transition-[background-color,border-color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                className="ui-ease min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] disabled:opacity-50 text-[var(--text-accent)] font-semibold text-[length:var(--text-step-sm)] whitespace-nowrap transition-[background-color,border-color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
               >
                 <Lightbulb className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
                   {hintLevel === 0
                     ? 'Gợi ý'
                     : hintLevel === 1
-                    ? 'Hiện đích đến'
+                    ? 'Hiện đích'
                     : 'Đã gợi ý'}
                 </span>
               </button>
@@ -703,7 +700,7 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
               <button
                 type="button"
                 onClick={resetTrainer}
-                className="ui-ease min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-[var(--radius-sm)] border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-[length:var(--text-step-sm)] transition-[background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                className="ui-ease min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-[var(--radius-sm)] border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-[length:var(--text-step-sm)] whitespace-nowrap transition-[background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
               >
                 <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Làm lại</span>
@@ -714,14 +711,14 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
           {/* Compact Move Log */}
           {moveLog.length > 0 && (
             <div className="pt-3 border-t border-[var(--border-subtle)] space-y-1.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+              <SubHeadingTag className="text-[13px] font-semibold text-[var(--text-muted)]">
                 Các nước đã đi
-              </h3>
-              <ol className="flex flex-wrap gap-1.5 text-xs">
+              </SubHeadingTag>
+              <ol className="flex flex-wrap gap-1.5 text-[13px]">
                 {moveLog.map((entry, idx) => (
                   <li
                     key={`${idx}-${entry}`}
-                    className="px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] tabular-nums"
+                    className="px-2 py-1 rounded bg-[var(--bg-surface)] text-[var(--text-primary)] tabular-nums"
                   >
                     <span className="text-[var(--text-muted)] mr-1">
                       {idx + 1}.

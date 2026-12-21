@@ -87,6 +87,7 @@ export function Tooltip({ label, children, align = 'center' }: TooltipProps) {
         id={tooltipId}
         role="tooltip"
         aria-hidden={!open}
+        inert={!open}
         data-open={open ? 'true' : 'false'}
         data-instant={instant ? 'true' : 'false'}
         className={`xq-tooltip ui-ease pointer-events-none absolute top-full mt-2 z-50 whitespace-nowrap rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] px-2.5 py-1 text-[13px] leading-snug font-semibold text-[var(--text-primary)] shadow-lg ${

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 
 export interface ModalShellProps {
   isOpen: boolean;
@@ -13,11 +13,13 @@ export interface ModalShellProps {
   disableClose?: boolean;
   backdropClassName?: string;
   panelClassName?: string;
-  panelRef?: React.Ref<HTMLDivElement>;
+  panelRef?: React.Ref<HTMLDialogElement>;
   panelStyle?: React.CSSProperties;
   immediateVisible?: boolean;
   children: React.ReactNode;
 }
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 const SIZE_CLASSES: Record<NonNullable<ModalShellProps['size']>, string> = {
   sm: 'max-w-sm',
@@ -26,21 +28,6 @@ const SIZE_CLASSES: Record<NonNullable<ModalShellProps['size']>, string> = {
   xl: 'max-w-xl',
   '2xl': 'max-w-2xl',
 };
-
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
-
-function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => !el.hasAttribute('inert') && el.getClientRects().length > 0
-  );
-}
 
 function assignRef<T>(ref: React.Ref<T> | undefined, value: T | null): void {
   if (!ref) return;
@@ -127,11 +114,10 @@ export function ModalShell({
   immediateVisible = false,
   children,
 }: ModalShellProps) {
-  const internalPanelRef = useRef<HTMLDivElement | null>(null);
-  const backdropRef = useRef<HTMLDivElement | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const onCloseRef = useRef(onClose);
   const disableCloseRef = useRef(disableClose);
+  const closingFromPropRef = useRef(false);
   const dragRef = useRef<DrawerDrag | null>(null);
   const cancelSpringRef = useRef<(() => void) | null>(null);
   const suppressClickRef = useRef(false);
@@ -148,22 +134,30 @@ export function ModalShell({
     return () => cancelSpringRef.current?.();
   }, []);
 
+  const baseBackdropAlpha = /\bbg-black\/50\b/.test(backdropClassName) ? 0.5 : 0.65;
+
   const setDrawerOffset = (offset: number, width: number) => {
-    const panel = internalPanelRef.current;
-    if (panel) panel.style.transform = `translate3d(${offset}px, 0, 0)`;
-    // The backdrop wraps the panel, so fade its scrim color rather than its opacity.
-    const backdrop = backdropRef.current;
-    if (backdrop) {
-      const visible = 1 - Math.min(1, Math.max(0, offset) / width);
-      backdrop.style.backgroundColor = `rgba(0, 0, 0, ${(0.65 * visible).toFixed(3)})`;
-    }
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.style.transform = `translate3d(${offset}px, 0, 0)`;
+    const visible = 1 - Math.min(1, Math.max(0, offset) / width);
+    dialog.style.setProperty('--xq-backdrop-alpha', (baseBackdropAlpha * visible).toFixed(3));
   };
 
-  const handleDrawerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleDrawerPointerDown = (e: React.PointerEvent<HTMLDialogElement>) => {
     if (e.pointerType === 'mouse' || disableClose) return;
     if ((e.target as HTMLElement).closest('input, textarea, select, [data-no-swipe]')) return;
-    const panel = internalPanelRef.current;
-    if (!panel) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom
+    ) {
+      return;
+    }
     cancelSpringRef.current?.();
     cancelSpringRef.current = null;
     dragRef.current = {
@@ -175,11 +169,11 @@ export function ModalShell({
       velocity: 0,
       offset: 0,
       axis: 'pending',
-      width: panel.offsetWidth || 1,
+      width: dialog.offsetWidth || 1,
     };
   };
 
-  const handleDrawerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleDrawerPointerMove = (e: React.PointerEvent<HTMLDialogElement>) => {
     const drag = dragRef.current;
     if (!drag || e.pointerId !== drag.pointerId) return;
     const dx = e.clientX - drag.startX;
@@ -192,12 +186,12 @@ export function ModalShell({
         return;
       }
       drag.axis = 'x';
-      const panel = internalPanelRef.current;
-      if (panel) {
-        panel.setPointerCapture(e.pointerId);
-        panel.style.animation = 'none';
+      const dialog = dialogRef.current;
+      if (dialog) {
+        dialog.setPointerCapture(e.pointerId);
+        dialog.style.animation = 'none';
+        dialog.dataset.dragging = 'true';
       }
-      if (backdropRef.current) backdropRef.current.style.animation = 'none';
     }
 
     drag.offset = dx >= 0 ? dx : -rubberBand(-dx, drag.width);
@@ -211,7 +205,7 @@ export function ModalShell({
     setDrawerOffset(drag.offset, drag.width);
   };
 
-  const handleDrawerPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleDrawerPointerEnd = (e: React.PointerEvent<HTMLDialogElement>) => {
     const drag = dragRef.current;
     if (!drag || e.pointerId !== drag.pointerId) return;
     dragRef.current = null;
@@ -250,9 +244,12 @@ export function ModalShell({
 
     const reset = () => {
       cancelSpringRef.current = null;
-      const panel = internalPanelRef.current;
-      if (panel) panel.style.transform = '';
-      if (backdropRef.current) backdropRef.current.style.backgroundColor = '';
+      const dialog = dialogRef.current;
+      if (dialog) {
+        dialog.style.transform = '';
+        dialog.style.removeProperty('--xq-backdrop-alpha');
+        delete dialog.dataset.dragging;
+      }
     };
     if (reduceMotion) {
       reset();
@@ -261,82 +258,96 @@ export function ModalShell({
     cancelSpringRef.current = runSpring(drag.offset, 0, velocity, (x) => setDrawerOffset(x, width), reset);
   };
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!isOpen) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
 
-    openerRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog.setAttribute('closedby', disableCloseRef.current ? 'none' : 'any');
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const focusTimer = window.requestAnimationFrame(() => {
-      const panel = internalPanelRef.current;
-      if (!panel) return;
-      if (panel.contains(document.activeElement)) return;
-      panel.focus({ preventScroll: true });
-    });
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const panel = internalPanelRef.current;
-      if (!panel) return;
-
-      if (e.key === 'Escape') {
-        if (!disableCloseRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          onCloseRef.current();
-        }
-        return;
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
       }
+    }
 
-      if (e.key === 'Tab') {
-        const focusables = getFocusableElements(panel);
-        if (focusables.length === 0) {
-          e.preventDefault();
-          panel.focus({ preventScroll: true });
-          return;
-        }
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        const active = document.activeElement as HTMLElement | null;
-
-        if (e.shiftKey) {
-          if (!active || active === first || !panel.contains(active)) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else {
-          if (!active || active === last || !panel.contains(active)) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
+    const handleCancel = (e: Event) => {
+      if (disableCloseRef.current) {
+        e.preventDefault();
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
+    const handleClose = () => {
+      if (closingFromPropRef.current) return;
+      onCloseRef.current();
+    };
+
+    dialog.addEventListener('cancel', handleCancel);
+    dialog.addEventListener('close', handleClose);
+
+    // Fallback for browsers without native `closedby="any"` (e.g. Safari):
+    // require both pointerdown and pointerup outside the dialog bounding rect.
+    const supportsClosedBy =
+      typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
+
+    let downOutside = false;
+    const isOutside = (e: PointerEvent) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    const handleOutsideDown = (e: PointerEvent) => {
+      if (disableCloseRef.current) return;
+      downOutside = e.target === dialog && isOutside(e);
+    };
+    const handleOutsideUp = (e: PointerEvent) => {
+      if (disableCloseRef.current) return;
+      if (downOutside && e.target === dialog && isOutside(e)) {
+        dialog.close();
+      }
+      downOutside = false;
+    };
+    const handleOutsideCancel = () => {
+      downOutside = false;
+    };
+
+    if (!supportsClosedBy) {
+      dialog.addEventListener('pointerdown', handleOutsideDown);
+      dialog.addEventListener('pointerup', handleOutsideUp);
+      dialog.addEventListener('pointercancel', handleOutsideCancel);
+    }
 
     return () => {
-      window.cancelAnimationFrame(focusTimer);
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevOverflow;
-      const opener = openerRef.current;
-      if (opener && document.contains(opener)) {
-        opener.focus({ preventScroll: true });
+      dialog.removeEventListener('cancel', handleCancel);
+      dialog.removeEventListener('close', handleClose);
+      if (!supportsClosedBy) {
+        dialog.removeEventListener('pointerdown', handleOutsideDown);
+        dialog.removeEventListener('pointerup', handleOutsideUp);
+        dialog.removeEventListener('pointercancel', handleOutsideCancel);
       }
-      openerRef.current = null;
+      if (dialog.open) {
+        closingFromPropRef.current = true;
+        dialog.close();
+        closingFromPropRef.current = false;
+      }
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !isOpen) return;
+    dialog.setAttribute('closedby', disableClose ? 'none' : 'any');
+  }, [isOpen, disableClose]);
 
   if (!isOpen) return null;
 
   const isDrawer = variant === 'drawer';
-  const containerLayout = isDrawer
-    ? 'justify-end items-stretch p-0'
+  const dialogPlacementClass = isDrawer
+    ? 'xq-dialog-drawer'
     : align === 'top'
-    ? 'justify-center items-start pt-14 px-4 pb-4'
-    : 'justify-center items-center p-4';
+    ? 'xq-dialog-modal-top'
+    : 'xq-dialog-modal';
 
   const panelAnimClass = isDrawer
     ? 'xq-drawer-panel'
@@ -344,49 +355,48 @@ export function ModalShell({
     ? 'xq-modal-panel-ssr'
     : 'xq-modal-panel';
 
-  const defaultPanelShape = isDrawer
-    ? `${panelAnimClass} ui-ease relative h-full w-full ${SIZE_CLASSES[size]} z-10 overflow-hidden`
-    : `${panelAnimClass} ui-ease relative w-full ${SIZE_CLASSES[size]} z-10 overflow-hidden`;
+  const hasCustomMaxWidth = /\bmax-w-/.test(panelClassName);
+  const widthClass = isDrawer
+    ? `w-full ${hasCustomMaxWidth ? '' : SIZE_CLASSES[size]}`
+    : `w-[calc(100vw-2rem)] ${hasCustomMaxWidth ? '' : SIZE_CLASSES[size]}`;
+
+  const extraDialogClasses = backdropClassName
+    .split(/\s+/)
+    .filter((token) => token && !token.startsWith('bg-') && !token.startsWith('!bg-'))
+    .join(' ');
+
+  const mergedStyle: React.CSSProperties | undefined =
+    baseBackdropAlpha !== 0.65
+      ? ({ '--xq-backdrop-alpha': String(baseBackdropAlpha), ...panelStyle } as React.CSSProperties)
+      : panelStyle;
 
   return (
-    <div
-      ref={backdropRef}
-      className={`${immediateVisible ? '' : 'xq-modal-backdrop '}ui-ease fixed inset-0 z-50 flex ${containerLayout} bg-black/65 ${backdropClassName}`}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !disableClose) {
-          onClose();
-        }
+    <dialog
+      ref={(node) => {
+        dialogRef.current = node;
+        assignRef(panelRef, node);
       }}
-    >
-      <div
-        ref={(node) => {
-          internalPanelRef.current = node;
-          assignRef(panelRef, node);
-        }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-label={titleId ? undefined : ariaLabel}
-        tabIndex={-1}
-        style={panelStyle}
-        className={`${defaultPanelShape} focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] focus-visible:outline-offset-[-2px] ${isDrawer ? 'touch-pan-y' : ''} ${panelClassName}`}
-        onPointerDown={isDrawer ? handleDrawerPointerDown : undefined}
-        onPointerMove={isDrawer ? handleDrawerPointerMove : undefined}
-        onPointerUp={isDrawer ? handleDrawerPointerEnd : undefined}
-        onPointerCancel={isDrawer ? handleDrawerPointerEnd : undefined}
-        onClickCapture={
-          isDrawer
-            ? (e) => {
-                if (suppressClickRef.current) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }
+      aria-labelledby={titleId}
+      aria-label={titleId ? undefined : ariaLabel}
+      data-immediate={immediateVisible ? 'true' : undefined}
+      style={mergedStyle}
+      className={`xq-dialog ${dialogPlacementClass} ${panelAnimClass} ui-ease ${widthClass} focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] focus-visible:outline-offset-[-2px] ${isDrawer ? 'touch-pan-y' : ''} ${extraDialogClasses} ${panelClassName}`}
+      onPointerDown={isDrawer ? handleDrawerPointerDown : undefined}
+      onPointerMove={isDrawer ? handleDrawerPointerMove : undefined}
+      onPointerUp={isDrawer ? handleDrawerPointerEnd : undefined}
+      onPointerCancel={isDrawer ? handleDrawerPointerEnd : undefined}
+      onClickCapture={
+        isDrawer
+          ? (e) => {
+              if (suppressClickRef.current) {
+                e.preventDefault();
+                e.stopPropagation();
               }
-            : undefined
-        }
-      >
-        {children}
-      </div>
-    </div>
+            }
+          : undefined
+      }
+    >
+      {children}
+    </dialog>
   );
 }

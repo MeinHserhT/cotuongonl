@@ -351,7 +351,6 @@ export const GameModalsHost = React.memo(function GameModalsHost({
         />
       )}
 
-      {/* StartGameMenuModal is the single permitted glass overlay over KoiPondBackground (R-10). */}
       <StartGameMenuModal
         isOpen={startMenuOpen}
         onClose={onCloseStartMenu}
@@ -374,7 +373,6 @@ export const GameModalsHost = React.memo(function GameModalsHost({
         onOpenLeaderboard={onOpenLeaderboard}
         onStartGame={onStartConfiguredGame}
         colorMode={colorMode}
-        glassSurface={enableKoiPond}
       />
 
       {game.modalData && (

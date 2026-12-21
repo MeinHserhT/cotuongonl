@@ -41,12 +41,12 @@ export const DayNightSwitch: React.FC<DayNightSwitchProps> = ({
       >
         <span className="daynight-shadow">
           <span
-            className={`daynight-switch ui-ease ${isDark ? 'is-active' : ''}`}
+            className={`daynight-switch ${isDark ? 'is-active' : ''}`}
             style={{ '--font-size': fontSizes[size] } as React.CSSProperties}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              className="switch__cloud ui-ease --2"
+              className="switch__cloud --2"
               src="/switch/cloud-1.svg"
               width={87}
               height={48}
@@ -56,7 +56,7 @@ export const DayNightSwitch: React.FC<DayNightSwitchProps> = ({
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              className="switch__cloud ui-ease --1"
+              className="switch__cloud --1"
               src="/switch/cloud-2.svg"
               width={77}
               height={65}
@@ -65,11 +65,11 @@ export const DayNightSwitch: React.FC<DayNightSwitchProps> = ({
               aria-hidden="true"
             />
 
-            <span className="switch__inner ui-ease">
-              <span className="switch-globe ui-ease">
+            <span className="switch__inner">
+              <span className="switch-globe">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  className="switch-globe__moon ui-ease"
+                  className="switch-globe__moon"
                   src="/switch/moon_1.png"
                   width={28}
                   height={28}
@@ -77,12 +77,12 @@ export const DayNightSwitch: React.FC<DayNightSwitchProps> = ({
                   alt=""
                   aria-hidden="true"
                 />
-                <span className="switch-globe__circle ui-ease" />
+                <span className="switch-globe__circle" />
               </span>
 
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                className="switch__stars ui-ease"
+                className="switch__stars"
                 src="/switch/stars.svg"
                 width={146}
                 height={84}

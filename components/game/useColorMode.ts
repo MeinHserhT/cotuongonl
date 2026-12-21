@@ -33,10 +33,14 @@ export function useColorMode() {
     const handleStorage = (event: StorageEvent) => {
       if (event.key === 'xiangqi_color_mode') {
         const next: ColorMode = event.newValue === 'light' ? 'light' : 'dark';
+        const root = document.documentElement;
+        root.classList.add('theme-switching');
         setColorMode(next);
-        document.documentElement.setAttribute('data-theme', next);
-        document.documentElement.classList.remove('dark', 'light');
-        document.documentElement.classList.add(next);
+        root.setAttribute('data-theme', next);
+        root.classList.remove('dark', 'light');
+        root.classList.add(next);
+        void root.offsetHeight;
+        requestAnimationFrame(() => root.classList.remove('theme-switching'));
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -112,7 +116,7 @@ export function useColorMode() {
                 ]
               },
               {
-                duration: 520,
+                duration: 360,
                 easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
                 pseudoElement: '::view-transition-new(root)'
               }
@@ -142,7 +146,7 @@ export function useColorMode() {
           { clipPath: `circle(${endRadius}px at ${x}px ${y}px)`, opacity: 0 }
         ],
         {
-          duration: 520,
+          duration: 360,
           easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
         }
       );

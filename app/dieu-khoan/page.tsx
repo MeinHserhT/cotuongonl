@@ -24,9 +24,38 @@ export const metadata: Metadata = {
     title: pageTitle,
     description: pageDescription,
     url: `${SITE_URL}/dieu-khoan`,
+    siteName: SITE_NAME,
+    locale: 'vi_VN',
     type: 'website',
     images: [{ url: OG_IMAGE_PATH, width: 1200, height: 630, alt: pageTitle }],
   },
+  twitter: {
+    card: 'summary_large_image',
+    title: pageTitle,
+    description: pageDescription,
+    images: [OG_IMAGE_PATH],
+  },
+};
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: SITE_URL },
+        { '@type': 'ListItem', position: 2, name: 'Điều khoản sử dụng', item: `${SITE_URL}/dieu-khoan` },
+      ],
+    },
+    {
+      '@type': 'WebPage',
+      name: pageTitle,
+      description: pageDescription,
+      url: `${SITE_URL}/dieu-khoan`,
+      inLanguage: 'vi-VN',
+      isPartOf: { '@id': `${SITE_URL}/#website` },
+    },
+  ],
 };
 
 export default function TermsOfServicePage() {
@@ -36,7 +65,11 @@ export default function TermsOfServicePage() {
       playHref="/"
       playLabel="Vào bàn cờ"
     >
-      <article className="space-y-10 max-w-3xl">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+      />
+      <article className="space-y-10 max-w-[65ch]">
         <header className="space-y-3 border-b border-[var(--border-default)] pb-6">
           <h1 className="font-heading font-bold text-[length:var(--text-step-display)] tracking-[-0.025em] leading-[1.18] text-[var(--text-primary)]">
             Điều khoản sử dụng
@@ -55,7 +88,7 @@ export default function TermsOfServicePage() {
             id="terms-free"
             className="font-heading font-bold text-[length:var(--text-step-heading)] text-[var(--text-primary)]"
           >
-            1. Dịch vụ miễn phí &amp; Không thu phí ẩn
+            1. Dịch vụ miễn phí &amp; không thu phí ẩn
           </h2>
           <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
             {SITE_NAME} được cung cấp hoàn toàn <strong className="text-[var(--text-primary)]">miễn phí</strong>,
@@ -71,7 +104,7 @@ export default function TermsOfServicePage() {
             id="terms-eligibility"
             className="font-heading font-bold text-[length:var(--text-step-heading)] text-[var(--text-primary)]"
           >
-            2. Độ tuổi &amp; Tài khoản
+            2. Độ tuổi &amp; tài khoản
           </h2>
           <ul className="space-y-1.5 text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed list-disc pl-5">
             <li>
@@ -93,7 +126,7 @@ export default function TermsOfServicePage() {
             id="terms-fairplay"
             className="font-heading font-bold text-[length:var(--text-step-heading)] text-[var(--text-primary)]"
           >
-            3. Quy tắc chơi công bằng &amp; Ứng xử
+            3. Quy tắc chơi công bằng &amp; ứng xử
           </h2>
           <ul className="space-y-1.5 text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed list-disc pl-5">
             <li>
@@ -116,7 +149,7 @@ export default function TermsOfServicePage() {
             id="terms-ip"
             className="font-heading font-bold text-[length:var(--text-step-heading)] text-[var(--text-primary)]"
           >
-            4. Bản quyền &amp; Ghi công tài nguyên bên thứ ba
+            4. Bản quyền &amp; ghi công tài nguyên bên thứ ba
           </h2>
           <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
             Mã nguồn dự án được phát hành theo giấy phép MIT tại{' '}
@@ -147,7 +180,7 @@ export default function TermsOfServicePage() {
               Cobp, MIT).
             </li>
             <li>
-              <strong className="text-[var(--text-primary)]">Biểu tượng &amp; Đồ họa:</strong>{' '}
+              <strong className="text-[var(--text-primary)]">Biểu tượng &amp; đồ họa:</strong>{' '}
               Biểu tượng Lucide (ISC License) cùng logo và ảnh chia sẻ do dự án tự thiết kế.
             </li>
           </ul>
@@ -158,7 +191,7 @@ export default function TermsOfServicePage() {
             id="terms-disclaimer"
             className="font-heading font-bold text-[length:var(--text-step-heading)] text-[var(--text-primary)]"
           >
-            5. Miễn trừ trách nhiệm &amp; Liên hệ
+            5. Miễn trừ trách nhiệm &amp; liên hệ
           </h2>
           <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
             Dịch vụ được cung cấp theo nguyên trạng (&ldquo;as-is&rdquo;) cho mục đích giải trí và
@@ -170,7 +203,7 @@ export default function TermsOfServicePage() {
             {CONTACT_EMAIL ? (
               <a
                 href={`mailto:${CONTACT_EMAIL}`}
-                className="font-medium text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)]"
+                className="font-medium text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] [overflow-wrap:anywhere]"
               >
                 {CONTACT_EMAIL}
               </a>

@@ -3,7 +3,6 @@
 import React from 'react';
 import { SlidersHorizontal, X, Play, RotateCw } from 'lucide-react';
 import { BotDifficulty } from '@/lib/xiangqi-types';
-import { usePerfTier } from '@/lib/perf-tier';
 import { ModeVariantSelector, VariantEloStats } from './ModeVariantSelector';
 import { AggressiveToggle } from './ui/AggressiveToggle';
 import { ModalShell } from './ui/ModalShell';
@@ -62,27 +61,11 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
   onOpenLeaderboard,
   onStartGame,
   colorMode = 'dark',
-  glassSurface = false,
 }) => {
   const isDark = colorMode !== 'light';
-  const perfTier = usePerfTier();
-  const useGlassBlur = glassSurface && perfTier !== 'low';
 
-  const backdropTone = glassSurface
-    ? isDark
-      ? '!bg-black/28'
-      : '!bg-black/18'
-    : '!bg-black/35';
-
-  const panelSurfaceClass = glassSurface
-    ? useGlassBlur
-      ? isDark
-        ? 'bg-[#1B1510]/92 border-[var(--border-interactive)] text-[var(--text-primary)] backdrop-blur-md shadow-[var(--shadow-surface)]'
-        : 'bg-white/92 border-[var(--border-interactive)] text-[var(--text-primary)] backdrop-blur-md shadow-[var(--shadow-surface)]'
-      : isDark
-        ? 'bg-[#1B1510]/96 border-[var(--border-interactive)] text-[var(--text-primary)] shadow-[var(--shadow-surface)]'
-        : 'bg-white/96 border-[var(--border-interactive)] text-[var(--text-primary)] shadow-[var(--shadow-surface)]'
-    : 'bg-[var(--bg-surface)] border-[var(--border-interactive)] text-[var(--text-primary)] shadow-[var(--shadow-surface)]';
+  const panelSurfaceClass =
+    'bg-[var(--bg-surface)] border-[var(--border-interactive)] text-[var(--text-primary)] shadow-[var(--shadow-surface)]';
 
   const dividerClass = 'border-[var(--border-default)]';
 
@@ -97,8 +80,8 @@ export const StartGameMenuModal: React.FC<StartGameMenuModalProps> = React.memo(
       size="md"
       titleId="start-game-title"
       immediateVisible={!isMatchActive}
-      backdropClassName={`select-none ${backdropTone}`}
-      panelClassName={`max-w-[420px] sm:max-w-[440px] max-h-[calc(100dvh-2rem)] rounded-xl border flex flex-col ${panelSurfaceClass}`}
+      backdropClassName="select-none"
+      panelClassName={`max-w-[420px] sm:max-w-[440px] max-h-[calc(100svh-2rem)] rounded-xl border flex flex-col ${panelSurfaceClass}`}
     >
       <div className={`px-4 py-3 border-b ${dividerClass} flex items-center justify-between shrink-0 gap-2`}>
         <div className="flex items-center gap-2.5 min-w-0 flex-1">

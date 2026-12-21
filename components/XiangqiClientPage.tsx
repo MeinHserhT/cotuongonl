@@ -200,22 +200,26 @@ export function XiangqiClientPage() {
   const scrollToBoard = useCallback(() => {
     setTimeout(() => {
       if (typeof window === 'undefined') return;
+      const reduceMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const behavior: ScrollBehavior = reduceMotion ? 'auto' : 'smooth';
       const stage = boardStageRef.current;
       if (stage) {
         const rect = stage.getBoundingClientRect();
         if (rect.top >= 0 && rect.bottom <= window.innerHeight) {
           if (window.scrollY > 0) {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior });
           }
           return;
         }
         if (window.scrollY > 0) {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          window.scrollTo({ top: 0, behavior });
           return;
         }
-        stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        stage.scrollIntoView({ behavior, block: 'nearest' });
       } else if (window.scrollY > 0) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior });
       }
     }, 60);
   }, []);
@@ -453,6 +457,7 @@ export function XiangqiClientPage() {
     total: 0
   });
   const [reviewSummary, setReviewSummary] = useState<GameReviewSummary | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const [liveEvalCp, setLiveEvalCp] = useState<number | null>(null);
   const [isLiveEvalLoading, setIsLiveEvalLoading] = useState<boolean>(false);
   const reviewAbortRef = useRef<AbortController | null>(null);
@@ -466,6 +471,7 @@ export function XiangqiClientPage() {
     setIsReviewing(false);
     setReviewProgress({ completed: 0, total: 0 });
     setReviewSummary(null);
+    setReviewError(null);
     setLiveEvalCp(null);
     setIsLiveEvalLoading(false);
   }, []);
@@ -654,6 +660,7 @@ export function XiangqiClientPage() {
     setIsReviewOpen(true);
     setIsReviewing(true);
     setReviewSummary(null);
+    setReviewError(null);
     setReviewProgress({ completed: 0, total: movesSnapshot.length });
 
     void reviewGameAsync({
@@ -670,11 +677,14 @@ export function XiangqiClientPage() {
         if (controller.signal.aborted) return;
         if (summary) {
           setReviewSummary(summary);
+        } else {
+          setReviewError('Không thể phân tích ván đấu này. Vui lòng thử lại.');
         }
         setIsReviewing(false);
       })
       .catch(() => {
         if (controller.signal.aborted) return;
+        setReviewError('Bộ máy phân tích AI tạm gặp sự cố. Vui lòng thử lại.');
         setIsReviewing(false);
       });
   }, [
@@ -842,7 +852,7 @@ export function XiangqiClientPage() {
       setIsGameOver(true);
       audioRef.current?.playDefeat();
       setModalData({
-        title: 'Đầu Hàng',
+        title: 'Đầu hàng',
         desc: `Bên ${gameTurn === 'r' ? 'Đỏ' : 'Đen'} đã xin hàng.`,
         resultType: 'defeat'
       });
@@ -1143,7 +1153,7 @@ export function XiangqiClientPage() {
       id="top"
       suppressHydrationWarning
       onPointerDown={handlePondPointerDown}
-      className="relative isolate min-h-screen min-h-[100dvh] flex flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] xq-page-shell sm:p-4 select-none overflow-x-clip font-sans transition-[background-color,color] duration-200 ease-[var(--ease-out-smooth)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+      className="relative isolate min-h-[100svh] flex flex-col pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] xq-page-shell sm:p-4 select-none overflow-x-clip font-sans transition-[background-color,color] duration-200 ease-[var(--ease-out-smooth)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
     >
       <a
         href="#main-content"
@@ -1218,6 +1228,7 @@ export function XiangqiClientPage() {
         isReviewing={isReviewing}
         reviewProgress={reviewProgress}
         reviewSummary={reviewSummary}
+        reviewError={reviewError}
         activeReviewPly={activeReviewPly}
         onSelectReviewPly={handleSelectReviewPly}
         onCloseReview={handleCloseReview}

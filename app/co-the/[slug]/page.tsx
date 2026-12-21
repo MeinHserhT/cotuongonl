@@ -9,7 +9,13 @@ import {
   fenToBoard,
   type PuzzleDifficulty,
 } from '@/lib/xiangqi-puzzles';
-import { SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
+import {
+  OG_IMAGE_PATH,
+  OG_IMAGE_URL,
+  SITE_NAME,
+  SITE_URL,
+  truncateMetaDescription,
+} from '@/lib/site-config';
 
 export const dynamicParams = false;
 
@@ -35,8 +41,11 @@ export async function generateMetadata({
   }
 
   const difficultyLabel = DIFFICULTY_LABELS[puzzle.difficulty];
-  const title = `${puzzle.title} - Cờ Thế ${puzzle.movesToMate} Nước Chiếu Bí`;
-  const description = `Giải thế cờ tướng ${puzzle.title} (${puzzle.category}, độ khó ${difficultyLabel}, ${puzzle.movesToMate} nước chiếu bí). ${puzzle.hintText}`;
+  const title = `${puzzle.title} - Cờ Thế ${puzzle.movesToMate} Nước`;
+  const description = truncateMetaDescription(
+    `Giải thế cờ tướng ${puzzle.title} (${puzzle.category}, độ khó ${difficultyLabel}, ${puzzle.movesToMate} nước chiếu bí). ${puzzle.hintText}`,
+    158
+  );
 
   return {
     title,
@@ -48,6 +57,8 @@ export async function generateMetadata({
       title,
       description,
       url: `${SITE_URL}/co-the/${slug}`,
+      siteName: SITE_NAME,
+      locale: 'vi_VN',
       type: 'article',
       images: [{ url: OG_IMAGE_PATH, width: 1200, height: 630, alt: title }],
     },
@@ -126,10 +137,7 @@ export default async function CoTheDetailPage({
         educationalLevel: difficultyLabel,
         learningResourceType: 'Interactive Puzzle',
         about: puzzle.category,
-        provider: {
-          '@type': 'Organization',
-          name: 'Cờ Tướng - Xiangqi Master',
-        },
+        provider: { '@id': `${SITE_URL}/#organization` },
       },
     ],
   };
@@ -159,7 +167,7 @@ export default async function CoTheDetailPage({
               href="/co-the"
               className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease shrink-0"
             >
-              ← Danh sách cờ thế
+              ← Danh sách Cờ Thế
             </Link>
           </div>
 
@@ -185,8 +193,8 @@ export default async function CoTheDetailPage({
           <InteractiveTrainerBoard
             mode="puzzle"
             itemId={puzzle.id}
-            title={puzzle.title}
-            subtitle={`${puzzle.category} · ${difficultyLabel} · ${puzzle.movesToMate} nước chiếu bí`}
+            title={`Giải thế cờ (${puzzle.movesToMate} nước chiếu bí)`}
+            subtitle={`${puzzle.category} · ${difficultyLabel} · ${sideLabel}`}
             initialBoard={fenToBoard(puzzle.fen)}
             playerSide={puzzle.sideToMove}
             solution={puzzle.solution}
@@ -206,12 +214,26 @@ export default async function CoTheDetailPage({
               >
                 Các thế cờ liên quan
               </h2>
-              <Link
-                href="/co-the"
-                className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
-              >
-                Xem tất cả {XIANGQI_PUZZLES.length} thế cờ
-              </Link>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                <Link
+                  href="/khai-cuoc"
+                  className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  Học 12 khai cuộc
+                </Link>
+                <Link
+                  href="/luat-choi"
+                  className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  Ôn luật Cờ Tướng
+                </Link>
+                <Link
+                  href="/co-the"
+                  className="min-h-[44px] inline-flex items-center text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                >
+                  Xem tất cả {XIANGQI_PUZZLES.length} thế cờ
+                </Link>
+              </div>
             </div>
 
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">

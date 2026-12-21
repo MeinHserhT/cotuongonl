@@ -51,7 +51,7 @@ export function attachWebSocketUpgrade({
     const originHeader = req.headers.origin;
     const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : null;
     const forwardedHostHeader =
-      process.env.TRUST_PROXY === '1'
+      process.env.TRUST_PROXY === '1' && process.env.TRUST_FORWARDED_HOST === '1'
         ? extractTrustedForwardedHost(req.headers['x-forwarded-host'])
         : null;
     const allowMissingOrigin = dev || process.env.ALLOW_MISSING_ORIGIN === '1';

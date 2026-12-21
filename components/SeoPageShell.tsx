@@ -66,7 +66,7 @@ export function SeoPageShell({
   return (
     <div
       id="top"
-      className="min-h-screen min-h-[100dvh] flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] font-sans"
+      className="min-h-[100svh] flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] font-sans"
     >
       <a
         href="#main-content"
@@ -118,7 +118,7 @@ export function SeoPageShell({
 
             <Link
               href={playHref}
-              className="ml-1 min-h-[44px] px-4 inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold whitespace-nowrap active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              className="ml-1 min-h-[44px] px-4 inline-flex items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--bg-surface-active)] hover:bg-[var(--accent)] text-[var(--text-accent)] hover:text-[var(--text-inverse)] font-semibold whitespace-nowrap active:scale-[var(--press-scale)] transition-[background-color,color,border-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
               {playLabel}
             </Link>

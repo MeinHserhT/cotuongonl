@@ -103,18 +103,19 @@ export const CreateRoomTab: React.FC<CreateRoomTabProps> = ({
         />
       </label>
 
-      <button
-        type="button"
-        onClick={onCreate}
-        className="ui-ease w-full min-h-[46px] py-2.5 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-2"
-      >
-        <Swords className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span className="tabular-nums">
-          {selectedVariant === 'jieqi'
-            ? 'Tạo phòng Cờ Úp (15 phút, 60s/nước)'
-            : 'Tạo phòng Cờ Ngửa (15 phút, 60s/nước)'}
-        </span>
-      </button>
+      <div className="space-y-1.5">
+        <button
+          type="button"
+          onClick={onCreate}
+          className="ui-ease w-full min-h-[46px] py-2.5 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm whitespace-nowrap transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-2"
+        >
+          <Swords className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{selectedVariant === 'jieqi' ? 'Tạo phòng Cờ Úp' : 'Tạo phòng Cờ Ngửa'}</span>
+        </button>
+        <p className="text-[13px] text-center text-[var(--text-muted)] tabular-nums">
+          Thời gian chuẩn: 15 phút mỗi bên · 60 giây/nước
+        </p>
+      </div>
     </div>
   );
 };

@@ -2,16 +2,14 @@ import type { Metadata } from 'next';
 import { SeoPageShell } from '@/components/SeoPageShell';
 import { PuzzleCatalogClient } from '@/components/PuzzleCatalogClient';
 import { XIANGQI_PUZZLES } from '@/lib/xiangqi-puzzles';
-import { SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
+import { SITE_NAME, SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
 
-const pageTitle = 'Cờ Thế Cờ Tướng - Giải Đố Sát Chiêu Hàng Ngày | Xiangqi Master';
+const pageTitle = 'Cờ Thế Cờ Tướng - Giải Đố Sát Chiêu';
 const pageDescription =
-  'Tuyển tập 20 thế cờ tướng sát chiêu kinh điển từ 1 đến 3 nước chiếu bí. Luyện giải cờ thế hàng ngày, tích chuỗi ngày và rèn luyện tư duy chiến thuật trực tiếp trên bàn cờ tương tác.';
+  'Tuyển tập 20 thế cờ tướng sát chiêu từ 1 đến 3 nước chiếu bí. Luyện giải cờ thế hàng ngày, tích chuỗi và rèn tư duy chiến thuật trực tuyến.';
 
 export const metadata: Metadata = {
-  title: {
-    absolute: pageTitle,
-  },
+  title: pageTitle,
   description: pageDescription,
   alternates: {
     canonical: '/co-the',
@@ -20,6 +18,8 @@ export const metadata: Metadata = {
     title: pageTitle,
     description: pageDescription,
     url: `${SITE_URL}/co-the`,
+    siteName: SITE_NAME,
+    locale: 'vi_VN',
     type: 'website',
     images: [{ url: OG_IMAGE_PATH, width: 1200, height: 630, alt: pageTitle }],
   },
@@ -54,7 +54,17 @@ export default function CoTheIndexPage() {
         url: `${SITE_URL}/co-the`,
         image: OG_IMAGE_URL,
         inLanguage: 'vi-VN',
-        numberOfItems: XIANGQI_PUZZLES.length,
+        isPartOf: { '@id': `${SITE_URL}/#website` },
+        mainEntity: {
+          '@type': 'ItemList',
+          numberOfItems: XIANGQI_PUZZLES.length,
+          itemListElement: XIANGQI_PUZZLES.map((puzzle, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            name: puzzle.title,
+            url: `${SITE_URL}/co-the/${puzzle.slug}`,
+          })),
+        },
       },
     ],
   };
@@ -72,8 +82,8 @@ export default function CoTheIndexPage() {
 
       <div className="space-y-10">
         <header className="space-y-4">
-          <h1 className="font-heading font-bold text-[length:var(--text-step-display)] tracking-[-0.025em] leading-[1.18] text-[var(--text-primary)] max-w-3xl">
-            Cờ Thế Cờ Tướng · Giải Đố Sát Chiêu Hàng Ngày
+          <h1 className="font-heading font-bold text-[length:var(--text-step-display)] tracking-[-0.025em] leading-[1.18] text-[var(--text-primary)] max-w-4xl">
+            Cờ Thế: luyện sát chiêu hàng ngày
           </h1>
           <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
             Rèn luyện khả năng tính toán sát cục qua tuyển tập {XIANGQI_PUZZLES.length} thế cờ

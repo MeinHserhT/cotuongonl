@@ -7,11 +7,17 @@ import {
   STANDARD_SPECIAL_RULES,
   JIEQI_RULES,
 } from '@/lib/xiangqi-rules-content';
-import { SITE_URL, OG_IMAGE_PATH, OG_IMAGE_URL } from '@/lib/site-config';
+import {
+  CONTENT_LAST_MODIFIED_ISO,
+  OG_IMAGE_PATH,
+  OG_IMAGE_URL,
+  SITE_NAME,
+  SITE_URL,
+} from '@/lib/site-config';
 
-const pageTitle = 'Hướng Dẫn Luật Chơi Cờ Tướng & Cờ Úp Chuẩn Chi Tiết';
+const pageTitle = 'Luật Chơi Cờ Tướng & Cờ Úp Chuẩn';
 const pageDescription =
-  'Tổng hợp đầy đủ luật chơi Cờ Tướng (Xiangqi) và Cờ Úp (Jieqi): cách đi 7 loại quân cờ, luật cản chân mã, mắt tượng, lộ mặt tướng, khốn bí, trường chiếu 3 lần và luật lật quân Cờ Úp.';
+  'Luật chơi Cờ Tướng (Xiangqi) và Cờ Úp (Jieqi) đầy đủ: cách đi 7 quân, cản chân mã, mắt tượng, lộ mặt tướng, trường chiếu 3 lần và luật lật quân.';
 
 export const metadata: Metadata = {
   title: pageTitle,
@@ -23,6 +29,8 @@ export const metadata: Metadata = {
     title: pageTitle,
     description: pageDescription,
     url: `${SITE_URL}/luat-choi`,
+    siteName: SITE_NAME,
+    locale: 'vi_VN',
     type: 'article',
     images: [{ url: OG_IMAGE_PATH, width: 1200, height: 630, alt: pageTitle }],
   },
@@ -49,9 +57,13 @@ const jsonLd = {
       headline: pageTitle,
       description: pageDescription,
       url: `${SITE_URL}/luat-choi`,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': `${SITE_URL}/luat-choi` },
       image: OG_IMAGE_URL,
+      datePublished: CONTENT_LAST_MODIFIED_ISO,
+      dateModified: CONTENT_LAST_MODIFIED_ISO,
       inLanguage: 'vi-VN',
-      author: { '@type': 'Organization', name: 'Cờ Tướng - Xiangqi Master' },
+      author: { '@id': `${SITE_URL}/#organization` },
+      publisher: { '@id': `${SITE_URL}/#organization` },
     },
   ],
 };
@@ -165,7 +177,7 @@ export default function LuatChoiPage() {
                 <h3 className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-accent)]">
                   {rule.title}
                 </h3>
-                <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed">
+                <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
                   {rule.summary}
                 </p>
               </div>

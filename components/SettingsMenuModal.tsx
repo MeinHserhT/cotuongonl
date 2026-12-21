@@ -115,7 +115,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
         </button>
       </div>
 
-      <div className="px-4 py-1 divide-y divide-[var(--border-default)] max-h-[80dvh] overflow-y-auto overscroll-contain">
+      <div className="px-4 py-1 divide-y divide-[var(--border-default)] max-h-[80svh] overflow-y-auto overscroll-contain">
         <section className="py-3.5 space-y-3" aria-labelledby="settings-section-display">
           <h3
             id="settings-section-display"
@@ -159,7 +159,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
 
             {onToggleShowEvalBar && (
               <div className="py-1 space-y-1">
-                <div className="flex items-center justify-between gap-3 min-h-[40px]">
+                <div className="flex items-center justify-between gap-3 min-h-[44px]">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <BarChart3 className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
                     <span className="text-sm font-medium text-[var(--text-primary)]">
@@ -174,7 +174,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                     size="sm"
                   />
                 </div>
-                <p className="pl-6.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                <p className="pl-6.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
                   Chỉ bật khi chơi với Máy / 2 người; luôn khóa trong lúc đang đấu Online.
                 </p>
               </div>
@@ -306,7 +306,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
             id="settings-section-docs"
             className="text-[13px] font-semibold text-[var(--text-secondary)] mb-1"
           >
-            Tài liệu &amp; Pháp lý
+            Tài liệu &amp; pháp lý
           </h3>
 
           <div className="space-y-1">

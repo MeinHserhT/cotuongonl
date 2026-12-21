@@ -246,7 +246,7 @@ export function OnlineLobbyModal({
       onClose={onClose}
       size="xl"
       titleId="online-lobby-title"
-      panelClassName="rounded-xl border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-surface)] flex flex-col max-h-[90dvh] overscroll-contain"
+      panelClassName="rounded-xl border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-surface)] flex flex-col max-h-[90svh] overscroll-contain"
     >
       <div className="px-4 sm:px-5 py-3 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between shrink-0 gap-2">
         <h2

@@ -43,7 +43,7 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
         <span className="text-[13px] font-semibold text-[var(--text-secondary)]">
           Mã phòng của bạn
         </span>
-        <div className="text-3xl sm:text-4xl tabular-nums font-bold tracking-[0.2em] text-[var(--text-accent)]">
+        <div className="text-3xl sm:text-4xl font-mono font-bold tracking-[0.2em] text-[var(--text-accent)]">
           {roomCode}
         </div>
 
@@ -51,24 +51,24 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
           <button
             type="button"
             onClick={() => onCopyCode(roomCode)}
-            className="ui-ease flex-1 min-h-[44px] py-2 px-3 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-semibold transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5"
+            className="ui-ease flex-1 min-h-[44px] py-2 px-3 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-semibold whitespace-nowrap transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5"
           >
             {copiedCode ? (
-              <Check className="xq-pop w-4 h-4 text-[var(--text-success)]" aria-hidden="true" />
+              <Check className="xq-pop w-4 h-4 text-[var(--text-success)] shrink-0" aria-hidden="true" />
             ) : (
-              <Copy className="w-4 h-4" aria-hidden="true" />
+              <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
             )}
             <span>{copiedCode ? 'Đã sao chép' : 'Sao chép mã'}</span>
           </button>
           <button
             type="button"
             onClick={() => onCopyLink(roomCode)}
-            className="ui-ease flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5"
+            className="ui-ease flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold whitespace-nowrap transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5"
           >
             {copiedLink ? (
-              <Check className="xq-pop w-4 h-4" aria-hidden="true" />
+              <Check className="xq-pop w-4 h-4 shrink-0" aria-hidden="true" />
             ) : (
-              <Share2 className="w-4 h-4" aria-hidden="true" />
+              <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             )}
             <span>{copiedLink ? 'Đã chép link' : 'Gửi link mời'}</span>
           </button>
@@ -92,7 +92,7 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
       <button
         type="button"
         onClick={onLeaveRoom}
-        className="ui-ease min-h-[44px] py-2 px-6 rounded-lg border border-[var(--text-danger-strong)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-danger)] text-sm font-semibold transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+        className="ui-ease min-h-[44px] py-2 px-6 rounded-lg border border-[var(--text-danger-strong)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-danger)] text-sm font-semibold whitespace-nowrap transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
       >
         Hủy phòng chờ
       </button>
