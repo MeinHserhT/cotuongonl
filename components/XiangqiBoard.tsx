@@ -132,7 +132,7 @@ const BOARD_SVG_THEMES: Record<BoardTheme, BoardSvgThemeTokens> = {
 };
 
 const PIECE_BG_GRADIENTS: Record<BoardTheme, string> = {
-  imperial: 'radial-gradient(circle at 32% 28%, #ffffff 0%, #ffffff 75%, #f8fafc 92%, #f1f5f9 100%)',
+  imperial: 'radial-gradient(circle at 32% 28%, #ffffff 0%, #fffdf9 75%, #f6efe4 92%, #ede2d0 100%)',
   zen: 'radial-gradient(circle at 32% 28%, #ffffff 0%, #faf8f5 75%, #ece5d8 92%, #e2d9c8 100%)',
   marble: 'radial-gradient(circle at 32% 28%, #ffffff 0%, #f4fbf8 75%, #dceee7 92%, #c6e2d8 100%)',
   lacquer: 'radial-gradient(circle at 32% 28%, #FFFDF7 0%, #FFFDF7 68%, #FDE68A 90%, #F59E0B 100%)'
@@ -521,7 +521,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
       {/* Top File Coordinates (1..9 from opponent perspective) */}
       <div
         aria-hidden="true"
-        className={`grid grid-cols-9 w-full text-center tabular-nums font-bold text-[10px] sm:text-[11px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
+        className={`grid grid-cols-9 w-full text-center tabular-nums font-bold text-[11px] sm:text-[12px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
       >
         {TOP_FILE_NUMBERS.map((num) => (
           <span key={`top-file-${num}`}>{num}</span>
@@ -569,91 +569,133 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                   : `Ô trống, hàng ${rankNumber}, cột ${fileNumber}${emptyValidMove ? ', nước đi hợp lệ' : ''}`;
 
                 return (
-                  <button
+                  <div
                     key={`cell-${r}-${c}`}
-                    ref={(el) => {
-                      cellRefs.current[dr][dc] = el;
-                    }}
-                    type="button"
                     role="gridcell"
-                    tabIndex={isRovingFocus ? 0 : -1}
-                    aria-label={cellAriaLabel}
                     aria-selected={isSelected}
-                    aria-disabled={disabled || undefined}
-                    onFocus={() =>
-                      setFocusedCell((prev) =>
-                        prev.dr === dr && prev.dc === dc ? prev : { dr, dc }
-                      )
-                    }
-                    onKeyDown={(e) => handleCellKeyDown(e, dr, dc)}
-                    onClick={() => {
-                      if (disabled || animatingPiece) return;
-                      if (emptyValidMove) {
-                        onExecuteMove(emptyValidMove);
-                        return;
-                      }
-                      onSquareClick(r, c);
-                    }}
-                    className="relative w-full h-full min-w-0 min-h-0 flex items-center justify-center bg-transparent border-0 p-0 group touch-manipulation focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] focus-visible:-outline-offset-2 rounded-sm"
+                    className="relative w-full h-full min-w-0 min-h-0 flex items-center justify-center"
                   >
-                    {/* Selected square indicator */}
-                    {isSelected && (
-                      <div className="absolute w-[90%] h-[90%] rounded-full border-2 border-[#F59E0B] bg-[#F59E0B]/20 ring-2 ring-[#FDE68A] pointer-events-none z-30" />
-                    )}
+                    <button
+                      ref={(el) => {
+                        cellRefs.current[dr][dc] = el;
+                      }}
+                      type="button"
+                      tabIndex={isRovingFocus ? 0 : -1}
+                      aria-label={cellAriaLabel}
+                      aria-pressed={isSelected || undefined}
+                      aria-disabled={disabled || undefined}
+                      onFocus={() =>
+                        setFocusedCell((prev) =>
+                          prev.dr === dr && prev.dc === dc ? prev : { dr, dc }
+                        )
+                      }
+                      onKeyDown={(e) => handleCellKeyDown(e, dr, dc)}
+                      onClick={() => {
+                        if (disabled || animatingPiece) return;
+                        if (emptyValidMove) {
+                          onExecuteMove(emptyValidMove);
+                          return;
+                        }
+                        onSquareClick(r, c);
+                      }}
+                      className="relative w-full h-full min-w-0 min-h-0 flex items-center justify-center bg-transparent border-0 p-0 group touch-manipulation focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] focus-visible:-outline-offset-2 rounded-sm"
+                    >
+                      {/* Selected square indicator */}
+                      {isSelected && (
+                        <div className="absolute w-[90%] h-[90%] rounded-full border-2 border-[#F59E0B] bg-[#F59E0B]/20 ring-2 ring-[#FDE68A] pointer-events-none z-30" />
+                      )}
 
-                    {/* Last move: Origin square */}
-                    {isLastMoveFrom && !isSelected && (
-                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-15">
-                        <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#F59E0B]/25 border-2 border-dashed border-[#F59E0B] flex items-center justify-center">
-                          <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#F59E0B]" />
+                      {/* Last move: Origin square */}
+                      {isLastMoveFrom && !isSelected && (
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-15">
+                          <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#F59E0B]/25 border-2 border-dashed border-[#F59E0B] flex items-center justify-center">
+                            <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#F59E0B]" />
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    {/* Last move: Destination square */}
-                    {isLastMoveTo && !isSelected && (
-                      <>
-                        <div className="absolute w-[90%] h-[90%] rounded-full border-2 border-[#F59E0B] bg-[#F59E0B]/15 ring-2 ring-[#FDE68A]/70 pointer-events-none z-25" />
-                        <div className="absolute top-[4%] right-[4%] w-2.5 h-2.5 rounded-full bg-[#F59E0B] border border-[#120E0A] pointer-events-none z-30" />
-                      </>
-                    )}
+                      {/* Last move: Destination square */}
+                      {isLastMoveTo && !isSelected && (
+                        <>
+                          <div className="absolute w-[90%] h-[90%] rounded-full border-2 border-[#F59E0B] bg-[#F59E0B]/15 ring-2 ring-[#FDE68A]/70 pointer-events-none z-25" />
+                          <div className="absolute top-[4%] right-[4%] w-2.5 h-2.5 rounded-full bg-[#F59E0B] border border-[#120E0A] pointer-events-none z-30" />
+                        </>
+                      )}
 
-                    {/* Valid move dot on empty square (WCAG 1.4.11 >= 7:1 ring contrast) */}
-                    {emptyValidMove && !pieceCode && (
-                      <span
-                        aria-hidden="true"
-                        className="block w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#34D399] border-2 border-[#120E0A] shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform duration-150 ease-[var(--ease-out-smooth)] [@media(hover:hover)]:group-hover:scale-125 group-active:scale-110 pointer-events-none z-30"
-                      />
-                    )}
+                      {/* Valid move dot on empty square (WCAG 1.4.11 >= 7:1 ring contrast) */}
+                      {emptyValidMove && !pieceCode && (
+                        <span
+                          aria-hidden="true"
+                          className="block w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#34D399] border-2 border-[#120E0A] shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform duration-150 ease-[var(--ease-out-smooth)] [@media(hover:hover)]:group-hover:scale-125 group-active:scale-110 pointer-events-none z-30"
+                        />
+                      )}
 
-                    {/* Chess piece rendering */}
-                    {pieceCode && !isAnimatingThisPiece && (() => {
-                      const piece = PIECES[pieceCode];
-                      if (!piece) return null;
-                      const isRed = piece.color === 'r';
-                      const isKing = piece.type === 'k';
-                      const isHidden = isHiddenPieceCode(pieceCode);
-                      const isJustRevealed = justRevealedSquare?.r === r && justRevealedSquare?.c === c;
+                      {/* Chess piece rendering */}
+                      {pieceCode && !isAnimatingThisPiece && (() => {
+                        const piece = PIECES[pieceCode];
+                        if (!piece) return null;
+                        const isRed = piece.color === 'r';
+                        const isKing = piece.type === 'k';
+                        const isHidden = isHiddenPieceCode(pieceCode);
+                        const isJustRevealed = justRevealedSquare?.r === r && justRevealedSquare?.c === c;
 
-                      if (isHidden) {
+                        if (isHidden) {
+                          return (
+                            <div
+                              className={`piece relative w-[86.4%] h-[86.4%] rounded-full flex items-center justify-center select-none border-2 transition-transform duration-150 ease-[var(--ease-out-smooth)] ${
+                                isSelected ? 'scale-110 shadow-2xl ring-2 ring-[#F59E0B]' : '[@media(hover:hover)]:group-hover:scale-105'
+                              } ${
+                                isRed
+                                  ? 'bg-[#7F1D1D] border-[#F59E0B] text-[#FDE68A]'
+                                  : 'bg-[#2C221A] border-[#A89279] text-[#F5EAD6]'
+                              }`}
+                              style={HIDDEN_PIECE_STYLE}
+                            >
+                              <div
+                                className={`absolute inset-[3px] rounded-full pointer-events-none ${
+                                  isRed
+                                    ? 'border-2 border-dashed border-[#F59E0B]'
+                                    : 'border border-solid border-[#A89279]'
+                                }`}
+                              />
+
+                              {isCapturable && (
+                                <div className="absolute -inset-1 rounded-full border-2 border-[#DC2626] bg-[#DC2626]/20 ring-2 ring-[#FCA5A5] pointer-events-none flex items-center justify-center z-40">
+                                  <div className="w-[84%] h-[84%] rounded-full border border-dashed border-[#FCA5A5] pointer-events-none" />
+                                </div>
+                              )}
+                            </div>
+                          );
+                        }
+
+                        const glyphStyle = isKing
+                          ? isRed
+                            ? PIECE_GLYPH_STYLES.kingRed
+                            : PIECE_GLYPH_STYLES.kingBlack
+                          : isRed
+                          ? PIECE_GLYPH_STYLES.normalRed
+                          : PIECE_GLYPH_STYLES.normalBlack;
+
                         return (
                           <div
                             className={`piece relative w-[86.4%] h-[86.4%] rounded-full flex items-center justify-center select-none border-2 transition-transform duration-150 ease-[var(--ease-out-smooth)] ${
-                              isSelected ? 'scale-110 shadow-2xl ring-2 ring-[#F59E0B]' : '[@media(hover:hover)]:group-hover:scale-105'
+                              isSelected ? 'scale-110 shadow-2xl' : '[@media(hover:hover)]:group-hover:scale-105'
+                            } ${isKing ? 'piece-king' : ''} ${
+                              isCheckedKing ? 'piece-king-in-check' : ''
                             } ${
-                              isRed
-                                ? 'bg-[#7F1D1D] border-[#F59E0B] text-[#FDE68A]'
-                                : 'bg-[#1E293B] border-[#94A3B8] text-[#E2E8F0]'
-                            }`}
-                            style={HIDDEN_PIECE_STYLE}
+                              isJustRevealed ? 'ring-3 ring-[#F59E0B] shadow-[0_0_14px_rgba(245,158,11,0.7)]' : ''
+                            } ${pieceBorderClass} ${isRed ? redPieceTextClass : 'text-[#1C130D]'}`}
+                            style={pieceSurfaceStyle}
                           >
-                            <div
-                              className={`absolute inset-[3px] rounded-full pointer-events-none ${
-                                isRed
-                                  ? 'border-2 border-dashed border-[#F59E0B]'
-                                  : 'border border-solid border-[#94A3B8]'
-                              }`}
-                            />
+                            <div className="absolute inset-[2px] sm:inset-[3px] rounded-full border border-[#a89279]/50 pointer-events-none" />
+
+                            <span
+                              aria-hidden="true"
+                              className="font-piece font-bold select-none pointer-events-none text-[clamp(15px,4.5vw,28px)] sm:text-[24px] md:text-[28px] tracking-tight leading-none"
+                              style={glyphStyle}
+                            >
+                              {piece.nameCn}
+                            </span>
 
                             {isCapturable && (
                               <div className="absolute -inset-1 rounded-full border-2 border-[#DC2626] bg-[#DC2626]/20 ring-2 ring-[#FCA5A5] pointer-events-none flex items-center justify-center z-40">
@@ -662,46 +704,9 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                             )}
                           </div>
                         );
-                      }
-
-                      const glyphStyle = isKing
-                        ? isRed
-                          ? PIECE_GLYPH_STYLES.kingRed
-                          : PIECE_GLYPH_STYLES.kingBlack
-                        : isRed
-                        ? PIECE_GLYPH_STYLES.normalRed
-                        : PIECE_GLYPH_STYLES.normalBlack;
-
-                      return (
-                        <div
-                          className={`piece relative w-[86.4%] h-[86.4%] rounded-full flex items-center justify-center select-none border-2 transition-transform duration-150 ease-[var(--ease-out-smooth)] ${
-                            isSelected ? 'scale-110 shadow-2xl' : '[@media(hover:hover)]:group-hover:scale-105'
-                          } ${isKing ? 'piece-king' : ''} ${
-                            isCheckedKing ? 'piece-king-in-check' : ''
-                          } ${
-                            isJustRevealed ? 'ring-3 ring-[#F59E0B] shadow-[0_0_14px_rgba(245,158,11,0.7)]' : ''
-                          } ${pieceBorderClass} ${isRed ? redPieceTextClass : 'text-[#0F172A]'}`}
-                          style={pieceSurfaceStyle}
-                        >
-                          <div className="absolute inset-[2px] sm:inset-[3px] rounded-full border border-slate-400/50 pointer-events-none" />
-
-                          <span
-                            aria-hidden="true"
-                            className="font-piece font-bold select-none pointer-events-none text-[clamp(15px,4.5vw,28px)] sm:text-[24px] md:text-[28px] tracking-tight leading-none"
-                            style={glyphStyle}
-                          >
-                            {piece.nameCn}
-                          </span>
-
-                          {isCapturable && (
-                            <div className="absolute -inset-1 rounded-full border-2 border-[#DC2626] bg-[#DC2626]/20 ring-2 ring-[#FCA5A5] pointer-events-none flex items-center justify-center z-40">
-                              <div className="w-[84%] h-[84%] rounded-full border border-dashed border-[#FCA5A5] pointer-events-none" />
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
-                  </button>
+                      })()}
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -806,7 +811,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                   className={`piece-flying absolute z-50 pointer-events-none w-[9.6%] h-[8.64%] rounded-full flex items-center justify-center select-none border-2 ${
                     isRed
                       ? 'bg-[#7F1D1D] border-[#F59E0B] text-[#FDE68A]'
-                      : 'bg-[#1E293B] border-[#94A3B8] text-[#E2E8F0]'
+                      : 'bg-[#2C221A] border-[#A89279] text-[#F5EAD6]'
                   }`}
                   style={{
                     left: `${initPt.pctX}%`,
@@ -820,7 +825,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                     className={`absolute inset-[3px] rounded-full pointer-events-none ${
                       isRed
                         ? 'border-2 border-dashed border-[#F59E0B]'
-                        : 'border border-solid border-[#94A3B8]'
+                        : 'border border-solid border-[#A89279]'
                     }`}
                   />
                 </div>
@@ -841,7 +846,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                 ref={animatingPieceRef}
                 className={`piece-flying absolute z-50 pointer-events-none w-[9.6%] h-[8.64%] rounded-full flex items-center justify-center select-none border-2 ${
                   isAnimKing ? 'piece-king' : ''
-                } ${pieceBorderClass} ${isRed ? redPieceTextClass : 'text-[#0F172A]'}`}
+                } ${pieceBorderClass} ${isRed ? redPieceTextClass : 'text-[#1C130D]'}`}
                 style={{
                   left: `${initPt.pctX}%`,
                   top: `${initPt.pctY}%`,
@@ -851,7 +856,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
                   boxShadow: '0 6px 16px rgba(0,0,0,0.45), inset 0 2px 4px #ffffff'
                 }}
               >
-                <div className="absolute inset-[2px] sm:inset-[3px] rounded-full border border-slate-400/50 pointer-events-none" />
+                <div className="absolute inset-[2px] sm:inset-[3px] rounded-full border border-[#a89279]/50 pointer-events-none" />
                 <span
                   aria-hidden="true"
                   className="font-piece font-bold select-none pointer-events-none text-[clamp(15px,4.5vw,28px)] sm:text-[24px] md:text-[28px] tracking-tight leading-none"
@@ -904,7 +909,7 @@ export const XiangqiBoard: React.FC<XiangqiBoardProps> = React.memo(({
       {/* Bottom File Coordinates (9..1 from bottom player perspective) */}
       <div
         aria-hidden="true"
-        className={`grid grid-cols-9 w-full text-center tabular-nums font-bold text-[10px] sm:text-[11px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
+        className={`grid grid-cols-9 w-full text-center tabular-nums font-bold text-[11px] sm:text-[12px] leading-none py-0.5 shrink-0 ${coordTextClass}`}
       >
         {BOTTOM_FILE_NUMBERS.map((num) => (
           <span key={`bottom-file-${num}`}>{num}</span>

@@ -33,7 +33,7 @@ export const BoardSideTray = React.memo(function BoardSideTray({
     : isMarble
     ? 'border-[#0F766E]/45 bg-[var(--bg-surface)]'
     : isLacquer
-    ? 'border-[#B45309] bg-[#2B0908]'
+    ? 'border-[#B45309]/60 bg-[#FAF2E8]'
     : 'border-[var(--border-default)] bg-[var(--bg-surface)]';
 
   return (
@@ -60,7 +60,7 @@ export const BoardSideTray = React.memo(function BoardSideTray({
       {pieces.length > 0 && (
         <div
           className={`pl-2 ml-1 border-l shrink-0 text-[13px] tabular-nums font-bold ${
-            isLacquer
+            isLacquer && isDark
               ? 'border-[#B45309] text-[#FDE68A]'
               : 'border-[var(--border-default)] text-[var(--text-accent)]'
           }`}

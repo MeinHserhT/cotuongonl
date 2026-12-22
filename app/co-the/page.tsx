@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { SeoPageShell } from '@/components/SeoPageShell';
 import { PuzzleCatalogClient } from '@/components/PuzzleCatalogClient';
@@ -73,7 +74,7 @@ export default function CoTheIndexPage() {
     <SeoPageShell
       breadcrumbs={[{ label: 'Trang chủ', href: '/' }, { label: 'Cờ Thế' }]}
       playHref="/"
-      playLabel="Chơi ngay"
+      playLabel="Vào bàn cờ"
     >
       <script
         type="application/ld+json"
@@ -92,7 +93,15 @@ export default function CoTheIndexPage() {
           </p>
         </header>
 
-        <PuzzleCatalogClient puzzles={XIANGQI_PUZZLES} />
+        <Suspense
+          fallback={
+            <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 text-[length:var(--text-step-sm)] text-[var(--text-muted)]">
+              Đang tải danh sách thế cờ…
+            </div>
+          }
+        >
+          <PuzzleCatalogClient puzzles={XIANGQI_PUZZLES} />
+        </Suspense>
       </div>
     </SeoPageShell>
   );

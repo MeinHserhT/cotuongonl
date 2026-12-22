@@ -82,29 +82,29 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
     {
       fromR: 6, fromC: 2, toR: 5, toC: 2, weight: 18,
       openingId: 'binh-phong-ma', openingName: 'Trung Pháo Tiến Thất Binh', moveVn: 'Binh 7 tiến 1',
-      notes: 'Thúc Chốt 7 hãm Mã đối phương'
+      notes: 'Thúc Tốt 7 hãm Mã đối phương'
     },
     {
       fromR: 6, fromC: 6, toR: 5, toC: 6, weight: 12,
       openingId: 'binh-phong-ma', openingName: 'Trung Pháo Tiến Tam Binh', moveVn: 'Binh 3 tiến 1',
-      notes: 'Thúc Chốt 3 mở đường Mã'
+      notes: 'Thúc Tốt 3 mở đường Mã'
     }
   ],
   'rheakae1r/9/1c4hc1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1H2/9/RHEAKAE1R b': [
     {
       fromR: 0, fromC: 1, toR: 2, toC: 2, weight: 65,
       openingId: 'binh-phong-ma', openingName: 'Bình Phong Mã Liên Hoàn', moveVn: 'Mã 2 tiến 3',
-      notes: 'Hoàn thành cặp Mã bảo vệ Chốt trung lộ kiên cố'
+      notes: 'Hoàn thành cặp Mã bảo vệ Tốt trung lộ kiên cố'
     },
     {
       fromR: 3, fromC: 6, toR: 4, toC: 6, weight: 20,
       openingId: 'binh-phong-ma', openingName: 'Bình Phong Mã Tiến Tốt 7', moveVn: 'Binh 7 tiến 1',
-      notes: 'Tiến chốt giải phóng lộ Mã 8'
+      notes: 'Tiến Tốt giải phóng lộ Mã 8'
     },
     {
       fromR: 3, fromC: 2, toR: 4, toC: 2, weight: 15,
       openingId: 'binh-phong-ma', openingName: 'Bình Phong Mã Tiến Tốt 3', moveVn: 'Binh 3 tiến 1',
-      notes: 'Tiến chốt phong tỏa lộ đối thủ'
+      notes: 'Tiến Tốt phong tỏa lộ đối thủ'
     }
   ],
   'r1eakae1r/9/1ch3hc1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1H2/9/RHEAKAE1R r': [
@@ -116,12 +116,12 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
     {
       fromR: 6, fromC: 2, toR: 5, toC: 2, weight: 20,
       openingId: 'binh-phong-ma', openingName: 'Trung Pháo Thất Binh', moveVn: 'Binh 7 tiến 1',
-      notes: 'Thúc Chốt 7 khống chế'
+      notes: 'Thúc Tốt 7 khống chế'
     },
     {
       fromR: 6, fromC: 6, toR: 5, toC: 6, weight: 10,
       openingId: 'binh-phong-ma', openingName: 'Trung Pháo Tam Binh', moveVn: 'Binh 3 tiến 1',
-      notes: 'Thúc Chốt 3 ghìm chân Mã 2'
+      notes: 'Thúc Tốt 3 ghìm chân Mã 2'
     }
   ],
   'r1eakae1r/9/1ch3hc1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1H2/9/RHEAKAER1 b': [
@@ -138,14 +138,14 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
     {
       fromR: 3, fromC: 6, toR: 4, toC: 6, weight: 15,
       openingId: 'binh-phong-ma', openingName: 'Bình Phong Mã Thất Binh', moveVn: 'Binh 7 tiến 1',
-      notes: 'Tiến Chốt khai thông lộ Mã'
+      notes: 'Tiến Tốt khai thông lộ Mã'
     }
   ],
   'r1eakaer1/9/1ch3hc1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1H2/9/RHEAKAER1 r': [
     {
       fromR: 6, fromC: 2, toR: 5, toC: 2, weight: 55,
       openingId: 'binh-phong-ma', openingName: 'Trung Pháo Tiến Thất Binh Đối Bình Phong Mã', moveVn: 'Binh 7 tiến 1',
-      notes: 'Biến thể kinh điển nhất của lịch sử cờ tướng'
+      notes: 'Biến thể kinh điển trong lịch sử cờ tướng'
     },
     {
       fromR: 6, fromC: 6, toR: 5, toC: 6, weight: 30,
@@ -155,14 +155,14 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
     {
       fromR: 9, fromC: 7, toR: 3, toC: 7, weight: 15,
       openingId: 'binh-phong-ma', openingName: 'Quá Hà Xa (Xe qua sông)', moveVn: 'Xe 2 tiến 6',
-      notes: 'Xe qua sông trực tiếp đe dọa hàng chốt'
+      notes: 'Xe qua sông trực tiếp đe dọa hàng Tốt'
     }
   ],
   'rheakaehr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RHEAKAEHR r': [
     {
       fromR: 9, fromC: 7, toR: 7, toC: 6, weight: 70,
       openingId: 'thuan-phao', openingName: 'Thuận Pháo Chính Cuộc', moveVn: 'Mã 2 tiến 3',
-      notes: 'Lên Mã giữ chốt đầu vững chắc'
+      notes: 'Lên Mã giữ Tốt đầu vững chắc'
     },
     {
       fromR: 9, fromC: 8, toR: 8, toC: 8, weight: 20,
@@ -172,14 +172,14 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
     {
       fromR: 6, fromC: 2, toR: 5, toC: 2, weight: 10,
       openingId: 'thuan-phao', openingName: 'Thuận Pháo Thất Binh', moveVn: 'Binh 7 tiến 1',
-      notes: 'Tiến chốt thông đường Mã'
+      notes: 'Tiến Tốt thông đường Mã'
     }
   ],
   'rheakaehr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1H2/9/RHEAKAE1R b': [
     {
       fromR: 0, fromC: 7, toR: 2, toC: 6, weight: 65,
       openingId: 'thuan-phao', openingName: 'Thuận Pháo Trực Xa Đối Hoành Xa', moveVn: 'Mã 8 tiến 7',
-      notes: 'Lên Mã bảo vệ Chốt đầu sòng phẳng'
+      notes: 'Lên Mã bảo vệ Tốt đầu sòng phẳng'
     },
     {
       fromR: 0, fromC: 8, toR: 1, toC: 8, weight: 25,
@@ -240,7 +240,7 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
     {
       fromR: 0, fromC: 7, toR: 2, toC: 6, weight: 10,
       openingId: 'tien-nhan-chi-lo', openingName: 'Khởi Mã đối Tiên Nhân', moveVn: 'Mã 8 tiến 7',
-      notes: 'Nhảy Mã bảo vệ Chốt trung tâm'
+      notes: 'Nhảy Mã bảo vệ Tốt trung tâm'
     }
   ],
   'rheakaehr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2E2C1/9/RHEAKA1HR b': [
@@ -252,7 +252,7 @@ export const OPENING_BOOK: Record<string, BookMove[]> = {
     {
       fromR: 3, fromC: 6, toR: 4, toC: 6, weight: 25,
       openingId: 'phi-tuong-cuoc', openingName: 'Tiến Binh Đối Phi Tượng', moveVn: 'Binh 7 tiến 1',
-      notes: 'Tiến Chốt phát triển quân hài hòa'
+      notes: 'Tiến Tốt phát triển quân hài hòa'
     },
     {
       fromR: 0, fromC: 7, toR: 2, toC: 6, weight: 20,

@@ -12,7 +12,7 @@ import {
   SITE_URL,
 } from '@/lib/site-config';
 
-const pageTitle = 'Điều Khoản Sử Dụng';
+const pageTitle = 'Điều Khoản Sử Dụng Dịch Vụ Trực Tuyến';
 const pageDescription =
   'Điều khoản sử dụng dịch vụ miễn phí Cờ Tướng - Xiangqi Master, quy tắc chơi công bằng, độ tuổi sử dụng, bản quyền tài nguyên và thông tin liên hệ.';
 
@@ -94,8 +94,8 @@ export default function TermsOfServicePage() {
             {SITE_NAME} được cung cấp hoàn toàn <strong className="text-[var(--text-primary)]">miễn phí</strong>,
             không có gói trả phí, không mua vật phẩm trong ứng dụng và không thu bất kỳ khoản phí ẩn
             nào. Vì không phát sinh giao dịch thanh toán, chính sách hoàn tiền hiện không áp dụng;
-            nếu trong tương lai có tính năng trả phí, bảng giá và chính sách hoàn tiền minh bạch sẽ
-            được công bố trước khi áp dụng.
+            nếu trong tương lai có tính năng trả phí, bảng giá và điều kiện hoàn tiền sẽ
+            được công bố rõ trước khi áp dụng.
           </p>
         </section>
 

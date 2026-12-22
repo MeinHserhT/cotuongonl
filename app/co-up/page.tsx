@@ -81,7 +81,7 @@ export default function CoUpPage() {
               href="/?variant=jieqi"
               className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-body)] active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
-              Vào bàn Cờ Úp ngay
+              Chơi Cờ Úp ngay
             </Link>
             <Link
               href="/luat-choi"
@@ -221,7 +221,7 @@ export default function CoUpPage() {
                   href="/?variant=jieqi"
                   className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center whitespace-nowrap rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-sm)] active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
                 >
-                  Bắt đầu ván Cờ Úp
+                  Chơi Cờ Úp ngay
                 </Link>
                 <Link
                   href="/co-the"
@@ -241,11 +241,11 @@ export default function CoUpPage() {
             <div className="divide-y divide-[var(--border-default)] border-t lg:border-t-0 border-[var(--border-default)]">
               <div className="py-5 lg:pt-0 space-y-2">
                 <h3 className="font-heading font-bold text-[length:var(--text-step-body)] text-[var(--text-primary)]">
-                  AI Cờ Úp 4 cấp độ trên Web Worker
+                  AI Cờ Úp 4 cấp độ phản hồi mượt
                 </h3>
                 <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
                   Luyện tư duy xác suất, cách kiểm soát quân mở và ứng biến tàn cuộc với máy AI
-                  chạy trên Web Worker từ Nhập môn đến Kiện tướng.
+                  4 cấp độ từ Nhập môn đến Kiện tướng mà không làm khựng bàn cờ.
                 </p>
               </div>
               <div className="py-5 space-y-2">

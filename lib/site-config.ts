@@ -19,7 +19,8 @@ export const SITE_URL =
   'https://cotuong-online.web.app';
 
 export const SITE_NAME = 'Cờ Tướng - Xiangqi Master';
-export const SITE_TITLE = 'Cờ Tướng - Xiangqi Master';
+export const SITE_SHORT_NAME = 'Cờ Tướng Master';
+export const SITE_TITLE = 'Cờ Tướng & Cờ Úp Online Miễn Phí - Xiangqi Master';
 export const SITE_DESCRIPTION =
   'Chơi Cờ Tướng và Cờ Úp online miễn phí. Đấu cờ tướng trực tuyến xếp hạng Elo, đấu với máy AI Kiện Tướng, tạo phòng chơi cờ cùng bạn bè.';
 export const OG_IMAGE_PATH = '/og-image.png';

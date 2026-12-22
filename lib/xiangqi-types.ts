@@ -97,46 +97,31 @@ export interface MoveRecord {
 export type RankTier = 'Tập Sự' | 'Kỳ Thủ' | 'Cao Thủ' | 'Kiện Tướng' | 'Kỳ Vương';
 export type BotDifficulty = 'easy' | 'medium' | 'hard' | 'master';
 
-export function getRankTier(elo: number, isDark: boolean = true): {
+export function getRankTier(elo: number, _isDark: boolean = true): {
   tier: RankTier;
-  colorClass: string;
   minElo: number;
   nextThreshold: number;
   progressPercent: number;
 } {
+  void _isDark;
   let tier: RankTier = 'Tập Sự';
-  let colorClass = isDark
-    ? 'text-emerald-400 border-emerald-500/30 bg-emerald-950/40'
-    : 'text-emerald-700 border-emerald-600/30 bg-emerald-50';
   let minElo = 800;
   let nextThreshold = 1250;
 
   if (elo >= 2000) {
     tier = 'Kỳ Vương';
-    colorClass = isDark
-      ? 'text-amber-300 border-amber-500/40 bg-amber-950/40'
-      : 'text-amber-800 border-amber-600/40 bg-amber-50';
     minElo = 2000;
     nextThreshold = 2500;
   } else if (elo >= 1700) {
     tier = 'Kiện Tướng';
-    colorClass = isDark
-      ? 'text-rose-300 border-rose-500/40 bg-rose-950/40'
-      : 'text-rose-800 border-rose-600/40 bg-rose-50';
     minElo = 1700;
     nextThreshold = 2000;
   } else if (elo >= 1450) {
     tier = 'Cao Thủ';
-    colorClass = isDark
-      ? 'text-sky-300 border-sky-500/40 bg-sky-950/40'
-      : 'text-sky-800 border-sky-600/40 bg-sky-50';
     minElo = 1450;
     nextThreshold = 1700;
   } else if (elo >= 1250) {
     tier = 'Kỳ Thủ';
-    colorClass = isDark
-      ? 'text-slate-200 border-slate-500/40 bg-slate-800/60'
-      : 'text-slate-700 border-slate-400/50 bg-slate-100';
     minElo = 1250;
     nextThreshold = 1450;
   }
@@ -144,7 +129,7 @@ export function getRankTier(elo: number, isDark: boolean = true): {
   const range = Math.max(1, nextThreshold - minElo);
   const progressPercent = Math.min(100, Math.max(0, Math.round(((elo - minElo) / range) * 100)));
 
-  return { tier, colorClass, minElo, nextThreshold, progressPercent };
+  return { tier, minElo, nextThreshold, progressPercent };
 }
 
 export function cloneBoardMatrix(board: (string | null)[][]): (string | null)[][] {

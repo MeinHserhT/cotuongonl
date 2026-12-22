@@ -33,7 +33,7 @@ export function SeoHomeSection() {
               Chơi Cờ Tướng và Cờ Úp trực tuyến ngay trên trình duyệt
             </h2>
             <p className="text-[length:var(--text-step-body)] text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
-              Trải nghiệm đánh Cờ Tướng (Xiangqi) và Cờ Úp (Jieqi) trực tiếp trên máy tính lẫn
+              Đánh Cờ Tướng (Xiangqi) và Cờ Úp (Jieqi) trực tiếp trên máy tính lẫn
               điện thoại mà không cần cài đặt. Bàn cờ áp dụng đầy đủ luật chuẩn quốc tế: lộ mặt
               tướng, khốn bí, trường chiếu 3 lần và cơ chế sương mù thông tin cho Cờ Úp.
             </p>
@@ -108,7 +108,7 @@ export function SeoHomeSection() {
                 href="/?variant=jieqi"
                 className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-sm)] active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
               >
-                Vào bàn Cờ Úp ngay
+                Chơi Cờ Úp ngay
               </Link>
               <Link
                 href="/co-up"
@@ -173,13 +173,13 @@ export function SeoHomeSection() {
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-3 text-[length:var(--text-step-sm)] text-[var(--text-muted)]">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <p>
+            <p className="leading-relaxed">
               Vận hành bởi <span className="font-medium text-[var(--text-secondary)]">{OPERATOR_NAME}</span>
               {' · '}
               {CONTACT_EMAIL ? (
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
-                  className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4 transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                  className="min-h-[28px] inline-flex items-center font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4 transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
                 >
                   {CONTACT_EMAIL}
                 </a>
@@ -188,7 +188,7 @@ export function SeoHomeSection() {
                   href={REPO_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4 transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                  className="min-h-[28px] inline-flex items-center font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4 transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
                 >
                   Mã nguồn GitHub
                 </a>
@@ -199,7 +199,7 @@ export function SeoHomeSection() {
                 href="https://github.com/msk1039/nagomi"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4 transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                className="min-h-[28px] inline-flex items-center font-medium text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4 transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
               >
                 Nagomi
               </a>
@@ -208,13 +208,13 @@ export function SeoHomeSection() {
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-medium text-[var(--text-secondary)]">
               <Link
                 href="/co-the"
-                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
               >
                 Cờ Thế
               </Link>
               <Link
                 href="/co-up"
-                className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
               >
                 Cờ Úp
               </Link>

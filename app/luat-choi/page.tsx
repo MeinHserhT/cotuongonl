@@ -73,7 +73,7 @@ export default function LuatChoiPage() {
     <SeoPageShell
       breadcrumbs={[{ label: 'Trang chủ', href: '/' }, { label: 'Luật chơi Cờ Tướng và Cờ Úp' }]}
       playHref="/"
-      playLabel="Thực hành ngay"
+      playLabel="Vào bàn cờ"
     >
       <script
         type="application/ld+json"
