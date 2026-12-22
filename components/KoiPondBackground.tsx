@@ -166,7 +166,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
       };
 
       const shouldRunMainLoop = (): boolean =>
-        Boolean(engine) && !computeEffectivePaused() && !engine!.isReducedMotion();
+        Boolean(engine) && !computeEffectivePaused();
 
       const mainTick = (now: number): void => {
         mainRafId = null;
@@ -364,7 +364,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
           postToWorker({ type: 'occludeRect', rect: nextRect });
         } else if (engine) {
           engine.setNormalizedOccludeRect(nextRect);
-          if (engine.isReducedMotion() && !computeEffectivePaused()) {
+          if (!shouldRunMainLoop() && !computeEffectivePaused()) {
             engine.renderCurrentFrame();
           }
         }
@@ -387,7 +387,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
           postToWorker({ type: 'paused', paused: effectivePaused });
         } else if (engine) {
           if (!effectivePaused) {
-            if (engine.syncTimeOfDay() && engine.isReducedMotion()) {
+            if (engine.syncTimeOfDay() && !shouldRunMainLoop()) {
               engine.renderCurrentFrame();
             }
           }

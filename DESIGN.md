@@ -171,7 +171,7 @@ rounded:
 
 Motion is GPU-composited (`transform`, `opacity`, `clip-path`, and CSS Grid `0fr -> 1fr` disclosures), uses smooth ease-out deceleration (`cubic-bezier(0.22, 1, 0.36, 1)`), and stays inside `140ms`–`380ms`. Tactile button press dips to `scale(0.97)`; popovers and feedback indicators enter from `scale(0.95)` (never `scale(0)`).
 
-- **Reduced motion:** Decorative and spatial CSS animations are opt-in via `@media (prefers-reduced-motion: no-preference)` (no global `0.01ms !important` kill switch). Under `prefers-reduced-motion: reduce`, the Koi Pond canvas freezes on a single calm static frame (and can also be paused in one click from `GameHeader` or disabled in Settings), while explicit user-triggered `.ui-ease` state changes remain responsive.
+- **Reduced motion:** Decorative and spatial CSS animations are opt-in via `@media (prefers-reduced-motion: no-preference)` (no global `0.01ms !important` kill switch). Under `prefers-reduced-motion: reduce`, the Koi Pond slows to calm `0.55x` motion (suppressing sudden scatter bursts) and can be paused in one click from `GameHeader` (WCAG 2.2.2) or disabled in Settings, while explicit user-triggered `.ui-ease` state changes remain responsive.
 - **Theme switch:** Color transitions are frozen for one frame (`html.theme-switching`) during theme swaps and cross-tab storage syncs; ViewTransition clip-path reveal runs in `360ms` under `prefers-reduced-motion: no-preference`.
 - **Hidden overlays:** Closed disclosures and tooltips carry `inert`; modals use native top-layer `<dialog>`; `ChallengeToast` uses native `popover="manual"`.
 
