@@ -8,9 +8,9 @@ rules_version = '2';
 // Document ID: Firebase Auth UID (1..128 chars, [a-zA-Z0-9_-], excluding __proto__/constructor/prototype)
 // Fields:
 //   - uid: string (required, immutable, == userId == request.auth.uid)
-//   - email: string | null (optional, immutable, == request.auth.token.email with email_verified == true when non-null; unchanged legacy values allowed on update)
+//   - email: string | null (optional, immutable on update; == request.auth.token.email with email_verified == true on create when non-null; unchanged legacy values allowed on update)
 //   - displayName: string (required, non-whitespace; 1..32 chars on create or when modified; unchanged legacy values up to 100 chars allowed on update)
-//   - photoURL: string | null (optional, <= 500 chars, must match ^https://.* when non-null)
+//   - photoURL: string | null (optional, <= 500 chars, valid https:// URL with non-empty host and no whitespace/control/format chars when non-null)
 //   - createdAt: string (optional, immutable, <= 64 chars)
 //   - updatedAt: string (optional, <= 64 chars)
 //   - isAnonymous: bool (optional, immutable, matches auth sign_in_provider == 'anonymous')
@@ -33,23 +33,23 @@ rules_version = '2';
 //
 // Collection: /users/{userId}/savedGames/{gameId}
 // Document ID: Firestore ID (1..128 chars, [a-zA-Z0-9_-], excluding reserved keys)
-//   - userId, name, boardJson, turn (required); variant, hiddenBoardJson, movesJson, gameMode,
-//     difficulty, timeLimit (int 0..86400), updatedAt, capturedRed/capturedBlack (<= 16 valid piece codes)
+//   - userId, name (non-whitespace, 1..120 chars), boardJson, turn (required); variant, hiddenBoardJson,
+//     movesJson, gameMode, difficulty, timeLimit (int 0..86400), updatedAt, capturedRed/capturedBlack (<= 16 valid piece codes)
 //
 // Collection: /users/{userId}/friends/{friendUid}
 // Document ID: Reciprocal user UID (1..128 chars, != userId, excluding reserved keys)
 // Writes blocked for anonymous accounts; strict create/accept state transitions; metadata frozen on update.
 //   - uid: string (required, immutable, == friendUid)
 //   - displayName: string (required, immutable on update, non-whitespace; 1..32 chars on create, legacy unchanged up to 100 chars on update)
-//   - photoURL: null (optional, immutable on update; omitted or null on create; legacy unchanged https:// <= 500 chars on update)
+//   - photoURL: null (optional, immutable on update; omitted or null on create; legacy unchanged valid https:// URL <= 500 chars on update)
 //   - status: 'pending_sent' | 'pending_received' | 'accepted' (required)
 //   - updatedAt: string (required, non-whitespace, 1..64 chars)
 //
 // Collection: /users/{userId}/h2h/{opponentUid}
 // Owner-readable only; written exclusively by Admin SDK.
 //
-// Collection: /users/{userId}/trainerProgress/{docId}
-// Document ID: Firestore ID (e.g. 'summary', excluding reserved keys)
+// Collection: /users/{userId}/trainerProgress/summary
+// Document ID: Fixed singleton 'summary' (all other document IDs denied)
 //   - solvedIds: list of strings (<= 200 items, <= 12800 joined chars)
 //   - masteredOpenings: list of strings (<= 50 items, <= 3200 joined chars)
 //   - currentStreak, bestStreak: int (0..100000)
@@ -100,7 +100,7 @@ service cloud.firestore {
     function isValidHttpsUrl(url, maxLen) {
       return url is string &&
         url.size() <= maxLen &&
-        url.matches('^https://.*');
+        url.matches('^https://[^\\s\\p{Z}\\p{Cc}\\p{Cf}/?#\\\\]+[^\\s\\p{Z}\\p{Cc}\\p{Cf}]*$');
     }
 
     function isValidCapturedPiecesList(pieces) {
@@ -259,7 +259,7 @@ service cloud.firestore {
         data.userId == userId &&
         data.userId == request.auth.uid &&
         data.name is string &&
-        data.name.size() > 0 &&
+        data.name.trim().size() > 0 &&
         data.name.size() <= 120 &&
         data.turn in ['r', 'b'] &&
         data.boardJson is string &&
@@ -330,9 +330,6 @@ service cloud.firestore {
         isValidUserProfile(incoming(), userId) &&
         (('displayName' in existing() && incoming().displayName == existing().displayName) ||
           incoming().displayName.size() <= 32) &&
-        ((!('email' in existing()) && !('email' in incoming())) ||
-          ('email' in existing() && 'email' in incoming() && incoming().email == existing().email) ||
-          hasValidProfileEmailBinding(incoming())) &&
         incoming().uid == existing().uid &&
         !hasFrozenProfileFieldChanges();
 
@@ -402,13 +399,13 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Cloud trainer progress subcollection
-      match /trainerProgress/{docId} {
+      // Cloud trainer progress subcollection (singleton 'summary' document only)
+      match /trainerProgress/summary {
         allow read: if isOwner(userId);
         allow create, update: if isOwner(userId) &&
-          isValidId(docId) &&
+          isValidId(userId) &&
           isValidTrainerProgress(incoming());
-        allow delete: if isOwner(userId) && isValidId(docId);
+        allow delete: if isOwner(userId) && isValidId(userId);
       }
     }
   }

@@ -20,6 +20,24 @@ export interface HttpTransportContext {
   pruneHttpOutbox: () => void;
   processServerMessage: (msg: ServerMessage) => void;
   setIsConnected: Dispatch<SetStateAction<boolean>>;
+  setErrorMessage?: Dispatch<SetStateAction<string | null>>;
+}
+
+function getHttpStatusErrorMessage(status: number): string | null {
+  if (status === 401 || status === 403) {
+    return 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.';
+  }
+  if (status === 429) {
+    return 'Bạn gửi quá nhiều yêu cầu. Vui lòng đợi vài giây rồi thử lại.';
+  }
+  if (status >= 500) {
+    return 'Máy chủ đang tạm bận. Hệ thống sẽ tự động kết nối lại.';
+  }
+  return null;
+}
+
+function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
 export interface HttpFallbackContext {
@@ -281,6 +299,10 @@ export async function runHttpPump(ctx: HttpTransportContext): Promise<void> {
 
         if (!res.ok) {
           restoreAuthSyncOnFailure();
+          const statusMsg = getHttpStatusErrorMessage(res.status);
+          if (statusMsg && (res.status === 401 || res.status === 403 || res.status === 429 || refs.httpFailureCountRef.current >= 2)) {
+            ctx.setErrorMessage?.(statusMsg);
+          }
           break;
         }
 
@@ -290,6 +312,11 @@ export async function runHttpPump(ctx: HttpTransportContext): Promise<void> {
           return;
         }
         restoreAuthSyncOnFailure();
+        if (isBrowserOffline()) {
+          ctx.setErrorMessage?.('Thiết bị đang ngoại tuyến. Kiểm tra kết nối mạng rồi thử lại.');
+        } else if (refs.httpFailureCountRef.current >= 2) {
+          ctx.setErrorMessage?.('Mất kết nối tới máy chủ. Hệ thống đang thử kết nối lại.');
+        }
         break;
       }
 
@@ -409,6 +436,10 @@ export async function runHttpKeepalive(ctx: HttpTransportContext): Promise<void>
       if (refs.httpFailureCountRef.current >= 2) {
         ctx.setIsConnected(false);
       }
+      const statusMsg = getHttpStatusErrorMessage(res.status);
+      if (statusMsg && (res.status === 401 || res.status === 403 || res.status === 429 || refs.httpFailureCountRef.current >= 2)) {
+        ctx.setErrorMessage?.(statusMsg);
+      }
       return;
     }
 
@@ -435,6 +466,11 @@ export async function runHttpKeepalive(ctx: HttpTransportContext): Promise<void>
     refs.httpFailureCountRef.current += 1;
     if (refs.httpFailureCountRef.current >= 2) {
       ctx.setIsConnected(false);
+      ctx.setErrorMessage?.(
+        isBrowserOffline()
+          ? 'Thiết bị đang ngoại tuyến. Kiểm tra kết nối mạng rồi thử lại.'
+          : 'Mất kết nối tới máy chủ. Hệ thống đang thử kết nối lại.'
+      );
     }
   } finally {
     if (controller && refs.keepaliveAbortRef.current === controller) {

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
   CheckCircle2,
@@ -18,6 +19,7 @@ import {
   loadDailyStreak,
   loadSolvedPuzzles,
 } from '@/lib/trainer-storage';
+import { handleRovingKeyDown } from '@/hooks/useRovingFocus';
 
 export interface PuzzleCatalogClientProps {
   puzzles: XiangqiPuzzle[];
@@ -31,6 +33,11 @@ const DIFFICULTY_TABS: Array<{ id: DifficultyFilter; label: string }> = [
   { id: 'medium', label: 'Trung bình (2 nước)' },
   { id: 'hard', label: 'Khó (3 nước)' },
 ];
+
+function parseDifficultyParam(raw: string | null): DifficultyFilter {
+  if (raw === 'easy' || raw === 'medium' || raw === 'hard') return raw;
+  return 'all';
+}
 
 const DIFFICULTY_META: Record<
   PuzzleDifficulty,
@@ -53,7 +60,14 @@ const DIFFICULTY_META: Record<
 export const PuzzleCatalogClient: React.FC<PuzzleCatalogClientProps> = ({
   puzzles,
 }) => {
-  const [filter, setFilter] = useState<DifficultyFilter>('all');
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const baseId = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [filter, setFilter] = useState<DifficultyFilter>(() =>
+    parseDifficultyParam(searchParams.get('difficulty'))
+  );
   const [dailyPuzzle, setDailyPuzzle] = useState<XiangqiPuzzle | null>(
     puzzles[0] ?? null
   );
@@ -63,6 +77,26 @@ export const PuzzleCatalogClient: React.FC<PuzzleCatalogClientProps> = ({
     bestStreak: 0,
     lastSolvedDate: null,
   });
+
+  useEffect(() => {
+    const paramFilter = parseDifficultyParam(searchParams.get('difficulty'));
+    setFilter(paramFilter);
+  }, [searchParams]);
+
+  const handleSelectFilter = useCallback(
+    (next: DifficultyFilter) => {
+      setFilter(next);
+      const nextParams = new URLSearchParams(searchParams.toString());
+      if (next === 'all') {
+        nextParams.delete('difficulty');
+      } else {
+        nextParams.set('difficulty', next);
+      }
+      const query = nextParams.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [pathname, router, searchParams]
+  );
 
   useEffect(() => {
     setDailyPuzzle(getDailyPuzzle());
@@ -99,6 +133,8 @@ export const PuzzleCatalogClient: React.FC<PuzzleCatalogClientProps> = ({
     puzzles.length > 0 ? Math.round((solvedCount / puzzles.length) * 100) : 0;
 
   const isDailySolved = dailyPuzzle ? solvedSet.has(dailyPuzzle.id) : false;
+  const activeTabId = `${baseId}-tab-${filter}`;
+  const panelId = `${baseId}-panel`;
 
   return (
     <div className="space-y-8">
@@ -205,15 +241,31 @@ export const PuzzleCatalogClient: React.FC<PuzzleCatalogClientProps> = ({
           aria-label="Lọc thế cờ theo độ khó"
           className="flex items-center gap-1.5 p-1 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-x-auto scrollbar-none"
         >
-          {DIFFICULTY_TABS.map((tab) => {
+          {DIFFICULTY_TABS.map((tab, idx) => {
             const isSelected = filter === tab.id;
             return (
               <button
                 key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[idx] = el;
+                }}
+                id={`${baseId}-tab-${tab.id}`}
                 type="button"
                 role="tab"
+                tabIndex={isSelected ? 0 : -1}
                 aria-selected={isSelected}
-                onClick={() => setFilter(tab.id)}
+                aria-controls={panelId}
+                onKeyDown={(e) =>
+                  handleRovingKeyDown(e, {
+                    index: idx,
+                    count: DIFFICULTY_TABS.length,
+                    onSelect: (nextIdx) => {
+                      handleSelectFilter(DIFFICULTY_TABS[nextIdx].id);
+                      tabRefs.current[nextIdx]?.focus({ preventScroll: true });
+                    }
+                  })
+                }
+                onClick={() => handleSelectFilter(tab.id)}
                 className={`ui-ease min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-[var(--radius-sm)] border text-[length:var(--text-step-sm)] font-semibold whitespace-nowrap shrink-0 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
                   isSelected
                     ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
@@ -230,28 +282,29 @@ export const PuzzleCatalogClient: React.FC<PuzzleCatalogClientProps> = ({
         </div>
 
         {/* Responsive Puzzle Grid */}
-        {filteredPuzzles.length === 0 ? (
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-8 text-center space-y-2">
-            <p className="text-[length:var(--text-step-body)] font-semibold text-[var(--text-primary)]">
-              Chưa có thế cờ nào thuộc mức độ này
-            </p>
-            <button
-              type="button"
-              onClick={() => setFilter('all')}
-              className="ui-ease min-h-[44px] px-4 py-2 rounded-[var(--radius-sm)] border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] whitespace-nowrap"
-            >
-              Xem tất cả thế cờ
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredPuzzles.map((puzzle) => {
-              const isSolved = solvedSet.has(puzzle.id);
-              const diffMeta = DIFFICULTY_META[puzzle.difficulty];
-              const showCategory =
-                puzzle.category.toLowerCase() !== puzzle.title.toLowerCase();
+        <div id={panelId} role="tabpanel" aria-labelledby={activeTabId}>
+          {filteredPuzzles.length === 0 ? (
+            <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-8 text-center space-y-2">
+              <p className="text-[length:var(--text-step-body)] font-semibold text-[var(--text-primary)]">
+                Chưa có thế cờ nào thuộc mức độ này
+              </p>
+              <button
+                type="button"
+                onClick={() => handleSelectFilter('all')}
+                className="ui-ease min-h-[44px] px-4 py-2 rounded-[var(--radius-sm)] border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[length:var(--text-step-sm)] font-semibold text-[var(--text-accent)] whitespace-nowrap"
+              >
+                Xem tất cả thế cờ
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredPuzzles.map((puzzle) => {
+                const isSolved = solvedSet.has(puzzle.id);
+                const diffMeta = DIFFICULTY_META[puzzle.difficulty];
+                const showCategory =
+                  puzzle.category.toLowerCase() !== puzzle.title.toLowerCase();
 
-              return (
+                return (
                 <Link
                   key={puzzle.id}
                   href={`/co-the/${puzzle.slug}`}
@@ -292,8 +345,9 @@ export const PuzzleCatalogClient: React.FC<PuzzleCatalogClientProps> = ({
                 </Link>
               );
             })}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </section>
     </div>
   );

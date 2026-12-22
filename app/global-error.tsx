@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { RefreshCw, RotateCcw } from 'lucide-react';
+import { SITE_NAME } from '@/lib/site-config';
 
 export default function GlobalError({
   error,
@@ -11,6 +12,13 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
+    console.error(
+      JSON.stringify({
+        event: 'ui.global_error_boundary',
+        name: error?.name || 'Error',
+        digest: error?.digest ?? null
+      })
+    );
     const isChunkError =
       error?.name === 'ChunkLoadError' ||
       /Loading chunk|Failed to fetch dynamically imported module|ChunkLoadError/i.test(
@@ -34,15 +42,15 @@ export default function GlobalError({
   return (
     <html lang="vi">
       <head>
-        <title>Cập nhật phiên bản | Cờ Tướng Master</title>
+        <title>{`Không thể hiển thị trang này | ${SITE_NAME}`}</title>
       </head>
       <body className="min-h-[100svh] bg-[var(--bg-canvas,#120E0A)] text-[var(--text-primary,#EFE6D5)] flex items-center justify-center p-4">
         <main className="max-w-md w-full bg-[var(--bg-surface,#1F1812)] border border-[var(--border-interactive,#8A735C)] rounded-xl p-6 text-center shadow-[var(--shadow-surface,0_10px_30px_-5px_rgba(18,14,10,0.72))]">
           <h1 className="text-xl font-bold text-[var(--text-accent,#F59E0B)] mb-2 font-heading">
-            Cập nhật phiên bản
+            Không thể hiển thị trang này
           </h1>
           <p className="text-[var(--text-secondary,#C9B8A3)] text-sm mb-6 leading-relaxed">
-            Hệ thống đã cập nhật gói mã nguồn mới hoặc vừa gặp lỗi hiển thị. Bạn có thể thử khôi phục hoặc tải lại trang.
+            Hệ thống vừa cập nhật phiên bản mới hoặc gặp lỗi hiển thị tạm thời. Bạn có thể thử khôi phục hoặc tải lại trang.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <button
@@ -51,7 +59,7 @@ export default function GlobalError({
               className="flex-1 min-h-[44px] py-2.5 px-4 rounded-lg bg-[var(--bg-surface-elevated,#2A2018)] hover:bg-[var(--bg-surface-active,#36291E)] text-[var(--text-primary,#EFE6D5)] border border-[var(--border-interactive,#8A735C)] font-semibold text-sm transition-[color,background-color,border-color] ui-ease flex items-center justify-center gap-2"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              <span>Thử lại</span>
+              <span>Khôi phục trang</span>
             </button>
             <button
               type="button"

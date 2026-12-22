@@ -30,8 +30,49 @@ export class RoomAuthManager {
     return this.firebaseAdmin;
   }
 
-  public getVerifiedAuth(ws: ClientSocket): VerifiedFirebaseUser | undefined {
-    return this.wsToAuth.get(ws);
+  public getVerifiedAuth(
+    ws: ClientSocket,
+    nowSec: number = Math.floor(Date.now() / 1000)
+  ): VerifiedFirebaseUser | undefined {
+    const auth = this.wsToAuth.get(ws);
+    if (!auth) return undefined;
+    if (typeof auth.exp === 'number' && Number.isFinite(auth.exp) && nowSec >= auth.exp) {
+      this.wsToAuth.delete(ws);
+      this.wsToVerifiedElo.delete(ws);
+      return undefined;
+    }
+    return auth;
+  }
+
+  public pruneExpiredSocketAuth(nowSec: number = Math.floor(Date.now() / 1000)): void {
+    for (const [ws, auth] of this.wsToAuth.entries()) {
+      if (typeof auth.exp === 'number' && Number.isFinite(auth.exp) && nowSec >= auth.exp) {
+        this.wsToAuth.delete(ws);
+        this.wsToVerifiedElo.delete(ws);
+      }
+    }
+    for (const [clientId, auth] of this.httpClientAuth.entries()) {
+      if (typeof auth.exp === 'number' && Number.isFinite(auth.exp) && nowSec >= auth.exp) {
+        this.httpClientAuth.delete(clientId);
+      }
+    }
+  }
+
+  public evictUid(uid: string): ClientSocket[] {
+    const affected: ClientSocket[] = [];
+    this.verifiedUidElo.delete(uid);
+    for (const [clientId, auth] of this.httpClientAuth.entries()) {
+      if (auth.uid === uid) {
+        this.httpClientAuth.delete(clientId);
+      }
+    }
+    for (const [ws, auth] of this.wsToAuth.entries()) {
+      if (auth.uid === uid) {
+        affected.push(ws);
+        this.clearSocketAuth(ws);
+      }
+    }
+    return affected;
   }
 
   public hasPendingAuth(ws: ClientSocket): boolean {

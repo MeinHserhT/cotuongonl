@@ -168,7 +168,7 @@ export type ServerMessage =
   | { type: 'GAME_OVER'; winner: PieceColor | 'draw'; reason: string; redEloDelta?: number; blackEloDelta?: number }
   | { type: 'OPPONENT_PRESENCE'; connected: boolean; graceSeconds?: number }
   | { type: 'PONG' }
-  | { type: 'ERROR'; message: string };
+  | { type: 'ERROR'; message: string; code?: string };
 
 export const CLIENT_ID_REGEX = /^[a-zA-Z0-9_-]{8,128}$/;
 

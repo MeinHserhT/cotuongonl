@@ -10,23 +10,29 @@ import {
   readBoundedUtf8Body,
   resolveClientIpFromHeaders
 } from '@/server/security';
+import { logEvent, resolveRequestId } from '@/server/logger';
 import type { ClientMessage } from '@/lib/multiplayer-types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const;
-
 export async function POST(req: NextRequest) {
+  const requestId = resolveRequestId(req.headers.get('x-request-id'));
+  const baseHeaders = {
+    'Cache-Control': 'no-store',
+    'X-Request-Id': requestId
+  } as const;
+
   // 1. Origin check (required in production unless ALLOW_MISSING_ORIGIN=1)
   const origin = req.headers.get('origin');
   const allowMissingOrigin =
     process.env.NODE_ENV !== 'production' || process.env.ALLOW_MISSING_ORIGIN === '1';
   if (origin === null) {
     if (!allowMissingOrigin) {
+      logEvent('warn', 'mp.origin_rejected', { request_id: requestId, status: 403, reason: 'missing_origin' }, 'cotuongonl-web');
       return NextResponse.json(
-        { error: 'Origin không được phép.', messages: [] },
-        { status: 403, headers: NO_STORE_HEADERS }
+        { error: 'Origin không được phép.', code: 'FORBIDDEN_ORIGIN', messages: [] },
+        { status: 403, headers: baseHeaders }
       );
     }
   } else {
@@ -36,9 +42,10 @@ export async function POST(req: NextRequest) {
         ? extractTrustedForwardedHost(req.headers.get('x-forwarded-host'))
         : null;
     if (!isAllowedOrigin(origin, host, { forwardedHost })) {
+      logEvent('warn', 'mp.origin_rejected', { request_id: requestId, status: 403, reason: 'disallowed_origin' }, 'cotuongonl-web');
       return NextResponse.json(
-        { error: 'Origin không được phép.', messages: [] },
-        { status: 403, headers: NO_STORE_HEADERS }
+        { error: 'Origin không được phép.', code: 'FORBIDDEN_ORIGIN', messages: [] },
+        { status: 403, headers: baseHeaders }
       );
     }
   }
@@ -49,8 +56,8 @@ export async function POST(req: NextRequest) {
     const contentLength = Number(contentLengthHeader);
     if (Number.isFinite(contentLength) && contentLength > MAX_HTTP_BODY_BYTES) {
       return NextResponse.json(
-        { error: 'Kích thước yêu cầu vượt quá giới hạn 16KB.', messages: [] },
-        { status: 413, headers: NO_STORE_HEADERS }
+        { error: 'Kích thước yêu cầu vượt quá giới hạn 16KB.', code: 'PAYLOAD_TOO_LARGE', messages: [] },
+        { status: 413, headers: baseHeaders }
       );
     }
   }
@@ -63,9 +70,10 @@ export async function POST(req: NextRequest) {
           bodyResult.status === 413
             ? 'Kích thước yêu cầu vượt quá giới hạn 16KB.'
             : 'Không thể đọc dữ liệu yêu cầu.',
+        code: bodyResult.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'INVALID_BODY',
         messages: []
       },
-      { status: bodyResult.status, headers: NO_STORE_HEADERS }
+      { status: bodyResult.status, headers: baseHeaders }
     );
   }
 
@@ -75,15 +83,15 @@ export async function POST(req: NextRequest) {
     parsed = JSON.parse(bodyResult.text);
   } catch {
     return NextResponse.json(
-      { error: 'Dữ liệu JSON không hợp lệ.', messages: [] },
-      { status: 400, headers: NO_STORE_HEADERS }
+      { error: 'Dữ liệu JSON không hợp lệ.', code: 'INVALID_JSON', messages: [] },
+      { status: 400, headers: baseHeaders }
     );
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return NextResponse.json(
-      { error: 'Dữ liệu yêu cầu không hợp lệ.', messages: [] },
-      { status: 400, headers: NO_STORE_HEADERS }
+      { error: 'Dữ liệu yêu cầu không hợp lệ.', code: 'INVALID_BODY', messages: [] },
+      { status: 400, headers: baseHeaders }
     );
   }
 
@@ -91,8 +99,8 @@ export async function POST(req: NextRequest) {
   const payload = parsed as Record<string, unknown>;
   if (!isValidClientId(payload.clientId)) {
     return NextResponse.json(
-      { error: 'Mã phiên clientId không hợp lệ.', messages: [] },
-      { status: 400, headers: NO_STORE_HEADERS }
+      { error: 'Mã phiên clientId không hợp lệ.', code: 'INVALID_CLIENT_ID', messages: [] },
+      { status: 400, headers: baseHeaders }
     );
   }
 
@@ -101,9 +109,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: `Danh sách tin nhắn phải là mảng tối đa ${MAX_HTTP_BATCH_SIZE} phần tử.`,
+        code: 'INVALID_BATCH',
         messages: []
       },
-      { status: 400, headers: NO_STORE_HEADERS }
+      { status: 400, headers: baseHeaders }
     );
   }
 
@@ -115,8 +124,8 @@ export async function POST(req: NextRequest) {
       typeof (item as Record<string, unknown>).type !== 'string'
     ) {
       return NextResponse.json(
-        { error: 'Định dạng tin nhắn không hợp lệ.', messages: [] },
-        { status: 400, headers: NO_STORE_HEADERS }
+        { error: 'Định dạng tin nhắn không hợp lệ.', code: 'INVALID_MESSAGE', messages: [] },
+        { status: 400, headers: baseHeaders }
       );
     }
   }
@@ -130,14 +139,16 @@ export async function POST(req: NextRequest) {
     Math.max(1, rawMessages.length)
   );
   if (!rateLimitResult.allowed) {
+    logEvent('warn', 'mp.rate_limited', { request_id: requestId, status: 429 }, 'cotuongonl-web');
     return NextResponse.json(
       {
         error: 'Thao tác quá nhanh, vui lòng chờ trong giây lát.',
+        code: 'RATE_LIMITED',
         messages: [
-          { type: 'ERROR', message: 'Thao tác quá nhanh, vui lòng chờ trong giây lát.' }
+          { type: 'ERROR', code: 'RATE_LIMITED', message: 'Thao tác quá nhanh, vui lòng chờ trong giây lát.' }
         ]
       },
-      { status: 429, headers: { ...NO_STORE_HEADERS, 'Retry-After': '1' } }
+      { status: 429, headers: { ...baseHeaders, 'Retry-After': '1' } }
     );
   }
 
@@ -146,6 +157,9 @@ export async function POST(req: NextRequest) {
 
   if (bearerToken) {
     const verifiedUser = await roomManager.verifyAuthToken(bearerToken);
+    if (!verifiedUser) {
+      logEvent('warn', 'mp.auth_invalid_token', { request_id: requestId }, 'cotuongonl-web');
+    }
     roomManager.bindVerifiedHttpAuth(payload.clientId, verifiedUser, {
       deferSeatAttach: true
     });
@@ -161,5 +175,5 @@ export async function POST(req: NextRequest) {
     { skipRateLimit: true }
   );
 
-  return NextResponse.json({ messages: outMessages }, { headers: NO_STORE_HEADERS });
+  return NextResponse.json({ messages: outMessages }, { headers: baseHeaders });
 }

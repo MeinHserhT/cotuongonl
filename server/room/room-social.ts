@@ -403,6 +403,28 @@ export class RoomSocialManager {
     }
   }
 
+  public evictUser(uid: string): ClientSocket[] {
+    const affected: ClientSocket[] = [];
+    const sockets = this.uidToSockets.get(uid);
+    if (sockets) {
+      for (const ws of sockets) {
+        affected.push(ws);
+        this.socketToUid.delete(ws);
+      }
+      this.uidToSockets.delete(uid);
+    }
+    this.acceptedFriendsCache.delete(uid);
+    for (const entry of this.acceptedFriendsCache.values()) {
+      entry.friends.delete(uid);
+    }
+    for (const [challengeId, challenge] of this.challenges.entries()) {
+      if (challenge.fromUid === uid || challenge.targetUid === uid) {
+        this.challenges.delete(challengeId);
+      }
+    }
+    return affected;
+  }
+
   public clear(): void {
     this.uidToSockets.clear();
     this.socketToUid.clear();

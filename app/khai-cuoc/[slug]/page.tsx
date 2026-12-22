@@ -33,7 +33,8 @@ export async function generateMetadata({
     return { title: 'Không tìm thấy khai cuộc' };
   }
 
-  const title = `${opening.nameVn} (${opening.nameCn}) - Khai Cuộc`;
+  const shortName = opening.nameVn.replace(/\s*\([^)]*\)/g, '').trim();
+  const title = `${shortName} (${opening.nameCn}) - Thế Khai Cuộc`;
   const description = truncateMetaDescription(`${opening.tagline}. ${opening.description}`, 158);
 
   return {

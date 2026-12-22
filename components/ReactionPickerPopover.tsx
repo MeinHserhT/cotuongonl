@@ -88,8 +88,6 @@ export function ReactionPickerPopover({
 
   if (!isOpen) return null;
 
-  const reactions = activeCategory === 'taunt' ? TAUNT_REACTIONS : BEG_REACTIONS;
-
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
@@ -123,6 +121,14 @@ export function ReactionPickerPopover({
   const controlTransition =
     'ui-ease transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out-smooth)]';
 
+  const handlePopoverBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+    const nextTarget = e.relatedTarget as Node | null;
+    if (!nextTarget) return;
+    if (popoverRef.current?.contains(nextTarget)) return;
+    if (triggerRef.current?.contains(nextTarget)) return;
+    onCloseRef.current(false);
+  };
+
   return (
     <div
       ref={popoverRef}
@@ -131,6 +137,7 @@ export function ReactionPickerPopover({
       aria-modal="false"
       aria-label="Gửi biểu cảm trong ván"
       data-pond-solid="true"
+      onBlur={handlePopoverBlur}
       className="xq-reaction-popover ui-ease z-[48] rounded-xl border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-surface)] flex flex-col overflow-hidden select-none"
     >
       <div className="px-2.5 pt-2.5 pb-2 border-b border-[var(--border-default)] flex items-center gap-2 shrink-0">
@@ -190,39 +197,48 @@ export function ReactionPickerPopover({
       </div>
 
       <div className="p-2.5 overflow-y-auto overflow-x-hidden overscroll-contain flex-1 min-h-0">
-        <div
-          key={activeCategory}
-          id={activeCategory === 'taunt' ? tauntPanelId : begPanelId}
-          role="tabpanel"
-          aria-labelledby={activeCategory === 'taunt' ? tauntTabId : begTabId}
-          className={`grid grid-cols-2 gap-1.5 ${slideClass}`}
-        >
-          {reactions.map((reaction) => (
-            <button
-              key={reaction.id}
-              type="button"
-              disabled={isOnCooldown}
-              onClick={() => handlePickReaction(reaction.id)}
-              title={reaction.shortText}
-              data-reaction-option={reaction.id}
-              className={`min-h-[44px] px-2.5 py-2 rounded-lg border text-left flex items-center gap-2 ${controlTransition} ${
-                isOnCooldown
-                  ? 'border-dashed border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] opacity-60'
-                  : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] hover:border-[var(--border-interactive)]'
-              }`}
+        {([
+          { key: 'taunt' as const, panelId: tauntPanelId, tabId: tauntTabId, list: TAUNT_REACTIONS },
+          { key: 'beg' as const, panelId: begPanelId, tabId: begTabId, list: BEG_REACTIONS }
+        ]).map((group) => {
+          const isPanelActive = activeCategory === group.key;
+          return (
+            <div
+              key={group.key}
+              id={group.panelId}
+              role="tabpanel"
+              aria-labelledby={group.tabId}
+              hidden={!isPanelActive}
+              className={`grid grid-cols-2 gap-2 ${isPanelActive ? slideClass : ''}`}
             >
-              <span
-                aria-hidden="true"
-                className="xq-emoji text-[18px] leading-none shrink-0"
-              >
-                {reaction.emoji}
-              </span>
-              <span className="text-[13px] font-semibold leading-snug break-words">
-                {reaction.label}
-              </span>
-            </button>
-          ))}
-        </div>
+              {group.list.map((reaction) => (
+                <button
+                  key={reaction.id}
+                  type="button"
+                  disabled={isOnCooldown}
+                  onClick={() => handlePickReaction(reaction.id)}
+                  title={reaction.shortText}
+                  data-reaction-option={reaction.id}
+                  className={`min-h-[44px] px-2.5 py-2 rounded-lg border text-left flex items-center gap-2 ${controlTransition} ${
+                    isOnCooldown
+                      ? 'border-dashed border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] opacity-60'
+                      : 'border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="xq-emoji text-[18px] leading-none shrink-0"
+                  >
+                    {reaction.emoji}
+                  </span>
+                  <span className="text-[13px] font-semibold leading-snug break-words">
+                    {reaction.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          );
+        })}
 
         {isOnCooldown && (
           <div
@@ -230,7 +246,7 @@ export function ReactionPickerPopover({
             aria-live="polite"
             className="mt-2 px-1 text-[13px] font-medium text-[var(--text-muted)] text-center"
           >
-            Đợi giây lát...
+            Đợi giây lát…
           </div>
         )}
       </div>
@@ -244,7 +260,7 @@ export function ReactionPickerPopover({
           className={`w-full min-h-[44px] px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-left ${controlTransition} ${
             muteOpponentReactions
               ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-primary)]'
-              : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] hover:border-[var(--border-interactive)]'
+              : 'border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] hover:border-[var(--border-strong)]'
           }`}
         >
           <span className="inline-flex items-center gap-2 min-w-0">

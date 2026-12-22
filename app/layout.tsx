@@ -1,14 +1,32 @@
 import type { Metadata, Viewport } from 'next';
 import { Be_Vietnam_Pro, Newsreader } from 'next/font/google';
 import './globals.css';
+import firebaseConfig from '../firebase-applet-config.json';
 
 import {
   SITE_URL,
   SITE_NAME,
+  SITE_SHORT_NAME,
   SITE_TITLE,
   SITE_DESCRIPTION,
   OG_IMAGE_PATH,
 } from '@/lib/site-config';
+
+const configuredAuthDomain = (() => {
+  const raw = (
+    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim() ||
+    firebaseConfig.authDomain ||
+    ''
+  ).toLowerCase();
+  return /^[a-z0-9.-]+$/.test(raw) && !raw.includes('..')
+    ? raw
+    : 'hello-world-2a393.firebaseapp.com';
+})();
+
+const allowedScriptHostsJson = JSON.stringify({
+  'apis.google.com': 1,
+  [configuredAuthDomain]: 1,
+});
 
 const beVietnamPro = Be_Vietnam_Pro({
   subsets: ['vietnamese', 'latin'],
@@ -44,7 +62,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: SITE_TITLE,
-    template: `%s | ${SITE_NAME}`,
+    template: `%s | ${SITE_SHORT_NAME}`,
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
@@ -155,7 +173,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
               (function() {
                 try {
                   if (window.trustedTypes && window.trustedTypes.createPolicy && !window.trustedTypes.defaultPolicy) {
-                    var allowedScriptHost = /^(apis\\.google\\.com|[a-z0-9-]+\\.firebaseapp\\.com|[a-z0-9-]+\\.googleapis\\.com)$/i;
+                    var allowedScriptHosts = ${allowedScriptHostsJson};
                     var blockedTags = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, BASE: 1, META: 1, LINK: 1, SVG: 1, MATH: 1, TEMPLATE: 1, NOSCRIPT: 1 };
                     var urlAttrs = { href: 1, src: 1, action: 1, formaction: 1, 'xlink:href': 1, poster: 1, background: 1 };
                     var emptyScriptTag = '<script>' + '<' + '/script>';
@@ -224,7 +242,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                             if (urlAttrs[lower]) {
                               var attrVal = getAttr.call(el, attrName) || '';
                               var cleaned = attrVal.replace(/[\\x00-\\x20]+/g, '').toLowerCase();
-                              if (cleaned.indexOf('javascript:') === 0 || cleaned.indexOf('vbscript:') === 0 || cleaned.indexOf('data:text/html') === 0 || cleaned.indexOf('data:image/svg') === 0) {
+                              if (cleaned.indexOf('javascript:') === 0 || cleaned.indexOf('vbscript:') === 0 || cleaned.indexOf('data:') === 0) {
                                 removeAttr.call(el, attrName);
                               }
                             }
@@ -244,7 +262,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                       },
                       createScriptURL: function(input) {
                         var parsed = new URL(input, window.location.origin);
-                        if (parsed.origin === window.location.origin || parsed.protocol === 'blob:' || (parsed.protocol === 'https:' && allowedScriptHost.test(parsed.hostname))) {
+                        if (parsed.origin === window.location.origin || parsed.protocol === 'blob:' || (parsed.protocol === 'https:' && allowedScriptHosts[parsed.hostname.toLowerCase()] === 1)) {
                           return input;
                         }
                         throw new TypeError('Blocked untrusted script URL: ' + input);

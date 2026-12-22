@@ -69,7 +69,7 @@ export function SaveGameModal({
       disableClose={loading}
       size="sm"
       titleId="save-game-title"
-      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl shadow-[var(--shadow-surface)] p-5 text-[var(--text-primary)]"
+      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-[var(--radius-lg)] shadow-[var(--shadow-surface)] p-5 text-[var(--text-primary)]"
     >
       <div className="flex items-center justify-between pb-3 border-b border-[var(--border-default)] gap-2">
         <h2
@@ -90,18 +90,7 @@ export function SaveGameModal({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} aria-busy={loading} className="mt-4 space-y-3.5">
-        {error && (
-          <div
-            key={errorNonce}
-            role="alert"
-            className="xq-shake p-3 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--text-danger-strong)] text-[var(--text-primary)] text-[13px] flex items-start gap-2"
-          >
-            <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-danger)] mt-0.5" aria-hidden="true" />
-            <span className="leading-relaxed">{error}</span>
-          </div>
-        )}
-
+      <form noValidate onSubmit={handleSubmit} aria-busy={loading} className="mt-4 space-y-3.5">
         <div>
           <label
             htmlFor="save-game-name"
@@ -113,12 +102,37 @@ export function SaveGameModal({
             id="save-game-name"
             type="text"
             required
+            autoComplete="off"
+            maxLength={120}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setName(next);
+              if (error && next.trim()) setError(null);
+            }}
+            onBlur={() => {
+              if (!name.trim()) setError('Vui lòng nhập tên ván cờ.');
+            }}
             aria-invalid={Boolean(error)}
+            aria-describedby={error ? 'save-game-error' : undefined}
             placeholder="Ví dụ: Khai cuộc Thuận Pháo ván 1"
-            className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border border-[var(--border-interactive)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+            className={`w-full min-h-[48px] px-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
+              error
+                ? 'border-[var(--text-danger-strong)] focus:border-[var(--text-danger-strong)]'
+                : 'border-[var(--border-interactive)] focus:border-[var(--border-focus)]'
+            }`}
           />
+          {error && (
+            <div
+              id="save-game-error"
+              key={errorNonce}
+              role="alert"
+              className="xq-shake mt-1.5 text-[13px] text-[var(--text-danger)] flex items-start gap-1.5"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="leading-snug">{error}</span>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-2">
@@ -126,14 +140,14 @@ export function SaveGameModal({
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="ui-ease min-h-[44px] px-4 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-sm font-semibold text-[var(--text-primary)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] disabled:opacity-60"
+            className="ui-ease min-h-[44px] px-4 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-sm font-semibold whitespace-nowrap text-[var(--text-primary)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] disabled:opacity-60"
           >
             Hủy
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="ui-ease min-h-[44px] px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-sm font-bold transition-[background-color,color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center gap-1.5 disabled:opacity-60"
+            className="ui-ease min-h-[44px] px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-sm font-bold whitespace-nowrap transition-[background-color,color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center gap-1.5 disabled:opacity-60"
           >
             {loading ? (
               <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />

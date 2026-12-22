@@ -6,6 +6,7 @@ import next from 'next';
 import { getRoomManager } from './server/room-manager';
 import { REMOTE_IP_HEADER, normalizeRemoteIp } from './server/security';
 import { attachWebSocketUpgrade, installGracefulShutdown } from './server/ws-upgrade';
+import { logEvent, resolveRequestId, serializeSafeError } from './server/logger';
 
 const parsedPort = Number.parseInt(process.env.PORT || '3000', 10);
 const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 3000;
@@ -17,8 +18,11 @@ const hasCompleteBuild = (): boolean =>
   existsSync(join(process.cwd(), '.next', 'server', 'pages-manifest.json'));
 
 if (!dev && !hasCompleteBuild()) {
-  console.error(
-    '[server] Missing production build in .next/. Run "npm run build" before "npm run start".'
+  logEvent(
+    'error',
+    'server.missing_build',
+    { message: 'Missing production build in .next/. Run npm run build before npm run start.' },
+    'cotuongonl-web'
   );
   process.exit(1);
 }
@@ -33,11 +37,26 @@ app
     const roomManager = getRoomManager();
 
     const server = createServer((req, res) => {
+      const requestId = resolveRequestId(req.headers['x-request-id']);
+      req.headers['x-request-id'] = requestId;
+      res.setHeader('X-Request-Id', requestId);
+
       const parsedUrl = parse(req.url || '/', true);
       // Unconditionally overwrite internal remote IP header so clients cannot spoof it
       req.headers[REMOTE_IP_HEADER] = normalizeRemoteIp(req.socket.remoteAddress);
 
-      Promise.resolve(handle(req, res, parsedUrl)).catch(() => {
+      Promise.resolve(handle(req, res, parsedUrl)).catch((err) => {
+        logEvent(
+          'error',
+          'http.request_failed',
+          {
+            request_id: requestId,
+            method: req.method || 'GET',
+            pathname: parsedUrl.pathname || '/',
+            ...serializeSafeError(err)
+          },
+          'cotuongonl-web'
+        );
         if (!res.headersSent) {
           res.statusCode = 503;
           res.end();
@@ -60,10 +79,10 @@ app
     installGracefulShutdown(server, wss, roomManager);
 
     server.listen(port, '0.0.0.0', () => {
-      console.log(`> Xiangqi Full-Stack Ready on http://0.0.0.0:${port}`);
+      logEvent('info', 'server.listening', { port, dev }, 'cotuongonl-web');
     });
   })
   .catch((err) => {
-    console.error('[server] Failed to start server:', err);
+    logEvent('error', 'server.start_failed', serializeSafeError(err), 'cotuongonl-web');
     process.exit(1);
   });

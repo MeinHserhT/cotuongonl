@@ -38,19 +38,19 @@ export const CapturedPieceBadge = React.memo(function CapturedPieceBadge({
         title={`Quân úp bí ẩn (${isRedPiece ? 'Đỏ' : 'Đen'})`}
       >
         <div
-          className={`${sizeClass} rounded-full flex items-center justify-center select-none font-piece font-bold text-[11px] sm:text-[12px] border-[1.5px] transition-[border-color,box-shadow] duration-150 ease-[var(--ease-out-smooth)] ${
+          className={`${sizeClass} rounded-full flex items-center justify-center select-none font-piece font-bold text-[12px] sm:text-[13px] border-[1.5px] transition-[border-color] duration-150 ease-[var(--ease-out-smooth)] ${
             isLatest ? 'ring-2 ring-[var(--border-focus)]' : ''
           } ${
             isRedPiece
               ? 'bg-[#7F1D1D] text-[#FDE68A] border-[#F59E0B]'
-              : 'bg-[#1E293B] text-[#E2E8F0] border-[#94A3B8]'
+              : 'bg-[#2C221A] text-[#F5EAD6] border-[#A89279]'
           }`}
         >
           <div
             className={`absolute inset-[1.5px] rounded-full pointer-events-none ${
               isRedPiece
                 ? 'border border-dashed border-[#F59E0B]'
-                : 'border border-solid border-[#94A3B8]'
+                : 'border border-solid border-[#A89279]'
             }`}
           />
         </div>
@@ -66,24 +66,24 @@ export const CapturedPieceBadge = React.memo(function CapturedPieceBadge({
       title={`${piece.nameVn} (Ăn ở nước #${index + 1})`}
     >
       <div
-        className={`${sizeClass} rounded-full flex items-center justify-center select-none font-serif font-black text-[11px] sm:text-[12px] border-[1.5px] transition-[transform,box-shadow,border-color] duration-150 ease-[var(--ease-out-smooth)] ${
+        className={`${sizeClass} rounded-full flex items-center justify-center select-none font-serif font-black text-[12px] sm:text-[13px] border-[1.5px] transition-[transform,border-color] duration-150 ease-[var(--ease-out-smooth)] ${
           isLatest ? 'ring-2 ring-[var(--border-focus)]' : ''
         } ${
           isRedPiece
             ? isZen
-              ? 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fed7aa_100%)] text-[#991B1B] border-amber-300'
-              : 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#fef2f2_65%,#fecaca_100%)] text-[#B91C1C] border-red-300'
+              ? 'bg-[radial-gradient(circle_at_35%_25%,#fffdf9_0%,#fef2f2_65%,#fed7aa_100%)] text-[#991B1B] border-amber-300'
+              : 'bg-[radial-gradient(circle_at_35%_25%,#fffdf9_0%,#fef2f2_65%,#fecaca_100%)] text-[#B91C1C] border-red-300'
             : isZen
-            ? 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#f1f5f9_65%,#94a3b8_100%)] text-[#0f172a] border-slate-300'
-            : 'bg-[radial-gradient(circle_at_35%_25%,#ffffff_0%,#f8fafc_65%,#cbd5e1_100%)] text-[#0f172a] border-slate-300'
+            ? 'bg-[radial-gradient(circle_at_35%_25%,#fffdf9_0%,#f4ede1_65%,#d8cab5_100%)] text-[#1c130d] border-[#b8a58e]'
+            : 'bg-[radial-gradient(circle_at_35%_25%,#fffdf9_0%,#f6efe4_65%,#dfd2be_100%)] text-[#1c130d] border-[#c2b09a]'
         }`}
         style={{
           textShadow: isRedPiece
             ? '0 0.5px 1px rgba(255,255,255,0.9), 0 -0.5px 1px rgba(153,27,27,0.4)'
-            : '0 0.5px 1px rgba(255,255,255,0.9), 0 -0.5px 1px rgba(0,0,0,0.5)'
+            : '0 0.5px 1px rgba(255,255,255,0.9), 0 -0.5px 1px rgba(28,19,13,0.45)'
         }}
       >
-        <div className="absolute inset-[1.5px] rounded-full border border-slate-300/35 pointer-events-none" />
+        <div className="absolute inset-[1.5px] rounded-full border border-[#a89279]/35 pointer-events-none" />
         <span
           aria-hidden="true"
           className="font-piece font-bold"

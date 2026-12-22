@@ -140,8 +140,7 @@ export function useAuth() {
       setProfile(prof);
       return res.user;
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Đăng nhập thất bại';
-      const friendlyMsg = getFriendlyErrorMessage(message);
+      const friendlyMsg = getFriendlyErrorMessage(err);
       setAuthError(friendlyMsg);
       throw new Error(friendlyMsg);
     }
@@ -161,14 +160,14 @@ export function useAuth() {
       ]);
       const cleanEmail = email.trim();
       if (!isValidEmailAddress(cleanEmail)) {
-        throw new Error('Địa chỉ email không hợp lệ. Vui lòng kiểm tra lại.');
+        throw new FriendlyAuthError('Địa chỉ email không hợp lệ. Vui lòng kiểm tra lại.');
       }
       if (pass.length < MIN_PASSWORD_LENGTH || pass.length > MAX_PASSWORD_LENGTH) {
-        throw new Error(`Mật khẩu phải từ ${MIN_PASSWORD_LENGTH} đến ${MAX_PASSWORD_LENGTH} ký tự.`);
+        throw new FriendlyAuthError(`Mật khẩu phải từ ${MIN_PASSWORD_LENGTH} đến ${MAX_PASSWORD_LENGTH} ký tự.`);
       }
       const nameCheck = sanitizeDisplayName(displayName);
       if (!nameCheck.ok) {
-        throw new Error(nameCheck.error);
+        throw new FriendlyAuthError(nameCheck.error);
       }
       const res = await createUserWithEmailAndPassword(auth, cleanEmail, pass);
       await updateProfile(res.user, { displayName: nameCheck.value });
@@ -179,8 +178,7 @@ export function useAuth() {
       setProfile(prof);
       return res.user;
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Đăng ký thất bại';
-      const friendlyMsg = getFriendlyErrorMessage(message);
+      const friendlyMsg = getFriendlyErrorMessage(err);
       setAuthError(friendlyMsg);
       throw new Error(friendlyMsg);
     }
@@ -200,14 +198,12 @@ export function useAuth() {
       try {
         const prof = await getOrCreateUserProfile(res.user);
         setProfile(prof);
-      } catch (profErr) {
-        console.warn('Could not sync profile to Firestore, using fallback profile:', profErr);
+      } catch {
         setProfile(createDefaultProfile(res.user));
       }
       return res.user;
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Đăng nhập Google thất bại';
-      const friendlyMsg = getFriendlyErrorMessage(message);
+      const friendlyMsg = getFriendlyErrorMessage(err);
       setAuthError(friendlyMsg);
       throw new Error(friendlyMsg);
     }
@@ -227,14 +223,12 @@ export function useAuth() {
       try {
         const prof = await getOrCreateUserProfile(res.user);
         setProfile(prof);
-      } catch (profErr) {
-        console.warn('Guest profile fallback:', profErr);
+      } catch {
         setProfile(createDefaultProfile(res.user));
       }
       return res.user;
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Chế độ khách thất bại';
-      const friendlyMsg = getFriendlyErrorMessage(message);
+      const friendlyMsg = getFriendlyErrorMessage(err);
       setAuthError(friendlyMsg);
       throw new Error(friendlyMsg);
     }
@@ -327,8 +321,8 @@ export function useAuth() {
       syncedTrainerUidRef.current = null;
       setUser(null);
       setProfile(null);
-    } catch (err: unknown) {
-      console.error('Sign out error:', err);
+    } catch {
+      console.warn('[Auth] Sign out failed.');
     }
   }, []);
 
@@ -341,8 +335,12 @@ export function useAuth() {
       ]);
       await sendPasswordResetEmail(auth, email.trim());
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Gửi email đặt lại mật khẩu thất bại';
-      const friendlyMsg = getFriendlyErrorMessage(message);
+      const raw = extractRawAuthErrorText(err);
+      // Swallow auth/user-not-found so password reset cannot enumerate registered accounts.
+      if (raw.includes('auth/user-not-found')) {
+        return;
+      }
+      const friendlyMsg = getFriendlyErrorMessage(err);
       setAuthError(friendlyMsg);
       throw new Error(friendlyMsg);
     }
@@ -383,7 +381,12 @@ export function useAuth() {
 
       const payload = (await res.json().catch(() => null)) as { code?: string; error?: string } | null;
       if (res.status !== 501 && payload?.code !== 'admin-unavailable') {
-        throw new Error(payload?.error || 'Không thể xóa tài khoản lúc này. Vui lòng thử lại sau.');
+        if (payload?.code === 'requires-recent-login') {
+          throw new Error('auth/requires-recent-login');
+        }
+        throw new FriendlyAuthError(
+          payload?.error || 'Không thể xóa tài khoản lúc này. Vui lòng thử lại sau.'
+        );
       }
 
       // Fallback when Admin SDK is not configured on the frontend host:
@@ -405,8 +408,7 @@ export function useAuth() {
       setProfile(null);
       return 'client';
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Xóa tài khoản thất bại';
-      const friendlyMsg = getFriendlyErrorMessage(message);
+      const friendlyMsg = getFriendlyErrorMessage(err);
       setAuthError(friendlyMsg);
       throw new Error(friendlyMsg);
     }
@@ -429,33 +431,68 @@ export function useAuth() {
   };
 }
 
-function getFriendlyErrorMessage(msg: string): string {
+class FriendlyAuthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FriendlyAuthError';
+  }
+}
+
+function extractRawAuthErrorText(err: unknown): string {
+  if (typeof err === 'string') return err;
+  if (err && typeof err === 'object') {
+    const code = 'code' in err && typeof err.code === 'string' ? err.code : '';
+    const message = 'message' in err && typeof err.message === 'string' ? err.message : '';
+    return `${code} ${message}`.trim();
+  }
+  return '';
+}
+
+function getFriendlyErrorMessage(err: unknown): string {
+  if (err instanceof FriendlyAuthError) {
+    return err.message;
+  }
+  const msg = extractRawAuthErrorText(err);
   if (msg.includes('auth/unauthorized-domain')) {
-    return 'Tên miền preview hiện tại chưa được cấp quyền trong Firebase Console (auth/unauthorized-domain). Bạn có thể đăng nhập bằng Email/Mật khẩu hoặc chọn "Chơi nhanh với tài khoản Khách" bên dưới để vào chơi ngay!';
+    return 'Tên miền hiện tại chưa hỗ trợ đăng nhập Google. Bạn có thể đăng nhập bằng Email hoặc chọn "Chơi với tư cách khách" bên dưới.';
   }
   if (msg.includes('auth/popup-blocked')) {
-    return 'Trình duyệt đã chặn cửa sổ Popup đăng nhập Google. Vui lòng cấp quyền mở popup trên thanh địa chỉ, hoặc dùng Đăng nhập Email / Khách.';
+    return 'Trình duyệt đã chặn cửa sổ đăng nhập Google. Vui lòng cho phép mở cửa sổ bật lên trên thanh địa chỉ, hoặc dùng Email / chế độ khách.';
   }
   if (msg.includes('auth/operation-not-allowed')) {
-    return 'Phương thức Google Sign-In chưa được kích hoạt trong Firebase Authentication. Vui lòng đăng nhập bằng Email hoặc Chế độ Khách.';
+    return 'Phương thức đăng nhập Google hiện chưa khả dụng. Vui lòng đăng nhập bằng Email hoặc chọn "Chơi với tư cách khách".';
   }
   if (msg.includes('auth/popup-closed-by-user')) {
-    return 'Cửa sổ đăng nhập Google đã được đóng trước khi hoàn tất xác thực.';
+    return 'Cửa sổ đăng nhập Google đã đóng trước khi hoàn tất xác thực.';
   }
   if (msg.includes('auth/cancelled-popup-request')) {
-    return 'Yêu cầu mở cửa sổ đăng nhập trước đó đang diễn ra hoặc đã bị hủy. Vui lòng bấm thử lại.';
+    return 'Yêu cầu đăng nhập trước đó chưa hoàn tất hoặc đã bị hủy. Vui lòng thử lại.';
   }
   if (msg.includes('auth/account-exists-with-different-credential')) {
-    return 'Email này đã liên kết với tài khoản bằng mật khẩu. Vui lòng đăng nhập bằng Email và Mật khẩu.';
+    return 'Email này đã liên kết với phương thức mật khẩu. Vui lòng đăng nhập bằng Email và Mật khẩu.';
   }
-  if (msg.includes('auth/requires-recent-login')) {
+  if (msg.includes('auth/requires-recent-login') || msg.includes('requires-recent-login')) {
     return 'Vì lý do bảo mật, vui lòng đăng xuất rồi đăng nhập lại trước khi xóa tài khoản.';
   }
+  if (msg.includes('auth/too-many-requests')) {
+    return 'Bạn đã thử quá nhiều lần. Vui lòng chờ vài phút rồi thử lại.';
+  }
   if (msg.includes('auth/invalid-email')) return 'Email không hợp lệ. Vui lòng kiểm tra lại.';
-  if (msg.includes('auth/user-not-found')) return 'Không tìm thấy tài khoản với email này.';
-  if (msg.includes('auth/wrong-password') || msg.includes('auth/invalid-credential')) return 'Mật khẩu hoặc email không chính xác.';
-  if (msg.includes('auth/email-already-in-use')) return 'Email này đã được đăng ký. Vui lòng chuyển sang tab Đăng nhập.';
-  if (msg.includes('auth/weak-password')) return 'Mật khẩu quá ngắn. Vui lòng nhập tối thiểu 6 ký tự.';
-  if (msg.includes('auth/network-request-failed')) return 'Lỗi kết nối mạng. Vui lòng thử lại sau.';
-  return msg;
+  if (
+    msg.includes('auth/user-not-found') ||
+    msg.includes('auth/wrong-password') ||
+    msg.includes('auth/invalid-credential')
+  ) {
+    return 'Email hoặc mật khẩu không chính xác.';
+  }
+  if (msg.includes('auth/email-already-in-use')) {
+    return 'Email này đã được đăng ký. Vui lòng chuyển sang tab Đăng nhập.';
+  }
+  if (msg.includes('auth/weak-password')) {
+    return 'Mật khẩu quá ngắn. Vui lòng nhập tối thiểu 8 ký tự.';
+  }
+  if (msg.includes('auth/network-request-failed')) {
+    return 'Lỗi kết nối mạng. Vui lòng kiểm tra đường truyền và thử lại.';
+  }
+  return 'Không thể xác thực lúc này. Vui lòng thử lại sau.';
 }

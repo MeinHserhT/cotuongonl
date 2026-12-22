@@ -340,6 +340,24 @@ export function ModalShell({
     dialog.setAttribute('closedby', disableClose ? 'none' : 'any');
   }, [isOpen, disableClose]);
 
+  useEffect(() => {
+    if (!isOpen || variant !== 'drawer') return;
+    const handleWindowBlur = () => {
+      if (!dragRef.current) return;
+      dragRef.current = null;
+      cancelSpringRef.current?.();
+      cancelSpringRef.current = null;
+      const dialog = dialogRef.current;
+      if (dialog) {
+        dialog.style.transform = '';
+        dialog.style.removeProperty('--xq-backdrop-alpha');
+        delete dialog.dataset.dragging;
+      }
+    };
+    window.addEventListener('blur', handleWindowBlur);
+    return () => window.removeEventListener('blur', handleWindowBlur);
+  }, [isOpen, variant]);
+
   if (!isOpen) return null;
 
   const isDrawer = variant === 'drawer';
@@ -358,7 +376,7 @@ export function ModalShell({
   const hasCustomMaxWidth = /\bmax-w-/.test(panelClassName);
   const widthClass = isDrawer
     ? `w-full ${hasCustomMaxWidth ? '' : SIZE_CLASSES[size]}`
-    : `w-[calc(100vw-2rem)] ${hasCustomMaxWidth ? '' : SIZE_CLASSES[size]}`;
+    : `w-[calc(100dvw-2rem)] ${hasCustomMaxWidth ? '' : SIZE_CLASSES[size]}`;
 
   const extraDialogClasses = backdropClassName
     .split(/\s+/)

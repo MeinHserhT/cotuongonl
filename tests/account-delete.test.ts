@@ -1,8 +1,16 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { NextRequest } from 'next/server';
-import { handleAccountDeleteRequest, type AccountDeleteDeps } from '../server/account-delete';
+import {
+  AccountDeleteRateLimiter,
+  RECENT_LOGIN_MAX_AGE_SECONDS,
+  handleAccountDeleteRequest,
+  type AccountDeleteDeps
+} from '../server/account-delete';
 import { clearLocalAppData } from '../lib/firebase';
+
+const FIXED_NOW_MS = 1_766_375_000_000;
+const FRESH_AUTH_TIME = Math.floor(FIXED_NOW_MS / 1000) - 30;
 
 function makeReq(
   body: string,
@@ -23,9 +31,11 @@ function makeReq(
 function makeDeps(overrides: Partial<AccountDeleteDeps> = {}): AccountDeleteDeps {
   return {
     isAdminAvailable: () => true,
-    verifyToken: async () => ({ uid: 'user_123' }),
+    verifyToken: async () => ({ uid: 'user_123', authTime: FRESH_AUTH_TIME }),
     deleteAccount: async () => 'deleted',
     checkRateLimit: () => true,
+    evictUser: () => {},
+    now: () => FIXED_NOW_MS,
     ...overrides,
   };
 }
@@ -71,8 +81,59 @@ describe('handleAccountDeleteRequest', () => {
     assert.equal(res2.status, 401);
   });
 
-  it('deletes verified user account and returns 200', async () => {
+  it('rejects stale non-anonymous auth_time (> 5 minutes) with 401 requires-recent-login', async () => {
+    const staleAuthTime = Math.floor(FIXED_NOW_MS / 1000) - (RECENT_LOGIN_MAX_AGE_SECONDS + 30);
+    const req = makeReq(JSON.stringify({ confirm: true }), {
+      authorization: 'Bearer stale_tok',
+    });
+    const res = await handleAccountDeleteRequest(
+      req,
+      makeDeps({
+        verifyToken: async () => ({ uid: 'player_stale', authTime: staleAuthTime, isAnonymous: false }),
+      })
+    );
+    assert.equal(res.status, 401);
+    const json = (await res.json()) as { code?: string };
+    assert.equal(json.code, 'requires-recent-login');
+  });
+
+  it('enforces strict 5 attempts per 15 minutes rate limit without colliding unknown-IP tokens', async () => {
+    const limiter = new AccountDeleteRateLimiter();
+    for (let i = 0; i < 5; i++) {
+      const req = makeReq(JSON.stringify({ confirm: true }), {
+        authorization: 'Bearer user_a_token',
+      });
+      const res = await handleAccountDeleteRequest(
+        req,
+        makeDeps({ checkRateLimit: (key) => limiter.check(key, FIXED_NOW_MS + i * 1000) })
+      );
+      assert.equal(res.status, 200);
+    }
+
+    // 6th attempt for same token is rejected with 429
+    const blockedReq = makeReq(JSON.stringify({ confirm: true }), {
+      authorization: 'Bearer user_a_token',
+    });
+    const blockedRes = await handleAccountDeleteRequest(
+      blockedReq,
+      makeDeps({ checkRateLimit: (key) => limiter.check(key, FIXED_NOW_MS + 6000) })
+    );
+    assert.equal(blockedRes.status, 429);
+
+    // Different user token without IP header gets its own token-scoped bucket
+    const otherUserReq = makeReq(JSON.stringify({ confirm: true }), {
+      authorization: 'Bearer user_b_token',
+    });
+    const otherUserRes = await handleAccountDeleteRequest(
+      otherUserReq,
+      makeDeps({ checkRateLimit: (key) => limiter.check(key, FIXED_NOW_MS + 7000) })
+    );
+    assert.equal(otherUserRes.status, 200);
+  });
+
+  it('deletes verified user account, evicts in-memory sessions, and returns 200', async () => {
     let deletedUid: string | null = null;
+    let evictedUid: string | null = null;
     let checkedRevoked = false;
     const req = makeReq(JSON.stringify({ confirm: true }), {
       authorization: 'Bearer valid_tok',
@@ -82,17 +143,22 @@ describe('handleAccountDeleteRequest', () => {
       makeDeps({
         verifyToken: async (_tok, checkRevoked) => {
           checkedRevoked = checkRevoked;
-          return { uid: 'player_42' };
+          return { uid: 'player_42', authTime: FRESH_AUTH_TIME };
         },
         deleteAccount: async (uid) => {
           deletedUid = uid;
           return 'deleted';
+        },
+        evictUser: (uid) => {
+          evictedUid = uid;
         },
       })
     );
     assert.equal(res.status, 200);
     assert.equal(checkedRevoked, true);
     assert.equal(deletedUid, 'player_42');
+    assert.equal(evictedUid, 'player_42');
+    assert.ok(res.headers.get('x-request-id'));
   });
 });
 

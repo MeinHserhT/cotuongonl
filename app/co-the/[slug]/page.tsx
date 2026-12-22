@@ -150,7 +150,7 @@ export default async function CoTheDetailPage({
         { label: puzzle.title },
       ]}
       playHref="/"
-      playLabel="Chơi ngay"
+      playLabel="Vào bàn cờ"
     >
       <script
         type="application/ld+json"

@@ -177,7 +177,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
 
             <div className="flex flex-col items-center min-w-0 w-full gap-0.5">
               <div
-                className="text-[13px] font-semibold truncate leading-snug max-w-full text-[var(--text-primary)]"
+                className="text-[13px] font-semibold line-clamp-2 break-words leading-snug max-w-full text-[var(--text-primary)]"
                 title={title}
               >
                 {title}
@@ -185,7 +185,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
 
               <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0 text-[13px] leading-snug w-full text-[var(--text-secondary)]">
                 {badgeLabel && badgeLabel !== title && (
-                  <span className="truncate max-w-full">{badgeLabel}</span>
+                  <span className="max-w-full break-words">{badgeLabel}</span>
                 )}
                 {rank && elo ? (
                   <span className="tabular-nums font-semibold text-[var(--text-accent)]">
@@ -202,7 +202,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                     className="inline-flex items-center gap-1 font-semibold text-[var(--text-accent)] text-center leading-snug"
                   >
                     <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
-                    <span className="truncate">Đang tính...</span>
+                    <span>Đang tính…</span>
                   </span>
                 ) : isActive ? (
                   isCheck ? (
@@ -212,7 +212,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                     </span>
                   ) : (
                     <span
-                      className={`inline-flex items-center gap-1 font-semibold truncate ${
+                      className={`inline-flex items-center gap-1 font-semibold ${
                         isUrgent15s
                           ? 'text-[var(--text-danger)] font-bold'
                           : isRed
@@ -224,7 +224,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                     </span>
                   )
                 ) : (
-                  <span className="truncate text-[var(--text-muted)]">
+                  <span className="text-[var(--text-muted)]">
                     Đợi lượt
                   </span>
                 )}
@@ -307,7 +307,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                         : 'text-[var(--text-muted)]'
                     }`}
                   />
-                  <span className="truncate">{hasTurnTimer ? 'Nước đi' : 'Đồng hồ'}</span>
+                  <span>{hasTurnTimer ? 'Nước đi' : 'Đồng hồ'}</span>
                 </>
               )}
             </div>
@@ -381,7 +381,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
         <div className="w-full px-3 py-1.5 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] flex items-center justify-between gap-2 text-[13px] z-20 shrink-0">
           <div className="flex items-center gap-1.5 font-medium min-w-0">
             <Eye className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-            <span className="truncate">
+            <span>
               Đang xem lại nước thứ <strong className="tabular-nums">{inspectMoveIndex + 1}</strong>
             </span>
           </div>
@@ -443,15 +443,15 @@ export const PlayerBlock = React.memo(function PlayerBlock({
           </div>
 
           <div className="flex flex-col min-w-0">
-            <div className="flex items-baseline gap-1 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0 min-w-0">
               <div
-                className="text-[13px] sm:text-sm font-semibold truncate text-[var(--text-primary)]"
+                className="text-[13px] sm:text-sm font-semibold line-clamp-2 break-words text-[var(--text-primary)]"
                 title={title}
               >
                 {title}
               </div>
 
-              <div className="flex items-center gap-1 text-[13px] truncate shrink-0 text-[var(--text-secondary)]">
+              <div className="flex items-center gap-1 text-[13px] shrink-0 text-[var(--text-secondary)]">
                 {badgeLabel && badgeLabel !== title && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -474,25 +474,25 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                 <span
                   role="status"
                   aria-live="polite"
-                  className="inline-flex items-center gap-1 font-semibold text-[var(--text-accent)] truncate"
+                  className="inline-flex items-center gap-1 font-semibold text-[var(--text-accent)]"
                 >
                   <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
-                  <span>Máy đang tính...</span>
+                  <span>Máy đang tính…</span>
                 </span>
               ) : isActive ? (
                 isCheck ? (
-                  <span className="inline-flex items-center gap-1 font-bold text-[var(--text-danger)] truncate">
+                  <span className="inline-flex items-center gap-1 font-bold text-[var(--text-danger)]">
                     <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Chiếu tướng!</span>
                   </span>
                 ) : isUrgent15s ? (
-                  <span className="inline-flex items-center gap-1 font-bold text-[var(--text-danger)] truncate">
+                  <span className="inline-flex items-center gap-1 font-bold text-[var(--text-danger)]">
                     <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span className="tabular-nums">Còn {thinkingRemaining}s!</span>
                   </span>
                 ) : (
                   <span
-                    className={`inline-flex items-center gap-1 font-semibold truncate ${
+                    className={`inline-flex items-center gap-1 font-semibold ${
                       isRed ? 'text-[var(--text-danger)]' : 'text-[var(--text-accent)]'
                     }`}
                   >
@@ -500,7 +500,7 @@ export const PlayerBlock = React.memo(function PlayerBlock({
                   </span>
                 )
               ) : (
-                <span className="truncate text-[var(--text-muted)]">
+                <span className="text-[var(--text-muted)]">
                   Đợi lượt
                 </span>
               )}

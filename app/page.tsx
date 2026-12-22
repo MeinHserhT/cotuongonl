@@ -13,6 +13,7 @@ export const metadata: Metadata = {
     canonical: '/',
     languages: {
       'vi-VN': '/',
+      'x-default': '/',
     },
   },
 };

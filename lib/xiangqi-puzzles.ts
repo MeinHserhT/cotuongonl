@@ -79,7 +79,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
     fen: '3rkh3/4h4/2e6/r8/4R4/9/9/9/9/3AK1E2',
     sideToMove: 'r',
     solution: [{ fromR: 4, fromC: 4, toR: 1, toC: 4 }],
-    hintText: 'Tướng Đỏ đang khống chế lộ 5. Hãy dùng Xe đâm thẳng vào trung tâm!',
+    hintText: 'Tướng Đỏ đang khống chế lộ 5. Hãy dùng Xe đâm thẳng vào trung tâm.',
     explanation:
       'Xe 5 tiến 3 chém Mã chiếu bí. Tướng Đen không thể ăn Xe vì phạm luật Lộ Mặt Tướng (Bạch Kiểm Tướng), còn hai cánh trái phải bị chính quân nhà cản lối.',
     category: 'Bạch kiểm tướng',
@@ -93,7 +93,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
     fen: '4k4/2R6/3a1a3/7R1/9/9/9/9/9/5K3',
     sideToMove: 'r',
     solution: [{ fromR: 3, fromC: 7, toR: 0, toC: 7 }],
-    hintText: 'Một Xe đã khóa chặt tuyến 2. Hãy đưa Xe còn lại tiến thẳng xuống đáy!',
+    hintText: 'Một Xe đã khóa chặt tuyến 2. Hãy đưa Xe còn lại tiến thẳng xuống đáy.',
     explanation:
       'Xe 2 tiến 3 chiếu sát đáy. Xe còn lại ở hàng 2 bịt kín đường xuống của Tướng Đen, tạo thành sát chiêu Song Xe Thác kinh điển.',
     category: 'Song Xe đoạt mệnh',
@@ -121,7 +121,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
     fen: '4k4/9/4H4/9/7C1/9/2p6/9/9/3KA4',
     sideToMove: 'r',
     solution: [{ fromR: 4, fromC: 7, toR: 4, toC: 4 }],
-    hintText: 'Mã Đỏ đã khóa hai ô trái phải của Tướng Đen. Hãy bình Pháo vào trung lộ làm ngòi!',
+    hintText: 'Mã Đỏ đã khóa hai ô trái phải của Tướng Đen. Hãy bình Pháo vào trung lộ làm ngòi.',
     explanation:
       'Pháo 2 bình 5 tạo sát chiêu Mã Hậu Pháo trứ danh: Mã vừa làm ngòi cho Pháo chiếu dọc lộ 5, vừa khống chế hai cửa thoát bên cánh của Tướng Đen.',
     category: 'Mã hậu Pháo',
@@ -149,7 +149,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
     fen: '3akr3/4h4/9/9/4H4/9/9/9/9/3K5',
     sideToMove: 'r',
     solution: [{ fromR: 4, fromC: 4, toR: 2, toC: 3 }],
-    hintText: 'Nhảy Mã vào góc cung Tướng (Quải Giác Mã) để chiếu bí khi Tướng Đen bị quân nhà vây kín!',
+    hintText: 'Nhảy Mã vào góc cung Tướng (Quải Giác Mã) để chiếu bí khi Tướng Đen bị quân nhà vây kín.',
     explanation:
       'Mã 5 tiến 6 nhảy vào góc sĩ tượng (Quải Giác Mã) chiếu bí. Tướng Đen không thể di chuyển vì cả ba hướng thoát đều bị chính Sĩ, Xe và Mã nhà bít kín.',
     category: 'Sát chiêu 1 nước',
@@ -163,7 +163,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
     fen: '3ak4/4a4/5R3/4P4/9/4C4/9/9/9/5K3',
     sideToMove: 'r',
     solution: [{ fromR: 2, fromC: 5, toR: 0, toC: 5 }],
-    hintText: 'Sĩ Đen ở tâm cung đang bị Pháo đầu ghim cứng. Hãy đưa Xe tiến thẳng đáy khóa cửa cung!',
+    hintText: 'Sĩ Đen ở tâm cung đang bị Pháo đầu ghim cứng. Hãy đưa Xe tiến thẳng đáy khóa cửa cung.',
     explanation:
       'Xe 4 tiến 2 khóa chặt cửa cung (Thiết Môn Thuyên). Sĩ Đen ở tâm cung không dám ăn Xe vì sẽ hở mặt Pháo đầu, còn Tướng Đen cũng không thể ăn Xe vì phạm mặt Tướng Đỏ lộ 4.',
     category: 'Sát chiêu 1 nước',
@@ -177,7 +177,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
     fen: '3k5/2P6/3P1a3/9/9/9/9/9/9/3AK4',
     sideToMove: 'r',
     solution: [{ fromR: 2, fromC: 3, toR: 1, toC: 3 }],
-    hintText: 'Tướng Đỏ khóa chặt trung lộ. Hãy đẩy Tốt tiến 1 bước có Tốt cánh bảo vệ!',
+    hintText: 'Tướng Đỏ khóa chặt trung lộ. Hãy đẩy Tốt tiến 1 bước có Tốt cánh bảo vệ.',
     explanation:
       'Binh 6 tiến 1 chiếu sát. Hai Tốt liên hoàn yểm trợ nhau khiến Tướng Đen không thể ăn, đồng thời không thể bình vào lộ 5 vì gặp mặt Tướng Đỏ.',
     category: 'Tàn cuộc kinh điển',
@@ -217,7 +217,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
       { fromR: 0, fromC: 4, toR: 0, toC: 3 },
       { fromR: 2, fromC: 8, toR: 0, toC: 8 },
     ],
-    hintText: 'Bình Pháo vào trung lộ chiếu ép Tướng Đen dạt cánh, rồi đưa Pháo biên lên đáy chiếu bí!',
+    hintText: 'Bình Pháo vào trung lộ chiếu ép Tướng Đen dạt cánh, rồi đưa Pháo biên lên đáy chiếu bí.',
     explanation:
       'Pháo 2 bình 5 tạo Pháo đầu chiếu ép Tướng Đen chạy sang lộ 4 (không dám ăn Mã vì lộ mặt Tướng Đỏ). Ngay sau đó Pháo 1 tiến 2 xuống đáy mượn Mã làm ngòi hoàn thành Thiên Địa Pháo tuyệt sát.',
     category: 'Pháo trùng',
@@ -235,7 +235,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
       { fromR: 0, fromC: 4, toR: 0, toC: 3 },
       { fromR: 4, fromC: 3, toR: 2, toC: 2 },
     ],
-    hintText: 'Dùng Xe chém Sĩ tâm nhờ mặt Tướng Đỏ, ép Tướng Đen dạt cánh rồi nhảy Mã sát cục!',
+    hintText: 'Dùng Xe chém Sĩ tâm nhờ mặt Tướng Đỏ, ép Tướng Đen dạt cánh rồi nhảy Mã sát cục.',
     explanation:
       'Xe 2 bình 5 chém Sĩ chiếu tướng (Tướng Đen không dám ăn vì lộ mặt Tướng Đỏ), buộc Tướng Đen bình 4. Tiếp theo Mã 6 tiến 7 chiếu bí khi Xe Đỏ khóa hàng 2 và Tướng Đỏ giữ lộ 5.',
     category: 'Bạch kiểm tướng',
@@ -253,7 +253,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
       { fromR: 0, fromC: 4, toR: 0, toC: 3 },
       { fromR: 2, fromC: 0, toR: 0, toC: 0 },
     ],
-    hintText: 'Nhảy Ngọa Tào Mã ép Tướng Đen chạy sang trái, rồi đưa Xe biên tiến thẳng đáy!',
+    hintText: 'Nhảy Ngọa Tào Mã ép Tướng Đen chạy sang trái, rồi đưa Xe biên tiến thẳng đáy.',
     explanation:
       'Mã 8 tiến 7 chiếu ép Tướng Đen chạy sang lộ 4 (lộ 6 đã bị Tướng Đỏ khóa). Xe 9 tiến 2 xuống đáy chiếu bí, còn ô xuống bị Tốt Đỏ kiểm soát hoàn toàn.',
     category: 'Mã hậu Pháo',
@@ -271,7 +271,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
       { fromR: 1, fromC: 3, toR: 2, toC: 3 },
       { fromR: 6, fromC: 3, toR: 4, toC: 4 },
     ],
-    hintText: 'Dùng Mã cánh trái nhảy chiếu ép Tướng Đen lên lầu 3, rồi tung Mã thứ hai khóa cổ!',
+    hintText: 'Dùng Mã cánh trái nhảy chiếu ép Tướng Đen lên lầu 3, rồi tung Mã thứ hai khóa cổ.',
     explanation:
       'Mã 8 tiến 7 chiếu ép Tướng Đen tiến 1 lên tuyến 3. Sau đó Mã 6 tiến 5 chiếu bí: Mã trước khóa ô lùi, còn Tốt Đỏ giữ chặt ô bình sang trung lộ (Song Mã Ẩm Tuyền).',
     category: 'Tàn cuộc kinh điển',
@@ -289,7 +289,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
       { fromR: 0, fromC: 3, toR: 0, toC: 4 },
       { fromR: 4, fromC: 7, toR: 4, toC: 4 },
     ],
-    hintText: 'Nhảy Mã vào trung lộ ép Tướng Đen vào trục giữa, rồi bình Pháo hoàn thành Mã Hậu Pháo!',
+    hintText: 'Nhảy Mã vào trung lộ ép Tướng Đen vào trục giữa, rồi bình Pháo hoàn thành Mã Hậu Pháo.',
     explanation:
       'Mã 7 tiến 5 chiếu ép Tướng Đen bình 5 (Tốt Đỏ đã chặn đường xuống). Kế tiếp Pháo 2 bình 5 lập tức tạo thế Mã Hậu Pháo tuyệt sát.',
     category: 'Mã hậu Pháo',
@@ -307,7 +307,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
       { fromR: 1, fromC: 3, toR: 0, toC: 3 },
       { fromR: 3, fromC: 7, toR: 0, toC: 7 },
     ],
-    hintText: 'Dùng Xe chiếu hàng 2 đẩy Tướng Đen về đáy, sau đó đưa Pháo lên tạo Trùng Pháo ngang!',
+    hintText: 'Dùng Xe chiếu hàng 2 đẩy Tướng Đen về đáy, sau đó đưa Pháo lên tạo Trùng Pháo ngang.',
     explanation:
       'Xe 8 tiến 1 chiếu buộc Tướng Đen thoái về đáy (Tốt Đỏ chặn ô tiến, Tướng Đỏ giữ lộ 5). Pháo 2 tiến 3 lập thành Trùng Pháo ngang đáy không thể hóa giải.',
     category: 'Pháo trùng',
@@ -331,7 +331,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
       { fromR: 2, fromC: 5, toR: 1, toC: 4 },
       { fromR: 2, fromC: 4, toR: 1, toC: 4 },
     ],
-    hintText: 'Đừng tiếc quân! Phế liên tiếp cả hai Xe vào tâm cung để Tốt Đỏ kết liễu bằng mặt Tướng.',
+    hintText: 'Phế liên tiếp cả hai Xe vào tâm cung để Tốt Đỏ kết liễu bằng mặt Tướng.',
     explanation:
       'Sát chiêu phế song Xe kinh điển: Xe 8 bình 5 ăn Xe (buộc Sĩ ăn lên), Xe 2 bình 5 tiếp tục phế (buộc Sĩ còn lại ăn lên), cuối cùng Binh 5 tiến 1 chém Sĩ chiếu bí nhờ mặt Tướng Đỏ.',
     category: 'Bạch kiểm tướng',
@@ -351,7 +351,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
       { fromR: 1, fromC: 4, toR: 0, toC: 4 },
       { fromR: 2, fromC: 1, toR: 0, toC: 1 },
     ],
-    hintText: 'Lần lượt dùng hai Xe bậc thang ép Tướng Đen lùi từng tuyến một cho tới đáy!',
+    hintText: 'Lần lượt dùng hai Xe bậc thang ép Tướng Đen lùi từng tuyến một cho tới đáy.',
     explanation:
       'Kỹ thuật Song Xe Thác 3 nhịp chuẩn mực: Xe 8 tiến 1 đẩy Tướng lên tuyến 2, Xe 2 tiến 2 đẩy tiếp về đáy, và Xe 8 tiến 2 khóa sổ tuyệt sát.',
     category: 'Song Xe đoạt mệnh',
@@ -371,7 +371,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
       { fromR: 0, fromC: 4, toR: 0, toC: 3 },
       { fromR: 5, fromC: 8, toR: 0, toC: 8 },
     ],
-    hintText: 'Xe chiếu ép Tướng về đáy, Mã nhảy Ngọa Tào đuổi Tướng sang trái, rồi Pháo biên lên đáy tạo Trùng Pháo!',
+    hintText: 'Xe chiếu ép Tướng về đáy, Mã nhảy Ngọa Tào đuổi Tướng sang trái, rồi Pháo biên lên đáy tạo Trùng Pháo.',
     explanation:
       'Ba binh chủng phối hợp nhịp nhàng: Xe 2 tiến 1 ép Tướng Đen về đáy (Tốt Đỏ khóa ô tiến); Mã 8 tiến 7 chiếu buộc Tướng bình 4 (không dám ăn Pháo đáy vì lộ mặt Tướng Đỏ); cuối cùng Pháo 1 tiến 5 tạo thế Trùng Pháo ngang đáy tuyệt sát.',
     category: 'Mã hậu Pháo',
@@ -391,7 +391,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
       { fromR: 0, fromC: 4, toR: 0, toC: 3 },
       { fromR: 2, fromC: 3, toR: 1, toC: 3 },
     ],
-    hintText: 'Xe ép Tướng về đáy, Mã nhảy Quải Giác dồn Tướng sang trái, rồi đẩy Tốt áp sát mặt Tướng!',
+    hintText: 'Xe ép Tướng về đáy, Mã nhảy Quải Giác dồn Tướng sang trái, rồi đẩy Tốt áp sát mặt Tướng.',
     explanation:
       'Xe 8 tiến 1 đẩy Tướng Đen về đáy (Tốt 5 khóa đường tiến), Mã 3 tiến 4 (Quải Giác Mã) ép Tướng bình 4. Cuối cùng Binh 6 tiến 1 áp sát chiếu bí nhờ Xe hàng 2 bảo vệ và Mã giữ kín cửa về lộ 5.',
     category: 'Tàn cuộc kinh điển',
@@ -411,7 +411,7 @@ export const XIANGQI_PUZZLES: XiangqiPuzzle[] = [
       { fromR: 0, fromC: 4, toR: 0, toC: 3 },
       { fromR: 6, fromC: 7, toR: 6, toC: 3 },
     ],
-    hintText: 'Dùng Xe và Ngọa Tào Mã lùa Tướng Đen vào đúng lộ 6, nơi song Pháo đang chờ sẵn!',
+    hintText: 'Dùng Xe và Ngọa Tào Mã lùa Tướng Đen vào đúng lộ 6, nơi song Pháo đang chờ sẵn.',
     explanation:
       'Xe 2 tiến 1 ép Tướng về đáy, Mã 8 tiến 7 (Ngọa Tào) đuổi Tướng sang lộ 4 (bên phải bị Sĩ cản). Cuối cùng Pháo 2 bình 6 tạo thế Trùng Pháo dọc chiếu bí trong khi Mã vẫn giữ kín cửa về lộ 5.',
     category: 'Pháo trùng',

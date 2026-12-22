@@ -12,9 +12,9 @@ import {
   SITE_URL,
 } from '@/lib/site-config';
 
-const pageTitle = 'Chính Sách Bảo Mật';
+const pageTitle = 'Chính Sách Bảo Mật & Quyền Dữ Liệu';
 const pageDescription =
-  'Thông tin minh bạch về dữ liệu Cờ Tướng - Xiangqi Master thu thập, mục đích sử dụng, bên thứ ba xử lý và cách xóa toàn bộ dữ liệu tài khoản.';
+  'Chi tiết dữ liệu Cờ Tướng - Xiangqi Master thu thập, mục đích sử dụng, bên thứ ba xử lý và cách xóa toàn bộ dữ liệu tài khoản.';
 
 export const metadata: Metadata = {
   title: pageTitle,

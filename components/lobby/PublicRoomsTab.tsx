@@ -8,6 +8,8 @@ export interface PublicRoomsTabProps {
   publicRooms: PublicRoomSummary[];
   isLoadingRooms: boolean;
   isJoining: boolean;
+  isConnected?: boolean;
+  onReconnect?: () => void;
   onRefreshRooms: () => void;
   onJoinPublicRoom: (roomCode: string, asSpectator: boolean) => void;
   onSwitchToCreate: () => void;
@@ -17,6 +19,8 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
   publicRooms,
   isLoadingRooms,
   isJoining,
+  isConnected = true,
+  onReconnect,
   onRefreshRooms,
   onJoinPublicRoom,
   onSwitchToCreate,
@@ -37,13 +41,15 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
       </div>
 
       {isLoadingRooms ? (
-        <div className="space-y-2.5" role="status" aria-live="polite">
-          <p className="text-[13px] text-[var(--text-muted)]">Đang tải danh sách phòng…</p>
+        <div className="space-y-2.5" aria-busy="true">
+          <p role="status" aria-live="polite" className="text-[13px] text-[var(--text-muted)]">
+            Đang tải danh sách phòng…
+          </p>
           {Array.from({ length: 3 }, (_, i) => (
             <div
               key={i}
               aria-hidden="true"
-              className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] flex items-center justify-between gap-3"
+              className="p-3 rounded-xl bg-[var(--bg-surface-elevated)] flex items-center justify-between gap-3"
             >
               <div className="space-y-2">
                 <span className="xq-skeleton block h-3.5 w-32" />
@@ -53,6 +59,20 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
             </div>
           ))}
         </div>
+      ) : !isConnected && publicRooms.length === 0 ? (
+        <div className="py-10 px-4 flex flex-col items-center justify-center text-center space-y-3 rounded-xl bg-[var(--bg-surface-subtle)]">
+          <p className="text-sm font-semibold text-[var(--text-primary)]">Không thể tải danh sách phòng</p>
+          <p className="text-[13px] max-w-xs text-[var(--text-secondary)]">
+            Kết nối tới máy chủ trực tuyến đang gián đoạn. Thử kết nối lại để xem các bàn đang mở.
+          </p>
+          <button
+            type="button"
+            onClick={onReconnect || onRefreshRooms}
+            className="ui-ease min-h-[44px] py-2 px-4 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-accent)] text-sm font-semibold transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] hover:bg-[var(--bg-surface-active)]"
+          >
+            Thử kết nối lại
+          </button>
+        </div>
       ) : publicRooms.length > 0 ? (
         <div className="space-y-2.5">
           {publicRooms.map((room) => {
@@ -60,7 +80,7 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
             return (
               <div
                 key={room.roomCode}
-                className="p-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] hover:border-[var(--border-strong)] transition-[border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-between gap-3"
+                className="p-3.5 rounded-xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-[border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-between gap-3"
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
@@ -99,7 +119,7 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
                       type="button"
                       disabled={isJoining}
                       onClick={() => onJoinPublicRoom(room.roomCode, false)}
-                      className="ui-ease min-h-[44px] py-2 px-3.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[13px] transition-[background-color,color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] disabled:opacity-50"
+                      className="ui-ease min-h-[44px] py-2 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-active)] hover:bg-[var(--accent)] text-[var(--text-accent)] hover:text-[var(--text-inverse)] font-bold text-[13px] transition-[background-color,color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] disabled:opacity-50"
                     >
                       Vào chơi
                     </button>
@@ -121,7 +141,7 @@ export const PublicRoomsTab: React.FC<PublicRoomsTabProps> = ({
           })}
         </div>
       ) : (
-        <div className="py-10 px-4 flex flex-col items-center justify-center text-center space-y-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
+        <div className="py-10 px-4 flex flex-col items-center justify-center text-center space-y-3 rounded-xl bg-[var(--bg-surface-subtle)]">
           <div className="w-12 h-12 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] flex items-center justify-center">
             <Users className="w-6 h-6" aria-hidden="true" />
           </div>

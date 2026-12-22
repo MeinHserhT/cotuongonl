@@ -145,7 +145,7 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
   // Read saved board theme and completion history on client
   useEffect(() => {
     try {
-      const savedTheme = localStorage.getItem('xiangqi_theme');
+      const savedTheme = localStorage.getItem('xiangqi_board_theme');
       if (
         savedTheme &&
         VALID_BOARD_THEMES.includes(savedTheme as BoardTheme)
@@ -493,7 +493,7 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
             <div className="inline-flex items-center gap-2">
               <span
                 className={`inline-block w-2.5 h-2.5 rounded-full ${
-                  playerSide === 'r' ? 'bg-[#DC2626]' : 'bg-[#26201A] ring-1 ring-[var(--border-interactive)]'
+                  playerSide === 'r' ? 'bg-[#DC2626]' : 'bg-[var(--text-primary)] ring-1 ring-[var(--border-interactive)]'
                 }`}
                 aria-hidden="true"
               />
@@ -501,8 +501,8 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
                 {sideLabel}
               </span>
               {isOpponentMoving && (
-                <span className="text-[13px] text-[var(--text-muted)]">
-                  · Đối thủ đang đi...
+                <span aria-busy="true" className="text-[13px] text-[var(--text-muted)]">
+                  · Đối thủ đang đi…
                 </span>
               )}
             </div>
@@ -549,7 +549,7 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
         </div>
 
         {/* Control & Guidance Sidebar (flattened inside outer card) */}
-        <div className="flex flex-col gap-4 rounded-[var(--radius-sm)] bg-[var(--bg-surface-subtle)] p-4 sm:p-5">
+        <div className="flex flex-col gap-4 rounded-[var(--radius-md)] bg-[var(--bg-surface-subtle)] p-4 sm:p-5">
           <div className="space-y-1">
             <HeadingTag className="font-heading text-lg sm:text-xl font-bold text-[var(--text-primary)] leading-snug">
               {title}
@@ -589,12 +589,12 @@ export const InteractiveTrainerBoard: React.FC<InteractiveTrainerBoardProps> = (
             <div
               role={feedback.kind === 'error' ? 'alert' : 'status'}
               aria-live="polite"
-              className={`rounded-[var(--radius-sm)] border-l-2 p-3 text-[length:var(--text-step-sm)] flex items-start gap-2.5 ${
+              className={`rounded-[var(--radius-sm)] border-l-2 bg-[var(--bg-surface)] p-3 text-[length:var(--text-step-sm)] flex items-start gap-2.5 ${
                 feedback.kind === 'error'
-                  ? 'border-l-[var(--text-danger)] bg-[var(--text-danger)]/10 text-[var(--text-danger)]'
+                  ? 'border-l-[var(--text-danger)] text-[var(--text-danger)]'
                   : feedback.kind === 'success'
-                  ? 'border-l-[var(--text-success)] bg-[var(--text-success)]/10 text-[var(--text-success)]'
-                  : 'border-l-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                  ? 'border-l-[var(--text-success)] text-[var(--text-success)]'
+                  : 'border-l-[var(--border-interactive)] text-[var(--text-secondary)]'
               }`}
             >
               {feedback.kind === 'error' ? (

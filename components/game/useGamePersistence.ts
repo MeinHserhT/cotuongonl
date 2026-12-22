@@ -237,6 +237,7 @@ export function useGamePersistence({
       }
 
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (drawerTab !== null) return;
       const currentGame = gameRef.current;
       const total = currentGame.moveHistory.length;
       if (total === 0) return;
@@ -248,7 +249,7 @@ export function useGamePersistence({
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable ||
-          target.closest('[role="grid"]'))
+          target.closest('[role="grid"], [role="slider"], [role="tablist"], [role="radiogroup"], [role="listbox"], dialog'))
       ) {
         return;
       }

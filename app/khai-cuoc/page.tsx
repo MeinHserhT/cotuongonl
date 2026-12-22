@@ -219,7 +219,7 @@ export default function KhaiCuocIndexPage() {
                     href={`/khai-cuoc/${opening.id}`}
                     className="min-h-[44px] inline-flex items-center text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
                   >
-                    Chi tiết
+                    Xem phân tích
                   </Link>
                   <Link
                     href={`/?opening=${opening.id}`}
@@ -391,7 +391,7 @@ export default function KhaiCuocIndexPage() {
               href="/co-up"
               className="min-h-[44px] inline-flex items-center text-[var(--text-accent)] underline underline-offset-4 hover:text-[var(--accent-hover)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
-              Tìm hiểu Cờ Úp
+              Xem luật Cờ Úp
             </Link>
           </div>
         </section>

@@ -70,7 +70,7 @@ function stopLoop(): void {
 }
 
 function shouldRunLoop(): boolean {
-  return Boolean(engine) && !paused;
+  return Boolean(engine) && !paused && !engine!.isReducedMotion();
 }
 
 function scheduleNextFrame(): void {

@@ -99,14 +99,14 @@ export const InGameActionBar: React.FC<InGameActionBarProps> = React.memo(
       'xq-action-btn ui-ease relative min-h-[44px] rounded-lg border font-semibold transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out-smooth)] touch-manipulation disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[var(--border-focus)] focus-visible:outline-offset-2';
 
     const neutralBtnClass =
-      'border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] hover:border-[var(--border-interactive)]';
+      'border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] hover:border-[var(--border-strong)]';
 
     const activeTabBtnClass =
       'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)] ring-1 ring-[var(--border-strong)]/40';
 
     const destructiveBtnClass = isDark
-      ? 'border-red-400/60 bg-[#2C1414] text-[#FCA5A5] hover:bg-[#3A1919] hover:border-red-400'
-      : 'border-red-400 bg-[#FEF2F2] text-[#991B1B] hover:bg-[#FEE2E2] hover:border-red-500';
+      ? 'border-red-400/75 bg-[#2C1414] text-[#FCA5A5] hover:bg-[#3A1919] hover:border-red-400'
+      : 'border-red-600 bg-[#FEF2F2] text-[#991B1B] hover:bg-[#FEE2E2] hover:border-red-700';
 
     const primaryBtnClass =
       'border-transparent bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold';
@@ -355,7 +355,7 @@ export const InGameActionBar: React.FC<InGameActionBarProps> = React.memo(
                 >
                   <Swords className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="max-w-full whitespace-nowrap leading-[1.35]">
-                    {rematchRequestedByOpponent ? 'Đồng ý' : 'Đấu lại'}
+                    {rematchRequestedByOpponent ? 'Nhận đấu lại' : 'Đấu lại'}
                   </span>
                 </button>
               )}

@@ -39,6 +39,7 @@ export function SeoPageShell({
   const { colorMode, handleToggleColorMode } = useColorMode();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -52,8 +53,17 @@ export function SeoPageShell({
         menuButtonRef.current?.focus();
       }
     };
+    const handlePointerDown = (event: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
   }, [menuOpen]);
 
   const isRouteActive = (href: string) =>
@@ -75,19 +85,24 @@ export function SeoPageShell({
         Chuyển tới nội dung chính
       </a>
 
-      <header className="sticky top-0 z-20 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-3">
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-20 border-b border-[var(--border-default)] bg-[var(--bg-surface)]"
+      >
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-2 sm:gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 min-h-[44px] font-heading font-bold text-[1.125rem] md:text-[1.25rem] tracking-[-0.02em] text-[var(--text-primary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease shrink-0"
+            className="inline-flex items-center gap-2 sm:gap-2.5 min-h-[44px] min-w-0 font-heading font-bold text-[1rem] min-[375px]:text-[1.125rem] md:text-[1.25rem] tracking-[-0.02em] text-[var(--text-primary)] hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
           >
-            <BrandLogo className="w-8 h-8 rounded-full" />
-            <span>Cờ Tướng Master</span>
+            <BrandLogo className="w-7 h-7 sm:w-8 sm:h-8 rounded-full shrink-0" />
+            <span className="whitespace-nowrap">
+              Cờ Tướng<span className="hidden min-[360px]:inline"> Master</span>
+            </span>
           </Link>
 
           <nav
             aria-label="Điều hướng chính"
-            className="hidden md:flex items-center gap-1 lg:gap-2 text-[length:var(--text-step-sm)]"
+            className="hidden lg:flex items-center gap-1.5 text-[length:var(--text-step-sm)] shrink-0"
           >
             {PRIMARY_NAV_ITEMS.map((item) => {
               const active = isRouteActive(item.href);
@@ -124,7 +139,7 @@ export function SeoPageShell({
             </Link>
           </nav>
 
-          <div className="flex md:hidden items-center gap-2">
+          <div className="flex lg:hidden items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={handleToggleColorMode}
@@ -154,7 +169,7 @@ export function SeoPageShell({
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-controls="seo-mobile-nav"
-              className="min-h-[44px] px-3 inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-[length:var(--text-step-sm)] transition-[background-color,border-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              className="min-h-[44px] px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-[length:var(--text-step-sm)] whitespace-nowrap transition-[background-color,border-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
               {menuOpen ? (
                 <X className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -170,7 +185,7 @@ export function SeoPageShell({
           id="seo-mobile-nav"
           data-open={menuOpen ? 'true' : 'false'}
           inert={!menuOpen}
-          className="md:hidden collapsible ui-ease border-t border-[var(--border-default)] bg-[var(--bg-surface)] data-[open=false]:border-t-0"
+          className="lg:hidden collapsible ui-ease border-t border-[var(--border-default)] bg-[var(--bg-surface)] data-[open=false]:border-t-0"
         >
           <div className="collapsible-inner ui-ease">
             <nav
@@ -206,7 +221,7 @@ export function SeoPageShell({
                 <Link
                   href={playHref}
                   onClick={() => setMenuOpen(false)}
-                  className="min-h-[44px] w-full px-4 inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-body)] active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+                  className="min-h-[44px] w-full px-4 inline-flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-semibold text-[length:var(--text-step-body)] whitespace-nowrap active:scale-[var(--press-scale)] transition-[background-color,transform] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
                 >
                   {playLabel}
                 </Link>
@@ -261,7 +276,7 @@ export function SeoPageShell({
                 {' · '}
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
-                  className="text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4"
+                  className="min-h-[28px] inline-flex items-center text-[var(--text-secondary)] hover:text-[var(--text-accent)] underline underline-offset-4"
                 >
                   {CONTACT_EMAIL}
                 </a>
@@ -271,19 +286,19 @@ export function SeoPageShell({
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-medium">
             <Link
               href="/"
-              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
               Bàn cờ
             </Link>
             <Link
               href="/co-the"
-              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
               Cờ Thế
             </Link>
             <Link
               href="/co-up"
-              className="min-h-[44px] inline-flex items-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center hover:text-[var(--text-accent)] transition-[color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ui-ease"
             >
               Cờ Úp
             </Link>

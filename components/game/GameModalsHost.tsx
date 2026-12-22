@@ -90,6 +90,10 @@ const ResignModal = dynamic(
   () => import('@/components/GameModals').then((m) => m.ResignModal),
   { ssr: false }
 );
+const LeaveRoomModal = dynamic(
+  () => import('@/components/GameModals').then((m) => m.LeaveRoomModal),
+  { ssr: false }
+);
 const DrawOfferModal = dynamic(
   () => import('@/components/GameModals').then((m) => m.DrawOfferModal),
   { ssr: false }
@@ -189,6 +193,9 @@ export interface GameModalsHostProps {
   resignModalOpen: boolean;
   onConfirmResign: () => void;
   onCancelResign: () => void;
+  leaveRoomModalOpen: boolean;
+  onConfirmLeaveRoom: () => void;
+  onCancelLeaveRoom: () => void;
   isOnlineModalOpen: boolean;
   onOpenLeaderboard: () => void;
   onCloseOnlineModal: () => void;
@@ -285,6 +292,9 @@ export const GameModalsHost = React.memo(function GameModalsHost({
   resignModalOpen,
   onConfirmResign,
   onCancelResign,
+  leaveRoomModalOpen,
+  onConfirmLeaveRoom,
+  onCancelLeaveRoom,
   isOnlineModalOpen,
   onOpenLeaderboard,
   onCloseOnlineModal,
@@ -401,6 +411,14 @@ export const GameModalsHost = React.memo(function GameModalsHost({
           isOpen={resignModalOpen}
           onConfirm={onConfirmResign}
           onCancel={onCancelResign}
+        />
+      )}
+
+      {leaveRoomModalOpen && (
+        <LeaveRoomModal
+          isOpen={leaveRoomModalOpen}
+          onConfirm={onConfirmLeaveRoom}
+          onCancel={onCancelLeaveRoom}
         />
       )}
 

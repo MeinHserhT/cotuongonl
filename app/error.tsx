@@ -11,6 +11,13 @@ export default function ErrorBoundary({
   reset: () => void;
 }) {
   useEffect(() => {
+    console.error(
+      JSON.stringify({
+        event: 'ui.error_boundary',
+        name: error?.name || 'Error',
+        digest: error?.digest ?? null
+      })
+    );
     // Check if error is ChunkLoadError or stale script loading failure
     const isChunkError =
       error?.name === 'ChunkLoadError' ||
@@ -39,10 +46,10 @@ export default function ErrorBoundary({
           <RotateCcw className="w-7 h-7 text-[var(--text-accent)]" aria-hidden="true" />
         </div>
         <h1 className="text-xl font-bold text-[var(--text-primary)] font-heading mb-2">
-          Đang làm mới trận đấu
+          Không thể hiển thị trang này
         </h1>
         <p className="text-[var(--text-secondary)] text-sm mb-6 leading-relaxed">
-          Ứng dụng vừa được cập nhật phiên bản mới hoặc kết nối mạng bị gián đoạn tạm thời.
+          Ứng dụng vừa cập nhật phiên bản mới hoặc gặp lỗi hiển thị tạm thời. Bạn có thể thử khôi phục hoặc tải lại trang.
         </p>
 
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
@@ -52,7 +59,7 @@ export default function ErrorBoundary({
             className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm border border-[var(--border-interactive)] transition-[color,background-color,border-color] ui-ease flex items-center justify-center gap-2"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
-            <span>Thử kết nối lại</span>
+            <span>Khôi phục trang</span>
           </button>
           <button
             type="button"

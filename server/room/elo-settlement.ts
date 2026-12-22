@@ -8,6 +8,7 @@ import {
   safeSend
 } from '../security';
 import { type LeaderboardStore, calculateEloDelta } from '../leaderboard';
+import { logEvent, serializeSafeError } from '../logger';
 import type { InternalRoom } from './room-types';
 import type { RoomAuthManager } from './room-auth';
 
@@ -138,7 +139,13 @@ export function settleRoomMatchElo({
   room.redEloDelta = delta;
   room.blackEloDelta = -delta;
 
+  const redBoardKey = `uid:${redPlayerRef.uid}`;
+  const blackBoardKey = `uid:${blackPlayerRef.uid}`;
+  const prevRedBoardSnapshot = leaderboard.getPlayerEntrySnapshot(redBoardKey, variant);
+  const prevBlackBoardSnapshot = leaderboard.getPlayerEntrySnapshot(blackBoardKey, variant);
+
   const prevRedElo = clampElo(redPlayerRef.elo);
+  const prevRedTier = redPlayerRef.rankTier;
   redPlayerRef.elo = clampElo(prevRedElo + delta);
   redPlayerRef.rankTier = getRankTier(redPlayerRef.elo).tier;
   auth.updateCachedSocketVerifiedElo(
@@ -148,7 +155,7 @@ export function settleRoomMatchElo({
     redPlayerRef.elo
   );
   leaderboard.updatePlayer(
-    `uid:${redPlayerRef.uid}`,
+    redBoardKey,
     redPlayerRef.name,
     winner === 'r',
     winner === 'draw',
@@ -158,6 +165,7 @@ export function settleRoomMatchElo({
   );
 
   const prevBlackElo = clampElo(blackPlayerRef.elo);
+  const prevBlackTier = blackPlayerRef.rankTier;
   blackPlayerRef.elo = clampElo(prevBlackElo - delta);
   blackPlayerRef.rankTier = getRankTier(blackPlayerRef.elo).tier;
   auth.updateCachedSocketVerifiedElo(
@@ -167,7 +175,7 @@ export function settleRoomMatchElo({
     blackPlayerRef.elo
   );
   leaderboard.updatePlayer(
-    `uid:${blackPlayerRef.uid}`,
+    blackBoardKey,
     blackPlayerRef.name,
     winner === 'b',
     winner === 'draw',
@@ -208,6 +216,24 @@ export function settleRoomMatchElo({
   const settledRedElo = redPlayerRef.elo;
   const settledBlackElo = blackPlayerRef.elo;
 
+  const rollbackOptimisticElo = () => {
+    leaderboard.restorePlayerEntry(redBoardKey, variant, prevRedBoardSnapshot);
+    leaderboard.restorePlayerEntry(blackBoardKey, variant, prevBlackBoardSnapshot);
+    auth.invalidateVerifiedUidElo(redInput.uid);
+    auth.invalidateVerifiedUidElo(blackInput.uid);
+
+    if (room.matchIndex === settledMatchIndex) {
+      room.redEloDelta = 0;
+      room.blackEloDelta = 0;
+      redPlayerRef.elo = prevRedElo;
+      redPlayerRef.rankTier = prevRedTier;
+      blackPlayerRef.elo = prevBlackElo;
+      blackPlayerRef.rankTier = prevBlackTier;
+      auth.updateCachedSocketVerifiedElo(redPlayerRef.ws, redInput.uid, variant, prevRedElo);
+      auth.updateCachedSocketVerifiedElo(blackPlayerRef.ws, blackInput.uid, variant, prevBlackElo);
+    }
+  };
+
   const writePromise = (async () => {
     try {
       const persisted = await adapter.persistRankedMatch({
@@ -222,7 +248,11 @@ export function settleRoomMatchElo({
         black: blackInput,
         playedAt: new Date().toISOString()
       });
-      if (!persisted) return;
+      if (!persisted) {
+        rollbackOptimisticElo();
+        logEvent('warn', 'elo.persist_declined', { match_id: matchId, variant }, 'cotuongonl-ws');
+        return;
+      }
 
       auth.invalidateVerifiedUidElo(redInput.uid);
       auth.invalidateVerifiedUidElo(blackInput.uid);
@@ -262,8 +292,14 @@ export function settleRoomMatchElo({
       ) {
         safeSend(blackPlayerRef.ws, notifyMsg);
       }
-    } catch {
-      console.warn('[RoomManager] Failed to persist ranked match Elo.');
+    } catch (err) {
+      rollbackOptimisticElo();
+      logEvent(
+        'warn',
+        'elo.persist_failed',
+        { match_id: matchId, variant, ...serializeSafeError(err) },
+        'cotuongonl-ws'
+      );
     }
   })();
 

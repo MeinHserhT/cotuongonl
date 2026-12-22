@@ -1,19 +1,15 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Pause, RotateCcw, BarChart3, UserPlus, Check } from 'lucide-react';
 import { detectPerfTier } from '@/lib/perf-tier';
 
 export type MatchResultType = 'victory' | 'defeat' | 'draw';
 
 export interface MatchResultOverlayProps {
   type: MatchResultType;
-  onStartReview?: () => void;
-  gameMode?: string;
-  currentUserUid?: string | null;
-  opponentUid?: string | null;
-  opponentName?: string;
-  onAddFriend?: (uid: string, name: string) => Promise<void> | void;
+  isPlaying?: boolean;
+  replayCount?: number;
+  onPlayingChange?: (playing: boolean) => void;
 }
 
 interface FireworkParticle {
@@ -95,26 +91,21 @@ const OVERLAY_DURATION_MS = 4500;
 
 export function MatchResultOverlay({
   type,
-  onStartReview,
-  gameMode,
-  currentUserUid,
-  opponentUid,
-  opponentName = 'Đối thủ',
-  onAddFriend
+  isPlaying = true,
+  replayCount = 0,
+  onPlayingChange
 }: MatchResultOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [replayCount, setReplayCount] = useState<number>(0);
-  const [friendRequested, setFriendRequested] = useState<boolean>(false);
-  const [sendingFriend, setSendingFriend] = useState<boolean>(false);
+  const onPlayingChangeRef = useRef(onPlayingChange);
+  onPlayingChangeRef.current = onPlayingChange;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => {
       setPrefersReducedMotion(mq.matches);
-      if (mq.matches) setIsPlaying(false);
+      if (mq.matches) onPlayingChangeRef.current?.(false);
     };
     sync();
     mq.addEventListener?.('change', sync);
@@ -178,7 +169,7 @@ export function MatchResultOverlay({
     ];
 
     const PETAL_COLORS = [
-      '#fbcfe8', '#f472b6', '#fda4af', '#fecdd3', '#ffe4e6'
+      '#FEF3C7', '#FDE68A', '#FCD34D', '#EFE6D5', '#D6C7B2'
     ];
 
     const rockets: Rocket[] = [];
@@ -539,7 +530,7 @@ export function MatchResultOverlay({
 
       if (elapsed >= OVERLAY_DURATION_MS) {
         ctx.clearRect(0, 0, width, height);
-        setIsPlaying(false);
+        onPlayingChangeRef.current?.(false);
         return;
       }
 
@@ -554,103 +545,12 @@ export function MatchResultOverlay({
     };
   }, [type, prefersReducedMotion, isPlaying, replayCount]);
 
-  const canShowAddFriend = Boolean(
-    gameMode === 'online' &&
-      opponentUid &&
-      opponentUid !== currentUserUid &&
-      onAddFriend
-  );
-
-  const handleAddFriendClick = async () => {
-    if (!opponentUid || !onAddFriend || friendRequested || sendingFriend) return;
-    setSendingFriend(true);
-    try {
-      await onAddFriend(opponentUid, opponentName);
-      setFriendRequested(true);
-    } catch {
-      // Allow retry if request failed
-    } finally {
-      setSendingFriend(false);
-    }
-  };
-
   return (
-    <>
-      <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden" aria-hidden="true">
-        {type === 'defeat' && (
-          <div className="absolute inset-0 bg-[#120E0A]/25" />
-        )}
-        <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
-      </div>
-
-      {(canShowAddFriend || onStartReview || !prefersReducedMotion) && (
-        <div className="fixed bottom-4 right-4 z-[60] pointer-events-auto flex flex-wrap justify-end items-center gap-2">
-          {canShowAddFriend && (
-            <button
-              type="button"
-              disabled={friendRequested || sendingFriend}
-              onClick={() => void handleAddFriendClick()}
-              className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap shadow-[var(--shadow-surface)] ui-ease transition-[color,background-color,border-color,opacity] duration-150 ease-[var(--ease-out-smooth)] ${
-                friendRequested
-                  ? 'bg-[var(--bg-surface-subtle)] border border-[var(--border-strong)] text-[var(--text-success)] cursor-default'
-                  : 'bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-accent)] hover:bg-[var(--bg-surface-active)] disabled:opacity-60'
-              }`}
-            >
-              {friendRequested ? (
-                <>
-                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Đã gửi lời mời</span>
-                </>
-              ) : (
-                <>
-                  <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{sendingFriend ? 'Đang gửi…' : 'Kết bạn'}</span>
-                </>
-              )}
-            </button>
-          )}
-          {onStartReview && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsPlaying(false);
-                onStartReview();
-              }}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold whitespace-nowrap shadow-[var(--shadow-surface)] ui-ease transition-[color,background-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
-            >
-              <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Phân tích ván đấu</span>
-            </button>
-          )}
-          {!prefersReducedMotion && (
-            <button
-              type="button"
-              onClick={() => {
-                if (isPlaying) {
-                  setIsPlaying(false);
-                } else {
-                  setReplayCount((c) => c + 1);
-                  setIsPlaying(true);
-                }
-              }}
-              aria-label={isPlaying ? 'Tạm dừng hiệu ứng kết quả' : 'Phát lại hiệu ứng kết quả'}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-interactive)] text-[var(--text-primary)] text-[13px] font-semibold whitespace-nowrap shadow-[var(--shadow-surface)] hover:bg-[var(--bg-surface-active)] ui-ease transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
-            >
-              {isPlaying ? (
-                <>
-                  <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Dừng hiệu ứng</span>
-                </>
-              ) : (
-                <>
-                  <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Phát lại hiệu ứng</span>
-                </>
-              )}
-            </button>
-          )}
-        </div>
+    <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden" aria-hidden="true">
+      {type === 'defeat' && (
+        <div className="absolute inset-0 bg-[var(--bg-canvas)]/25" />
       )}
-    </>
+      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+    </div>
   );
 }

@@ -171,9 +171,9 @@ rounded:
 
 Motion is GPU-composited (`transform`, `opacity`, `clip-path`, and CSS Grid `0fr -> 1fr` disclosures), uses smooth ease-out deceleration (`cubic-bezier(0.22, 1, 0.36, 1)`), and stays inside `140ms`–`380ms`. Tactile button press dips to `scale(0.97)`; popovers and feedback indicators enter from `scale(0.95)` (never `scale(0)`).
 
-- **Reduced motion:** Under `prefers-reduced-motion: reduce`, CSS decorative/scroll animations are suppressed (`0.01ms` or instant jump), the Koi Pond background slows calmly to `0.55x` without scatter jumps (and can be turned off in Settings), and explicit user-triggered `.ui-ease` state toggles remain responsive.
-- **Theme switch:** Color transitions are frozen for one frame (`html.theme-switching`) during theme swaps and cross-tab storage syncs; ViewTransition clip-path reveal runs in `360ms`.
-- **Hidden overlays:** Closed disclosures and tooltips carry `inert`; modals use native top-layer `<dialog>`.
+- **Reduced motion:** Decorative and spatial CSS animations are opt-in via `@media (prefers-reduced-motion: no-preference)` (no global `0.01ms !important` kill switch). Under `prefers-reduced-motion: reduce`, the Koi Pond canvas freezes on a single calm static frame (and can also be paused in one click from `GameHeader` or disabled in Settings), while explicit user-triggered `.ui-ease` state changes remain responsive.
+- **Theme switch:** Color transitions are frozen for one frame (`html.theme-switching`) during theme swaps and cross-tab storage syncs; ViewTransition clip-path reveal runs in `360ms` under `prefers-reduced-motion: no-preference`.
+- **Hidden overlays:** Closed disclosures and tooltips carry `inert`; modals use native top-layer `<dialog>`; `ChallengeToast` uses native `popover="manual"`.
 
 ```yaml
 motion:
@@ -199,8 +199,8 @@ motion:
 
 - **Tone of voice:** Direct, grounded, and chess-authentic Vietnamese. Avoid AI filler, hype adjectives, and em-dashes (`—`) in UI copy.
 - **Capitalization:** Sentence case for headings, buttons, tabs, and menu headers (proper nouns and canonical chess variant names such as `Cờ Tướng`, `Cờ Úp`, `Cờ Ngửa`, `Elo`, and `AI` retain capitalization).
-- **Terminology:** Use `Cờ Ngửa` (standard Xiangqi), `Cờ Úp` (Jieqi), `Cờ Thế` (puzzles), `Kỳ thủ` (player), and `Xin thua` (compact action rail) / `Đầu hàng` (confirmation dialog) consistently across game chrome, modals, and editorial pages.
-- **Button and action labels:** Concise verb phrases naming the concrete action (`Bắt đầu ván`, `Tạo phòng Cờ Ngửa`, `Giải thế hôm nay`, `Phân tích ván đấu`), kept single-line via `whitespace-nowrap`.
+- **Terminology:** Use `Cờ Ngửa` (standard Xiangqi), `Cờ Úp` (Jieqi), `Cờ Thế` (puzzles), `Tốt` (pawn), `Kỳ thủ` (player), `liên kết` (link), and `Xin thua` / `Đầu hàng` consistently across game chrome, modals, and editorial pages.
+- **Button and action labels:** Concise verb+object phrases naming the concrete action (`Bắt đầu ván`, `Tạo phòng Cờ Ngửa`, `Giải thế hôm nay`, `Phân tích ván đấu`, `Xóa tài khoản`/`Giữ tài khoản`, `Rời bàn`/`Ở lại bàn`), kept single-line via `whitespace-nowrap`.
 - **Empty, loading, and error states:** Use static layout-matched `.xq-skeleton` placeholders (no perpetual pulsing skeletons), clear Vietnamese empty-state guidance with a direct next action, and icon-paired error alerts with explicit retry buttons.
 - **Numbers, dates, and units:** Use `tabular-nums` for clocks (`MM:SS`), Elo ratings, win rates, and step counters (`Bước 1/3`), and Vietnamese `DD/MM/YYYY` formatting for legal dates.
 
@@ -208,10 +208,10 @@ motion:
 
 Canonical React implementations live under `components/`:
 
-- **Modal & Drawer Shell:** `@components/ui/ModalShell.tsx` — native `<dialog closedby="any">` top-layer dialog and swipe-dismissable drawer with Safari outside-rect fallback.
+- **Initial Setup & Modal Shell:** `@components/StartGameMenuModal.tsx` exports both the non-modal inline `StartGameSetupPanel` rendered inside `<main>` on initial `/` load and `StartGameMenuModal` for mid-game mode switching; `@components/ui/ModalShell.tsx` provides native `<dialog closedby="any">` top-layer dialogs and swipe-dismissable drawers with `100dvw` sizing, `window.blur` drag cleanup, and Safari outside-rect fallback.
 - **Action Buttons:** Primary solid accent CTA (max 1 per view/section), secondary bordered neutral actions, and subtle ghost icon actions, all `>= 44px` tall with `whitespace-nowrap`.
-- **Form Controls:** `@components/AuthModal.tsx`, `@components/lobby/RoomCodeTab.tsx`, `@components/FriendsDrawerTab.tsx` — `44px` minimum height, `16px` mobile font-size to block iOS auto-zoom, and `:focus-visible` ring (`:user-invalid` inline validation cues applied on `AuthModal.tsx` inputs).
-- **Interactive Board & Trainers:** `@components/XiangqiBoard.tsx`, `@components/InteractiveTrainerBoard.tsx`, `@components/EvalBar.tsx`, `@components/GameReviewPanel.tsx` — warm semantic surfaces, GPU `scaleX`/`scaleY` progress/eval meters, and distinct SVG shapes (`diamond`/`triangle`/`circle`) on review graphs.
+- **Form Controls:** `@components/AuthModal.tsx`, `@components/lobby/RoomCodeTab.tsx`, `@components/SaveGameModal.tsx`, `@components/FriendsDrawerTab.tsx` — `48px` input height, `16px` font-size across viewports to block iOS auto-zoom, explicit `autoComplete`, `:focus-visible` ring, and blur-triggered inline errors (`aria-invalid` + `aria-describedby`).
+- **Interactive Board & Trainers:** `@components/XiangqiBoard.tsx`, `@components/InteractiveTrainerBoard.tsx`, `@components/EvalBar.tsx`, `@components/GameReviewPanel.tsx` — warm mahogany/parchment surfaces, GPU `scaleX`/`scaleY` progress/eval meters with `role="progressbar"`, 5 distinct SVG marker shapes (`star`/`square`/`circle`/`triangle`/`diamond`), hatched Black advantage area, and collapsible tabular move summary.
 
 ```yaml
 components:
@@ -239,10 +239,10 @@ components:
   input-default:
     backgroundColor: "{colors.dark.surface-elevated}"
     textColor: "{colors.dark.on-surface}"
-    typography: "{typography.body-sm}"
+    typography: "{typography.body-lg}"
     rounded: "{rounded.sm}"
     padding: 12px
-    height: 44px
+    height: 48px
 ```
 
 ## Do's and Don'ts

@@ -130,6 +130,7 @@ export function UnifiedGameConsole({
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
+      e.stopPropagation();
       const nextTab: 'moves' | 'chat' = resolvedTab === 'moves' ? 'chat' : 'moves';
       onChangeTab(nextTab);
       if (nextTab === 'chat') {
@@ -139,10 +140,12 @@ export function UnifiedGameConsole({
       }
     } else if (e.key === 'Home') {
       e.preventDefault();
+      e.stopPropagation();
       onChangeTab('moves');
       movesTabRef.current?.focus({ preventScroll: true });
     } else if (e.key === 'End') {
       e.preventDefault();
+      e.stopPropagation();
       onChangeTab('chat');
       chatTabRef.current?.focus({ preventScroll: true });
     }
@@ -177,7 +180,7 @@ export function UnifiedGameConsole({
       ariaLabel={resolvedTab === 'chat' ? 'Trò chuyện phòng đấu' : 'Biên bản ván đấu'}
       backdropClassName="bg-black/50"
       panelClassName="p-2 sm:p-3 flex flex-col"
-      panelStyle={{ maxWidth: 'min(92vw, 396px)' }}
+      panelStyle={{ maxWidth: 'min(92dvw, 396px)' }}
     >
       <div
         data-pond-solid="true"
@@ -187,7 +190,7 @@ export function UnifiedGameConsole({
             {!isOnlineGame ? (
               <div className="flex items-center gap-2 min-w-0">
                 <FileText className="w-4 h-4 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-                <h2 className="text-sm font-bold text-[var(--text-primary)] truncate">Biên bản</h2>
+                <h2 className="text-sm font-bold text-[var(--text-primary)]">Biên bản</h2>
                 <span className="text-[13px] tabular-nums font-medium text-[var(--text-secondary)] shrink-0">
                   · {moveHistory.length} nước
                 </span>
@@ -251,207 +254,210 @@ export function UnifiedGameConsole({
             </button>
           </div>
 
-          <div
-            key={resolvedTab}
-            className={`flex-1 min-h-0 flex flex-col p-3 sm:p-3.5 overflow-hidden ${slideClass}`}
-          >
-            {resolvedTab === 'moves' && (
-              <div
-                id="console-panel-moves"
-                role={isOnlineGame ? 'tabpanel' : undefined}
-                aria-labelledby={isOnlineGame ? 'console-tab-moves' : undefined}
-                className="flex-1 min-h-0 flex flex-col gap-2.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] shrink-0">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-semibold text-[var(--text-primary)] whitespace-nowrap tabular-nums">
-                      Lịch sử ({moveHistory.length} nước)
-                    </span>
-                    {inspectMoveIndex !== null && (
-                      <button
-                        type="button"
-                        onClick={onExitInspect}
-                        className={`min-h-[44px] text-[13px] px-3 py-1.5 rounded-lg font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] whitespace-nowrap ${controlTransition}`}
-                      >
-                        Về hiện tại
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1">
+          <div className="flex-1 min-h-0 flex flex-col p-3 sm:p-3.5 overflow-hidden">
+            <div
+              id="console-panel-moves"
+              role={isOnlineGame ? 'tabpanel' : undefined}
+              aria-labelledby={isOnlineGame ? 'console-tab-moves' : undefined}
+              hidden={resolvedTab !== 'moves'}
+              className={`flex-1 min-h-0 flex flex-col gap-2.5 ${resolvedTab === 'moves' ? slideClass : ''}`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-semibold text-[var(--text-primary)] whitespace-nowrap tabular-nums">
+                    Lịch sử ({moveHistory.length} nước)
+                  </span>
+                  {inspectMoveIndex !== null && (
                     <button
                       type="button"
-                      onClick={handleStepPrev}
-                      disabled={!canStepPrev}
-                      aria-label="Xem nước đi trước (Mũi tên trái)"
-                      title="Nước trước (Mũi tên trái)"
-                      className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] disabled:opacity-40 ${controlTransition}`}
+                      onClick={onExitInspect}
+                      className={`min-h-[44px] text-[13px] px-3 py-1.5 rounded-lg font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] whitespace-nowrap ${controlTransition}`}
                     >
-                      <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                      Về hiện tại
                     </button>
-                    <button
-                      type="button"
-                      onClick={handleStepNext}
-                      disabled={!canStepNext && inspectMoveIndex === null}
-                      aria-label="Xem nước đi tiếp theo (Mũi tên phải)"
-                      title="Nước sau (Mũi tên phải)"
-                      className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] disabled:opacity-40 ${controlTransition}`}
-                    >
-                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                    </button>
-
-                    <div
-                      role="group"
-                      aria-label="Kiểu ký hiệu nước đi"
-                      className="flex items-center rounded-lg p-0.5 text-[13px] border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
-                    >
-                      <button
-                        type="button"
-                        aria-pressed={notationMode === 'full'}
-                        onClick={() => setNotationMode('full')}
-                        className={`min-h-[44px] px-2.5 py-1 rounded-md font-medium whitespace-nowrap ${controlTransition} ${
-                          notationMode === 'full'
-                            ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold'
-                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        Đầy đủ
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={notationMode === 'short'}
-                        onClick={() => setNotationMode('short')}
-                        className={`min-h-[44px] px-2.5 py-1 rounded-md font-medium whitespace-nowrap ${controlTransition} ${
-                          notationMode === 'short'
-                            ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold'
-                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        Ngắn
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={onCopyFen}
-                      aria-label={copiedFen ? 'Đã sao chép chuỗi FEN' : 'Sao chép chuỗi FEN'}
-                      className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] ${controlTransition}`}
-                      title="Sao chép FEN"
-                    >
-                      {copiedFen ? (
-                        <Check className="xq-pop w-4 h-4 text-[var(--text-success)]" aria-hidden="true" />
-                      ) : (
-                        <Copy className="w-4 h-4 text-[var(--text-secondary)]" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-1.5 tabular-nums text-[13px] divide-y divide-[var(--border-subtle)] scrollbar-thin">
-                  {pairedMoves.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center p-5 text-center gap-3">
-                      <div className="text-sm font-semibold text-[var(--text-primary)]">
-                        {variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}
-                        <span aria-hidden="true"> · </span>
-                        <span className="tabular-nums">
-                          {variant === 'jieqi' ? eloJq : eloStd} Elo
-                        </span>
-                        <span aria-hidden="true"> · </span>
-                        <span>{variant === 'jieqi' ? tierJq.tier : tierStd.tier}</span>
-                      </div>
-                      <p className="text-[13px] text-[var(--text-secondary)] max-w-[30ch] leading-relaxed">
-                        Ván đấu chưa có nước đi nào được ghi lại. Hãy chọn một quân cờ trên bàn để đi nước khai cuộc đầu tiên.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={onClose}
-                        className={`min-h-[44px] px-4 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-semibold ${controlTransition}`}
-                      >
-                        Quay lại bàn cờ
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      {pairedMoves.map((pair) => {
-                        const redIdx = (pair.index - 1) * 2;
-                        const blackIdx = redIdx + 1;
-                        const isRedActive = currentIndex === redIdx;
-                        const isBlackActive = currentIndex === blackIdx;
-                        const redLabel = pair.red
-                          ? notationMode === 'full'
-                            ? pair.red.notation.vn
-                            : pair.red.notation.vnShort
-                          : '-';
-                        const blackLabel = pair.black
-                          ? notationMode === 'full'
-                            ? pair.black.notation.vn
-                            : pair.black.notation.vnShort
-                          : '';
-                        const notationCellLayout =
-                          notationMode === 'full'
-                            ? 'min-w-0 leading-snug whitespace-normal break-words'
-                            : 'min-w-0 truncate';
-
-                        return (
-                          <div
-                            key={pair.index}
-                            className="flex items-center py-0.5 px-1.5 hover:bg-[var(--bg-surface)]"
-                          >
-                            <span className="w-8 shrink-0 text-[13px] tabular-nums text-[var(--text-muted)]">
-                              {pair.index}.
-                            </span>
-
-                            <button
-                              type="button"
-                              onClick={() => onSelectMove(redIdx)}
-                              title={pair.red?.notation.vn}
-                              className={`flex-1 min-h-[44px] text-left px-2 py-1 rounded-md ${notationCellLayout} ${controlTransition} ${
-                                isRedActive
-                                  ? isDark
-                                    ? 'bg-[#3A1919] text-[#FCA5A5] font-semibold'
-                                    : 'bg-[#FEE2E2] text-[#991B1B] font-semibold'
-                                  : 'text-[var(--text-danger)] hover:bg-[var(--bg-surface-active)]'
-                              }`}
-                            >
-                              {redLabel}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => pair.black && onSelectMove(blackIdx)}
-                              disabled={!pair.black}
-                              title={pair.black?.notation.vn}
-                              className={`flex-1 min-h-[44px] text-left px-2 py-1 rounded-md ${notationCellLayout} ${controlTransition} ${
-                                pair.black
-                                  ? isBlackActive
-                                    ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold'
-                                    : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
-                                  : 'text-[var(--text-muted)]'
-                              }`}
-                            >
-                              {blackLabel}
-                            </button>
-                          </div>
-                        );
-                      })}
-                      <div ref={movesEndRef} />
-                    </>
                   )}
                 </div>
-              </div>
-            )}
 
-            {resolvedTab === 'chat' && isOnlineGame && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handleStepPrev}
+                    disabled={!canStepPrev}
+                    aria-label="Xem nước đi trước (Mũi tên trái)"
+                    title="Nước trước (Mũi tên trái)"
+                    className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] disabled:opacity-40 ${controlTransition}`}
+                  >
+                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStepNext}
+                    disabled={!canStepNext && inspectMoveIndex === null}
+                    aria-label="Xem nước đi tiếp theo (Mũi tên phải)"
+                    title="Nước sau (Mũi tên phải)"
+                    className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] disabled:opacity-40 ${controlTransition}`}
+                  >
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+
+                  <div
+                    role="group"
+                    aria-label="Kiểu ký hiệu nước đi"
+                    className="flex items-center rounded-lg p-0.5 text-[13px] border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={notationMode === 'full'}
+                      onClick={() => setNotationMode('full')}
+                      className={`min-h-[44px] px-2.5 py-1 rounded-md font-medium whitespace-nowrap ${controlTransition} ${
+                        notationMode === 'full'
+                          ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Đầy đủ
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={notationMode === 'short'}
+                      onClick={() => setNotationMode('short')}
+                      className={`min-h-[44px] px-2.5 py-1 rounded-md font-medium whitespace-nowrap ${controlTransition} ${
+                        notationMode === 'short'
+                          ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-bold'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Ngắn
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={onCopyFen}
+                    aria-label={copiedFen ? 'Đã sao chép chuỗi FEN' : 'Sao chép chuỗi FEN'}
+                    className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] ${controlTransition}`}
+                    title="Sao chép FEN"
+                  >
+                    {copiedFen ? (
+                      <Check className="xq-pop w-4 h-4 text-[var(--text-success)]" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-4 h-4 text-[var(--text-secondary)]" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] p-1.5 tabular-nums text-[13px] divide-y divide-[var(--border-subtle)] scrollbar-thin">
+                {pairedMoves.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center p-5 text-center gap-3">
+                    <div className="text-sm font-semibold text-[var(--text-primary)]">
+                      {variant === 'jieqi' ? 'Cờ Úp' : 'Cờ Ngửa'}
+                      <span aria-hidden="true"> · </span>
+                      <span className="tabular-nums">
+                        {variant === 'jieqi' ? eloJq : eloStd} Elo
+                      </span>
+                      <span aria-hidden="true"> · </span>
+                      <span>{variant === 'jieqi' ? tierJq.tier : tierStd.tier}</span>
+                    </div>
+                    <p className="text-[13px] text-[var(--text-secondary)] max-w-[30ch] leading-relaxed">
+                      Ván đấu chưa có nước đi nào được ghi lại. Hãy chọn một quân cờ trên bàn để đi nước khai cuộc đầu tiên.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className={`min-h-[44px] px-4 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] font-semibold ${controlTransition}`}
+                    >
+                      Quay lại bàn cờ
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {pairedMoves.map((pair) => {
+                      const redIdx = (pair.index - 1) * 2;
+                      const blackIdx = redIdx + 1;
+                      const isRedActive = currentIndex === redIdx;
+                      const isBlackActive = currentIndex === blackIdx;
+                      const redLabel = pair.red
+                        ? notationMode === 'full'
+                          ? pair.red.notation.vn
+                          : pair.red.notation.vnShort
+                        : '-';
+                      const blackLabel = pair.black
+                        ? notationMode === 'full'
+                          ? pair.black.notation.vn
+                          : pair.black.notation.vnShort
+                        : '';
+                      const notationCellLayout =
+                        notationMode === 'full'
+                          ? 'min-w-0 leading-snug whitespace-normal break-words'
+                          : 'min-w-0 truncate';
+
+                      return (
+                        <div
+                          key={pair.index}
+                          className="flex items-center py-0.5 px-1.5 hover:bg-[var(--bg-surface)]"
+                        >
+                          <span className="w-8 shrink-0 text-[13px] tabular-nums text-[var(--text-muted)]">
+                            {pair.index}.
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() => onSelectMove(redIdx)}
+                            title={pair.red?.notation.vn}
+                            className={`flex-1 min-h-[44px] text-left px-2 py-1 rounded-md ${notationCellLayout} ${controlTransition} ${
+                              isRedActive
+                                ? isDark
+                                  ? 'bg-[#3A1919] text-[#FCA5A5] font-semibold'
+                                  : 'bg-[#FEE2E2] text-[#991B1B] font-semibold'
+                                : 'text-[var(--text-danger)] hover:bg-[var(--bg-surface-active)]'
+                            }`}
+                          >
+                            {redLabel}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => pair.black && onSelectMove(blackIdx)}
+                            disabled={!pair.black}
+                            title={pair.black?.notation.vn}
+                            className={`flex-1 min-h-[44px] text-left px-2 py-1 rounded-md ${notationCellLayout} ${controlTransition} ${
+                              pair.black
+                                ? isBlackActive
+                                  ? 'bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold'
+                                  : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
+                                : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {blackLabel}
+                          </button>
+                        </div>
+                      );
+                    })}
+                    <div ref={movesEndRef} />
+                  </>
+                )}
+              </div>
+            </div>
+
+            {isOnlineGame && (
               <div
                 id="console-panel-chat"
                 role="tabpanel"
                 aria-labelledby="console-tab-chat"
-                className="flex-1 min-h-0 flex flex-col gap-2"
+                hidden={resolvedTab !== 'chat'}
+                className={`flex-1 min-h-0 flex flex-col gap-2 ${resolvedTab === 'chat' ? slideClass : ''}`}
               >
                 {(roomCode || spectatorCount > 0) && (
                   <div className="px-3 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-2 text-[13px] shrink-0">
                     <span className="font-semibold text-[var(--text-primary)] truncate tabular-nums">
-                      {roomCode ? `Phòng #${roomCode}` : 'Phòng trực tuyến'}
+                      {roomCode ? (
+                        <>
+                          Phòng <span className="font-mono">#{roomCode}</span>
+                        </>
+                      ) : (
+                        'Phòng trực tuyến'
+                      )}
                     </span>
                     {spectatorCount > 0 && (
                       <span className="text-[var(--text-secondary)] shrink-0">
@@ -487,11 +493,11 @@ export function UnifiedGameConsole({
                   ) : (
                     <>
                       {chatMessages.map((msg) => (
-                        <div key={msg.id} className="flex flex-col gap-0.5">
-                          <span className="font-semibold text-[13px] text-[var(--text-accent)]">
+                        <div key={msg.id} className="flex flex-col gap-0.5 min-w-0">
+                          <span className="font-semibold text-[13px] text-[var(--text-accent)] min-w-0 [overflow-wrap:anywhere]">
                             {msg.senderName}
                           </span>
-                          <span className="text-sm text-[var(--text-primary)] break-words leading-snug">
+                          <span className="text-sm text-[var(--text-primary)] min-w-0 [overflow-wrap:anywhere] leading-snug">
                             {msg.text}
                           </span>
                         </div>

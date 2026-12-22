@@ -56,15 +56,15 @@ const jsonLd = {
 
 const STORAGE_ROWS = [
   {
-    key: 'xiangqi_color_mode, xiangqi_board_theme, xiangqi_enable_*',
+    key: 'xiangqi_color_mode, xiangqi_board_theme, xiangqi_enable_*, xiangqi_show_eval_bar, xiangqi_mute_opponent_reactions',
     kind: 'localStorage (Thiết yếu)',
-    purpose: 'Ghi nhớ giao diện Sáng/Tối, mặt bàn cờ, âm thanh, rung, hiệu ứng và hồ cá Koi.',
+    purpose: 'Ghi nhớ giao diện Sáng/Tối, mặt bàn cờ, âm thanh, rung, thanh đánh giá thế trận, tắt biểu cảm đối thủ và hồ cá Koi.',
     retention: 'Cho đến khi bạn tự xóa',
   },
   {
-    key: 'xq_player_name, xq_player_elo_*, xq_player_stats_*',
+    key: 'xq_player_name, xq_player_elo_*, xq_player_stats_*, xq_casual_stats_*',
     kind: 'localStorage (Thiết yếu)',
-    purpose: 'Lưu tên hiển thị và thống kê cục bộ khi chơi không đăng nhập.',
+    purpose: 'Lưu tên hiển thị, điểm Elo cục bộ và thống kê ván đấu thường khi chơi không đăng nhập.',
     retention: 'Cho đến khi bạn tự xóa',
   },
   {
@@ -74,9 +74,9 @@ const STORAGE_ROWS = [
     retention: 'Cho đến khi bạn tự xóa',
   },
   {
-    key: 'xq_client_id, xq_online_session',
+    key: 'xq_mp_client_id, xq_online_session, chunk_*_reload',
     kind: 'sessionStorage (Thiết yếu)',
-    purpose: 'Duy trì kết nối và khôi phục phòng đấu trực tuyến khi tải lại tab.',
+    purpose: 'Duy trì kết nối, khôi phục phòng đấu trực tuyến khi tải lại tab và chống lặp tải lại sau cập nhật phiên bản.',
     retention: 'Tự xóa khi đóng tab',
   },
   {

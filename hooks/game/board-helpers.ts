@@ -178,10 +178,10 @@ export function evaluatePostMoveOutcome(params: {
     return {
       kind: 'game_over',
       modal: {
-        title: nextInCheck ? 'CHIẾU BÍ!' : 'KHỐN BÍ!',
+        title: nextInCheck ? 'Chiếu bí' : 'Khốn bí',
         desc: nextInCheck
-          ? `Bên ${winner} đã chiếu bí thành công và giành chiến thắng vẻ vang!`
-          : `Khốn bí (Hết nước đi)! Bên ${loser} không còn nước đi hợp lệ. Bên ${winner} giành chiến thắng!`,
+          ? `Bên ${winner} đã chiếu bí thành công và giành chiến thắng.`
+          : `Bên ${loser} không còn nước đi hợp lệ. Bên ${winner} giành chiến thắng.`,
         resultType
       },
       resultType,

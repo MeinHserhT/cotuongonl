@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  MIN_PASSWORD_LENGTH,
   isSafeFirestoreUid,
   isValidEmailAddress,
   normalizeSafeDisplayName,
@@ -16,7 +17,7 @@ import {
   validateClientMessage
 } from '../server/security';
 
-describe('Security Hardening (Vectors #2, #7, #11, #14, #16, #19, #20)', () => {
+describe('Security Hardening (Vectors #2, #7, #11, #14, #16, #19, #20, #28)', () => {
   it('#11 Rate Limit Spoofing: ignores forged CF-Connecting-IP when TRUSTED_IP_HEADER is unset', () => {
     const prevTrustProxy = process.env.TRUST_PROXY;
     const prevTrustedHeader = process.env.TRUSTED_IP_HEADER;
@@ -88,7 +89,7 @@ describe('Security Hardening (Vectors #2, #7, #11, #14, #16, #19, #20)', () => {
     assert.equal(safeTokenEquals(undefined, 'abc'), false);
   });
 
-  it('#20 Unicode Homograph & Invisible Username Cloning: blocks confusable & zero-width names', () => {
+  it('#20 Unicode Homograph & Invisible Username Cloning: blocks confusable, Latin-Ext-B, non-ASCII digits & zero-width names', () => {
     // Mixed Latin + Cyrillic 'а' (U+0430)
     const mixed = sanitizeDisplayName('\u0430dmin');
     assert.equal(mixed.ok, false);
@@ -97,10 +98,13 @@ describe('Security Hardening (Vectors #2, #7, #11, #14, #16, #19, #20)', () => {
     const pureConfusable = sanitizeDisplayName('\u0430\u0435\u043E\u0440\u0441');
     assert.equal(pureConfusable.ok, false);
 
-    // Extended IPA / dotless-i / Armenian lookalikes rejected
+    // Extended IPA / dotless-i / Latin Extended-B / Armenian lookalikes rejected
     assert.equal(sanitizeDisplayName('\u0261uest').ok, false); // IPA script g
     assert.equal(sanitizeDisplayName('adm\u0131n').ok, false); // dotless i
     assert.equal(sanitizeDisplayName('m\u0585d').ok, false); // Armenian oh
+    assert.equal(sanitizeDisplayName('adm\u0196n').ok, false); // Latin Extended-B Iota
+    assert.equal(sanitizeDisplayName('play\u0185er').ok, false); // Latin Extended-B tone six
+    assert.equal(sanitizeDisplayName('Player\u0661\u0662').ok, false); // Arabic-Indic digits
 
     // Standalone / Zalgo combining marks rejected while valid decomposed Vietnamese normalizes to NFC
     assert.equal(sanitizeDisplayName('a\u0301\u0308').ok, false);
@@ -126,17 +130,21 @@ describe('Security Hardening (Vectors #2, #7, #11, #14, #16, #19, #20)', () => {
     // Bidi RLO stripped from chat & displayName
     assert.equal(sanitizeChatText('Hello \u202Eworld'), 'Hello world');
 
-    // Valid Vietnamese diacritics (horn/breve/circumflex/tone/đ) + CJK name pass cleanly
-    const validVn = sanitizeDisplayName('  Nguyễn Văn Ánh 象棋  ');
+    // Valid Vietnamese diacritics (horn Ơ/Ư, breve, circumflex, tone, đ) + ASCII digits + CJK pass cleanly
+    const validVn = sanitizeDisplayName('  Nguyễn Văn Ánh Ơn Ước 99 象棋  ');
     assert.equal(validVn.ok, true);
     if (validVn.ok) {
-      assert.equal(validVn.value, 'Nguyễn Văn Ánh 象棋');
+      assert.equal(validVn.value, 'Nguyễn Văn Ánh Ơn Ước 99 象棋');
     }
-    const fullDiacritics = sanitizeDisplayName('Đặng Hữu Nghĩa Ổn Định');
+    const fullDiacritics = sanitizeDisplayName('Đặng Hữu Nghĩa Ổn Định Ở Ưu');
     assert.equal(fullDiacritics.ok, true);
 
     // Fallback sanitizer replaces homographs with fallback
     assert.equal(normalizeSafeDisplayName('\u0430dmin', 'Kỳ thủ'), 'Kỳ thủ');
+  });
+
+  it('#28 Password policy requires at least 8 characters', () => {
+    assert.equal(MIN_PASSWORD_LENGTH, 8);
   });
 
   it('#2 Username Length: enforces strict 32-char cap without silent truncation', () => {

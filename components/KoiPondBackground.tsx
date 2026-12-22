@@ -166,7 +166,7 @@ export const KoiPondBackground: React.FC<KoiPondBackgroundProps> = React.memo(
       };
 
       const shouldRunMainLoop = (): boolean =>
-        Boolean(engine) && !computeEffectivePaused();
+        Boolean(engine) && !computeEffectivePaused() && !engine!.isReducedMotion();
 
       const mainTick = (now: number): void => {
         mainRafId = null;

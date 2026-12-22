@@ -180,6 +180,7 @@
 
 html {
   font-size: 16px;
+  scroll-padding-top: 5rem;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -200,16 +201,16 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
+}
+
+.xq-page-shell {
   overscroll-behavior-y: none;
 }
 
-/* Prevent iOS Safari & mobile browser auto-zoom when focusing form inputs */
-@media screen and (max-width: 767px) {
-  input,
-  select,
-  textarea {
-    font-size: 16px !important;
-  }
+input,
+select,
+textarea {
+  font-size: 1rem;
 }
 
 /* Eliminate 300ms double-tap delay and tap highlight flash on interactive controls */
@@ -260,6 +261,7 @@ textarea {
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
+  unicode-range: U+4E00-9FFF;
   ascent-override: 100%;
   descent-override: 20%;
   line-gap-override: 0%;
@@ -320,8 +322,15 @@ textarea {
       flex-direction: row;
       align-items: stretch;
       justify-content: space-between;
-      gap: 0.1875rem;
+      gap: 0.375rem;
       padding: 0.25rem;
+    }
+    @media (max-width: 390px) {
+      .xq-action-bar {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
     }
     .xq-action-btn {
       flex: 1 1 auto;
@@ -332,7 +341,7 @@ textarea {
       align-items: center;
       justify-content: center;
       gap: 0.125rem;
-      padding: 0.375rem 0.125rem;
+      padding: 0.375rem 0.25rem;
       font-size: 0.8125rem;
       letter-spacing: -0.01em;
     }
@@ -367,7 +376,7 @@ textarea {
     .xq-board-frame {
       width: min(
         calc((100svh - 156px) * 9 / 10 + 24px),
-        calc(100vw - 2 * var(--xq-side-tray-w) - var(--xq-action-rail-w) - 4 * var(--xq-side-tray-gap) - 48px)
+        calc(100dvw - 2 * var(--xq-side-tray-w) - var(--xq-action-rail-w) - 4 * var(--xq-side-tray-gap) - 48px)
       );
       max-width: 100%;
       height: auto;
@@ -413,7 +422,7 @@ textarea {
       flex-direction: column;
       align-items: stretch;
       justify-content: center;
-      gap: 0.375rem;
+      gap: 0.5rem;
       padding: 0.375rem;
     }
     .xq-action-btn {
@@ -431,7 +440,7 @@ textarea {
       position: absolute;
       right: calc(100% + 0.625rem);
       bottom: 0;
-      width: min(332px, calc(100vw - var(--xq-action-rail-w) - 2rem));
+      width: min(332px, calc(100dvw - var(--xq-action-rail-w) - 2rem));
       max-height: min(82svh, 460px);
       transform-origin: bottom right;
     }
@@ -546,7 +555,6 @@ textarea {
   box-shadow:
     0 0 14px 4px rgba(239, 68, 68, 0.92),
     inset 0 0 8px 1px rgba(239, 68, 68, 0.55);
-  animation: king-check-pulse 1.4s ease-in-out infinite;
 }
 
 @keyframes king-check-pulse {
@@ -571,10 +579,6 @@ textarea {
   }
 }
 
-.shockwave-ripple {
-  animation: shockwave-expand-2d 0.42s cubic-bezier(0.1, 0.7, 0.1, 1) forwards;
-}
-
 .scrollbar-none::-webkit-scrollbar {
   display: none !important;
   width: 0 !important;
@@ -593,23 +597,11 @@ textarea {
   100% { transform: translate3d(0, 0, 0); }
 }
 
-.animate-shake-gentle,
-.shake-capture {
-  animation: board-shake-capture 120ms var(--ease-out-smooth) both !important;
-  will-change: transform;
-}
-
 @keyframes board-shake-checkmate {
   0% { transform: translate3d(0, 0, 0); }
   30% { transform: translate3d(-1.2px, 0, 0); }
   65% { transform: translate3d(0.8px, 0, 0); }
   100% { transform: translate3d(0, 0, 0); }
-}
-
-.animate-shake-intense,
-.shake-checkmate {
-  animation: board-shake-checkmate 200ms var(--ease-out-smooth) both !important;
-  will-change: transform;
 }
 
 @keyframes piece-capture-pop {
@@ -621,10 +613,6 @@ textarea {
     transform: scale(1) rotate(0deg);
     opacity: 1;
   }
-}
-
-.piece-pop-in {
-  animation: piece-capture-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Cannonball Trail & Screen Piece Jump Animation */
@@ -643,7 +631,6 @@ textarea {
   box-shadow:
     0 0 12px rgba(239, 68, 68, 0.95),
     0 0 24px rgba(245, 158, 11, 0.85);
-  animation: cannonball-pulse 0.2s ease-in-out infinite;
 }
 
 @keyframes cannon-screen-ring {
@@ -663,7 +650,6 @@ textarea {
 
 .cannon-screen-pulse {
   box-shadow: 0 0 20px rgba(245, 158, 11, 0.85), inset 0 0 12px rgba(245, 158, 11, 0.7);
-  animation: cannon-screen-ring 0.6s cubic-bezier(0.1, 0.8, 0.2, 1) infinite;
 }
 
 @keyframes cannon-explosion-flash {
@@ -681,10 +667,6 @@ textarea {
   }
 }
 
-.cannon-explosion-burst {
-  animation: cannon-explosion-flash 0.5s cubic-bezier(0.1, 0.7, 0.1, 1) forwards;
-}
-
 @keyframes cannon-shrapnel-fly {
   0% {
     transform: translate(0, 0) scale(1.2);
@@ -694,10 +676,6 @@ textarea {
     transform: translate(var(--dx), var(--dy)) scale(0.2);
     opacity: 0;
   }
-}
-
-.cannon-shrapnel-particle {
-  animation: cannon-shrapnel-fly 0.45s ease-out forwards;
 }
 
 @keyframes xq-backdrop-in {
@@ -751,28 +729,70 @@ textarea {
   }
 }
 
-.xq-modal-backdrop {
-  animation: xq-backdrop-in var(--dur-base) var(--ease-out-smooth) both;
-}
+@media (prefers-reduced-motion: no-preference) {
+  .piece.piece-king.piece-king-in-check::after {
+    animation: king-check-pulse 1.4s ease-in-out 3;
+  }
 
-.xq-modal-panel {
-  animation: xq-modal-in 280ms var(--ease-out-smooth) both;
-}
+  .shockwave-ripple {
+    animation: shockwave-expand-2d 0.42s cubic-bezier(0.1, 0.7, 0.1, 1) forwards;
+  }
 
-.xq-stage-enter {
-  animation: xq-modal-in 280ms var(--ease-out-smooth) both;
-}
+  .animate-shake-gentle,
+  .shake-capture {
+    animation: board-shake-capture 120ms var(--ease-out-smooth) both !important;
+    will-change: transform;
+  }
 
-.xq-modal-panel-ssr {
-  animation: xq-modal-settle var(--dur-base) var(--ease-out-smooth) both;
-}
+  .animate-shake-intense,
+  .shake-checkmate {
+    animation: board-shake-checkmate 200ms var(--ease-out-smooth) both !important;
+    will-change: transform;
+  }
 
-.xq-drawer-panel {
-  animation: xq-drawer-in 300ms var(--ease-out-smooth) both;
-}
+  .piece-pop-in {
+    animation: piece-capture-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 
-.xq-toast-in {
-  animation: xq-toast-in var(--dur-base) var(--ease-out-smooth) both;
+  .cannonball-core {
+    animation: cannonball-pulse 0.2s ease-in-out infinite;
+  }
+
+  .cannon-screen-pulse {
+    animation: cannon-screen-ring 0.6s cubic-bezier(0.1, 0.8, 0.2, 1) 3;
+  }
+
+  .cannon-explosion-burst {
+    animation: cannon-explosion-flash 0.5s cubic-bezier(0.1, 0.7, 0.1, 1) forwards;
+  }
+
+  .cannon-shrapnel-particle {
+    animation: cannon-shrapnel-fly 0.45s ease-out forwards;
+  }
+
+  .xq-modal-backdrop {
+    animation: xq-backdrop-in var(--dur-base) var(--ease-out-smooth) both;
+  }
+
+  .xq-modal-panel {
+    animation: xq-modal-in 280ms var(--ease-out-smooth) both;
+  }
+
+  .xq-stage-enter {
+    animation: xq-modal-in 280ms var(--ease-out-smooth) both;
+  }
+
+  .xq-modal-panel-ssr {
+    animation: xq-modal-settle var(--dur-base) var(--ease-out-smooth) both;
+  }
+
+  .xq-drawer-panel {
+    animation: xq-drawer-in 300ms var(--ease-out-smooth) both;
+  }
+
+  .xq-toast-in {
+    animation: xq-toast-in var(--dur-base) var(--ease-out-smooth) both;
+  }
 }
 
 /* Accordions and disclosures (.collapsible + .collapsible-inner, both with .ui-ease) */
@@ -812,8 +832,10 @@ textarea {
   transition: transform var(--dur-base) var(--ease-out-smooth);
 }
 
-.switch:hover {
-  transform: scale(1.05);
+@media (hover: hover) and (pointer: fine) {
+  .switch:hover {
+    transform: scale(1.05);
+  }
 }
 
 .switch:has(input:focus-visible) {
@@ -835,11 +857,11 @@ textarea {
   right: 0;
   bottom: 0;
   background-color: var(--bg-surface-active);
-  box-shadow: inset 0 0 0 1px var(--border-interactive);
+  border: 1px solid var(--border-interactive);
   border-radius: inherit;
   transition:
     background-color 320ms var(--ease-out-smooth),
-    box-shadow 320ms var(--ease-out-smooth);
+    border-color 320ms var(--ease-out-smooth);
 }
 
 .slider::before {
@@ -859,7 +881,7 @@ textarea {
   width: 1.4em;
   border-radius: 20px;
   left: 0.3em;
-  bottom: 0.3em;
+  bottom: 0.25em;
   background-color: var(--text-muted);
   transition:
     transform 320ms var(--ease-out-smooth),
@@ -902,14 +924,16 @@ textarea {
   animation: none;
 }
 
-.switch:focus-within input:checked ~ .hand.right,
-.switch.has-toggled input:checked ~ .hand.right {
-  animation: hand-right 360ms var(--ease-out-smooth);
-}
+@media (prefers-reduced-motion: no-preference) {
+  .switch:focus-within input:checked ~ .hand.right,
+  .switch.has-toggled input:checked ~ .hand.right {
+    animation: hand-right 360ms var(--ease-out-smooth);
+  }
 
-.switch:focus-within input:not(:checked) ~ .hand.left,
-.switch.has-toggled input:not(:checked) ~ .hand.left {
-  animation: hand-left 360ms var(--ease-out-smooth);
+  .switch:focus-within input:not(:checked) ~ .hand.left,
+  .switch.has-toggled input:not(:checked) ~ .hand.left {
+    animation: hand-left 360ms var(--ease-out-smooth);
+  }
 }
 
 @keyframes hand-left {
@@ -1172,7 +1196,7 @@ html.theme-switching *:not(.daynight-hit-target, .daynight-switch, .daynight-swi
 }
 
 ::view-transition-new(root) {
-  z-index: 9999;
+  z-index: 2;
 }
 
 /* Press feedback: buttons dip to 0.97 while held. Board cells and custom switches handle press themselves. */
@@ -1180,10 +1204,6 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
   transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, transform, translate, scale, rotate;
   transition-duration: var(--tw-duration, var(--dur-fast));
   transition-timing-function: var(--tw-ease, var(--ease-out-smooth));
-}
-
-button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.daynight-hit-target):not([data-no-press])):active {
-  scale: var(--press-scale);
 }
 
 /* Shake on error */
@@ -1204,10 +1224,6 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
   80% {
     transform: translate3d(2px, 0, 0);
   }
-}
-
-.xq-shake {
-  animation: xq-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
 /* Directional slides for tab panels */
@@ -1233,14 +1249,6 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
   }
 }
 
-.xq-slide-in-right {
-  animation: xq-slide-in-right 220ms var(--ease-out-smooth) both;
-}
-
-.xq-slide-in-left {
-  animation: xq-slide-in-left 220ms var(--ease-out-smooth) both;
-}
-
 /* Native top-layer <dialog> shell (replaces hand-rolled backdrop + focus trap + scroll lock) */
 @layer components {
   dialog.xq-dialog {
@@ -1248,12 +1256,12 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
     border: 0;
     background: transparent;
     color: inherit;
-    max-width: calc(100vw - 2rem);
+    max-width: calc(100dvw - 2rem);
     max-height: calc(100svh - 2rem);
     overflow: hidden;
   }
 
-  dialog.xq-dialog[open] {
+  dialog.xq-dialog:modal {
     overscroll-behavior: contain;
   }
 
@@ -1261,7 +1269,6 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
     background: rgba(18, 14, 10, var(--xq-backdrop-alpha, 0.65));
     overflow: hidden;
     overscroll-behavior: contain;
-    animation: xq-backdrop-in var(--dur-base) var(--ease-out-smooth) both;
   }
 
   dialog.xq-dialog[data-immediate="true"]::backdrop,
@@ -1281,7 +1288,7 @@ button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.d
     margin: 0 0 0 auto;
     height: 100svh;
     max-height: 100svh;
-    max-width: 100vw;
+    max-width: 100dvw;
   }
 }
 
@@ -1322,10 +1329,6 @@ dialog.xq-dialog:not([open]) {
   }
 }
 
-.xq-pop {
-  animation: xq-pop 220ms var(--ease-out-smooth) both;
-}
-
 /* Static loading placeholder shaped like the content it replaces (no perpetual pulse) */
 .xq-skeleton {
   background-color: var(--bg-surface-active);
@@ -1360,14 +1363,6 @@ dialog.xq-dialog:not([open]) {
   }
 }
 
-.xq-reaction-bubble {
-  animation: xq-reaction-bubble-in-up var(--dur-base) var(--ease-out-smooth) both;
-}
-
-.xq-reaction-bubble[data-direction="down"] {
-  animation-name: xq-reaction-bubble-in-down;
-}
-
 @keyframes xq-reaction-popover-in-portrait {
   from {
     opacity: 0;
@@ -1390,35 +1385,63 @@ dialog.xq-dialog:not([open]) {
   }
 }
 
-.xq-reaction-popover {
-  animation: xq-reaction-popover-in-portrait 200ms var(--ease-out-smooth) both;
-}
+@media (prefers-reduced-motion: no-preference) {
+  button:where(:not(:disabled):not([role="gridcell"]):not(.daynight-switch):not(.daynight-hit-target):not([data-no-press])):active {
+    scale: var(--press-scale);
+  }
 
-@media (orientation: landscape) {
+  .xq-shake {
+    animation: xq-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  }
+
+  .xq-slide-in-right {
+    animation: xq-slide-in-right 220ms var(--ease-out-smooth) both;
+  }
+
+  .xq-slide-in-left {
+    animation: xq-slide-in-left 220ms var(--ease-out-smooth) both;
+  }
+
+  dialog.xq-dialog::backdrop {
+    animation: xq-backdrop-in var(--dur-base) var(--ease-out-smooth) both;
+  }
+
+  .xq-pop {
+    animation: xq-pop 220ms var(--ease-out-smooth) both;
+  }
+
+  .xq-reaction-bubble {
+    animation: xq-reaction-bubble-in-up var(--dur-base) var(--ease-out-smooth) both;
+  }
+
+  .xq-reaction-bubble[data-direction="down"] {
+    animation-name: xq-reaction-bubble-in-down;
+  }
+
   .xq-reaction-popover {
-    animation-name: xq-reaction-popover-in-landscape;
+    animation: xq-reaction-popover-in-portrait 200ms var(--ease-out-smooth) both;
+  }
+
+  @media (orientation: landscape) {
+    .xq-reaction-popover {
+      animation-name: xq-reaction-popover-in-landscape;
+    }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
+  html {
+    scroll-behavior: auto;
   }
 
-  /* Keep explicit user-triggered toggle/disclosure ease-out transitions and rAF-driven flying pieces. */
-  *:not(.ui-ease):not(.piece-flying),
-  *:not(.ui-ease):not(.piece-flying)::before,
-  *:not(.ui-ease):not(.piece-flying)::after {
-    transition-duration: 0.01ms !important;
+  .collapsible-inner,
+  .xq-tooltip,
+  .xq-tooltip[data-open="true"] {
+    transform: none;
   }
 
-  /* Hand keyframe is suppressed above, so remove its sync delay on the switch knob. */
   .slider::before,
   .slider::after {
-    transition-delay: 0ms !important;
+    transition-delay: 0ms;
   }
 }

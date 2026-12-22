@@ -132,7 +132,7 @@ export function useColorMode() {
       overlay.setAttribute('aria-hidden', 'true');
       overlay.style.position = 'fixed';
       overlay.style.inset = '0';
-      overlay.style.zIndex = '9999';
+      overlay.style.zIndex = '50';
       overlay.style.pointerEvents = 'none';
       overlay.style.backgroundColor = nextMode === 'light' ? '#EEF2F0' : '#120E0A';
       document.body.appendChild(overlay);

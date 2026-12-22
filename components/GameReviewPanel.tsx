@@ -36,13 +36,15 @@ const CLASSIFICATION_ORDER: MoveClassification[] = [
   'blunder'
 ];
 
+type MarkerShape = 'star' | 'square' | 'circle' | 'triangle' | 'diamond';
+
 const CLASSIFICATION_META: Record<
   MoveClassification,
   {
     label: string;
     description: string;
     dotColor: string;
-    shape: 'circle' | 'triangle' | 'diamond';
+    shape: MarkerShape;
     textColor: string;
   }
 > = {
@@ -50,14 +52,14 @@ const CLASSIFICATION_META: Record<
     label: 'Tốt nhất',
     description: 'Nước đi tối ưu theo đánh giá AI',
     dotColor: 'var(--text-success)',
-    shape: 'circle',
+    shape: 'star',
     textColor: 'text-[var(--text-success)]'
   },
   good: {
     label: 'Chính xác',
     description: 'Nước đi vững chắc, duy trì thế cờ',
     dotColor: 'var(--text-secondary)',
-    shape: 'circle',
+    shape: 'square',
     textColor: 'text-[var(--text-primary)]'
   },
   inaccuracy: {
@@ -83,10 +85,14 @@ const CLASSIFICATION_META: Record<
   }
 };
 
-function MarkerGlyph({ shape, color }: { shape: 'circle' | 'triangle' | 'diamond'; color: string }) {
+function MarkerGlyph({ shape, color }: { shape: MarkerShape; color: string }) {
   return (
     <svg className="w-2.5 h-2.5 shrink-0" viewBox="0 0 10 10" aria-hidden="true">
-      {shape === 'diamond' ? (
+      {shape === 'star' ? (
+        <polygon points="5,0.5 6.3,3.5 9.5,3.8 7.1,6 7.8,9.3 5,7.6 2.2,9.3 2.9,6 0.5,3.8 3.7,3.5" fill={color} />
+      ) : shape === 'square' ? (
+        <rect x="1.75" y="1.75" width="6.5" height="6.5" rx="1" fill={color} />
+      ) : shape === 'diamond' ? (
         <polygon points="5,0.5 9.5,5 5,9.5 0.5,5" fill={color} />
       ) : shape === 'triangle' ? (
         <polygon points="5,1 9.5,9 0.5,9" fill={color} />
@@ -116,6 +122,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
   const uid = useId();
   const redClipId = `${uid}-red-clip`;
   const blackClipId = `${uid}-black-clip`;
+  const blackHatchId = `${uid}-black-hatch`;
 
   const items = useMemo<MoveReviewItem[]>(
     () => summary?.items ?? [],
@@ -226,12 +233,12 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
             <BarChart3 className="w-4 h-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-bold leading-tight truncate text-[var(--text-primary)]">
+            <h2 className="text-sm font-bold leading-tight text-[var(--text-primary)]">
               Phân tích ván đấu
             </h2>
-            <p className="text-[13px] text-[var(--text-muted)] leading-snug truncate tabular-nums">
+            <p className="text-[13px] text-[var(--text-muted)] leading-snug tabular-nums">
               {isReviewing
-                ? `Đang chấm điểm ${progress.completed}/${progress.total} nước...`
+                ? `Đang chấm điểm ${progress.completed}/${progress.total} nước…`
                 : summary && items.length > 0
                 ? `${items.length} nước đi đã được AI đánh giá`
                 : 'Đánh giá độ chính xác và tìm nước đi tốt nhất'}
@@ -310,7 +317,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
             className="shrink-0 min-h-[44px] px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold text-[13px] flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Thử lại</span>
+            <span>Phân tích lại</span>
           </button>
         </div>
       )}
@@ -327,7 +334,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
             className="shrink-0 min-h-[44px] px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[13px] flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Phân tích</span>
+            <span>Phân tích ván đấu</span>
           </button>
         </div>
       )}
@@ -347,7 +354,14 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                   {summary.redAccuracy}%
                 </span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden">
+              <div
+                role="progressbar"
+                aria-label="Độ chính xác bên Đỏ"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(summary.redAccuracy)}
+                className="w-full h-1.5 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden"
+              >
                 <div
                   className="h-full w-full origin-left rounded-full bg-[#DC2626] transition-transform duration-300 ease-[var(--ease-out-smooth)]"
                   style={{ transform: `scaleX(${Math.min(100, Math.max(0, summary.redAccuracy)) / 100})` }}
@@ -366,7 +380,14 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                   {summary.blackAccuracy}%
                 </span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden">
+              <div
+                role="progressbar"
+                aria-label="Độ chính xác bên Đen"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(summary.blackAccuracy)}
+                className="w-full h-1.5 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden"
+              >
                 <div
                   className="h-full w-full origin-left rounded-full bg-[var(--text-secondary)] transition-transform duration-300 ease-[var(--ease-out-smooth)]"
                   style={{ transform: `scaleX(${Math.min(100, Math.max(0, summary.blackAccuracy)) / 100})` }}
@@ -388,7 +409,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-[var(--text-secondary)]" aria-hidden="true" />
-                    Đen
+                    Đen (gạch chéo)
                   </span>
                 </span>
               </div>
@@ -411,15 +432,19 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowLeft') {
                     e.preventDefault();
+                    e.stopPropagation();
                     handleStep(-1);
                   } else if (e.key === 'ArrowRight') {
                     e.preventDefault();
+                    e.stopPropagation();
                     handleStep(1);
                   } else if (e.key === 'Home' && items.length > 0) {
                     e.preventDefault();
+                    e.stopPropagation();
                     onSelectPly(items[0].ply);
                   } else if (e.key === 'End' && items.length > 0) {
                     e.preventDefault();
+                    e.stopPropagation();
                     onSelectPly(items[items.length - 1].ply);
                   }
                 }}
@@ -432,7 +457,46 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                   <clipPath id={blackClipId}>
                     <rect x="0" y={GRAPH_MID_Y} width={GRAPH_W} height={GRAPH_H - GRAPH_MID_Y} />
                   </clipPath>
+                  <pattern
+                    id={blackHatchId}
+                    width="6"
+                    height="6"
+                    patternUnits="userSpaceOnUse"
+                    patternTransform="rotate(45)"
+                  >
+                    <rect width="6" height="6" fill="rgba(138, 115, 92, 0.22)" />
+                    <line
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="6"
+                      stroke="rgba(138, 115, 92, 0.55)"
+                      strokeWidth="1.5"
+                    />
+                  </pattern>
                 </defs>
+
+                {/* Direct inline labels for Red/Black advantage halves */}
+                <text
+                  x={GRAPH_PAD_X + 2}
+                  y={GRAPH_PAD_Y + 9}
+                  fontSize="9"
+                  fontWeight="700"
+                  fill="var(--text-muted)"
+                  aria-hidden="true"
+                >
+                  Đỏ
+                </text>
+                <text
+                  x={GRAPH_PAD_X + 2}
+                  y={GRAPH_H - GRAPH_PAD_Y - 2}
+                  fontSize="9"
+                  fontWeight="700"
+                  fill="var(--text-muted)"
+                  aria-hidden="true"
+                >
+                  Đen
+                </text>
 
                 {/* Equal 50% midline */}
                 <line
@@ -453,10 +517,10 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                   clipPath={`url(#${redClipId})`}
                 />
 
-                {/* Black advantage area (below midline) */}
+                {/* Black advantage area (below midline, hatched for color-blind distinction) */}
                 <path
                   d={graphData.areaPath}
-                  fill="rgba(138, 115, 92, 0.28)"
+                  fill={`url(#${blackHatchId})`}
                   clipPath={`url(#${blackClipId})`}
                 />
 
@@ -470,7 +534,7 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                   strokeLinecap="round"
                 />
 
-                {/* Critical move markers: distinct shapes for blunder (diamond) vs mistake (triangle) */}
+                {/* Critical move markers: distinct shapes for every classification */}
                 {graphData.points.map(({ x, y, item }) => {
                   const isActive = item.ply === activePly;
                   if (
@@ -495,19 +559,37 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                           strokeDasharray="2 2"
                         />
                       )}
-                      {item.classification === 'blunder' ? (
+                      {meta.shape === 'diamond' ? (
                         <polygon
                           points={`${x},${y - size} ${x + size},${y} ${x},${y + size} ${x - size},${y}`}
                           fill={meta.dotColor}
                           stroke="var(--bg-surface)"
                           strokeWidth={isActive ? 1.6 : 1}
                         />
-                      ) : item.classification === 'mistake' ? (
+                      ) : meta.shape === 'triangle' ? (
                         <polygon
                           points={`${x},${y - size} ${x + size},${y + size * 0.85} ${x - size},${y + size * 0.85}`}
                           fill={meta.dotColor}
                           stroke="var(--bg-surface)"
                           strokeWidth={isActive ? 1.6 : 1}
+                        />
+                      ) : meta.shape === 'square' ? (
+                        <rect
+                          x={x - size * 0.82}
+                          y={y - size * 0.82}
+                          width={size * 1.64}
+                          height={size * 1.64}
+                          rx="0.8"
+                          fill={meta.dotColor}
+                          stroke="var(--bg-surface)"
+                          strokeWidth={isActive ? 1.6 : 1}
+                        />
+                      ) : meta.shape === 'star' ? (
+                        <polygon
+                          points={`${x},${y - size * 1.15} ${x + size * 0.34},${y - size * 0.34} ${x + size * 1.15},${y - size * 0.25} ${x + size * 0.52},${y + size * 0.28} ${x + size * 0.72},${y + size * 1.08} ${x},${y + size * 0.62} ${x - size * 0.72},${y + size * 1.08} ${x - size * 0.52},${y + size * 0.28} ${x - size * 1.15},${y - size * 0.25} ${x - size * 0.34},${y - size * 0.34}`}
+                          fill={meta.dotColor}
+                          stroke="var(--bg-surface)"
+                          strokeWidth={isActive ? 1.2 : 0.8}
                         />
                       ) : (
                         <circle
@@ -549,7 +631,12 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
                   <MarkerGlyph shape={meta.shape} color={meta.dotColor} />
                   <span className="text-[var(--text-primary)]">{meta.label}</span>
                   <span className="tabular-nums text-[var(--text-secondary)]">
-                    {redCount}/{blackCount}
+                    <span aria-hidden="true">
+                      {redCount}/{blackCount}
+                    </span>
+                    <span className="sr-only">
+                      Đỏ {redCount}, Đen {blackCount}
+                    </span>
                   </span>
                 </button>
               );
@@ -620,6 +707,63 @@ export const GameReviewPanel: React.FC<GameReviewPanelProps> = ({
               )}
             </div>
           )}
+
+          {/* Collapsible Accessible Text Summary & Data Table Alternative */}
+          <details className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]">
+            <summary className="min-h-[44px] px-3 py-2.5 flex items-center justify-between gap-2 text-[13px] font-semibold text-[var(--text-primary)] cursor-pointer select-none">
+              <span>Bảng số liệu từng nước ({items.length} nước)</span>
+            </summary>
+            <div className="px-3 pb-3 pt-1 max-h-56 overflow-y-auto overflow-x-auto border-t border-[var(--border-default)]">
+              <table className="w-full text-left border-collapse text-[13px] tabular-nums">
+                <caption className="sr-only">
+                  Bảng đánh giá chi tiết từng nước đi theo độ chính xác và điểm ưu thế
+                </caption>
+                <thead>
+                  <tr className="border-b border-[var(--border-default)] text-[var(--text-muted)]">
+                    <th scope="col" className="py-1.5 pr-2 font-semibold">Nước</th>
+                    <th scope="col" className="py-1.5 pr-2 font-semibold">Bên</th>
+                    <th scope="col" className="py-1.5 pr-2 font-semibold">Đánh giá</th>
+                    <th scope="col" className="py-1.5 pr-2 font-semibold text-right">Điểm</th>
+                    <th scope="col" className="py-1.5 font-semibold text-right">Mất cp</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {items.map((item, idx) => {
+                    const meta = CLASSIFICATION_META[item.classification];
+                    const isRowActive = item.ply === activePly;
+                    return (
+                      <tr
+                        key={item.ply}
+                        className={isRowActive ? 'bg-[var(--bg-surface-active)]' : ''}
+                      >
+                        <td className="py-1 pr-2">
+                          <button
+                            type="button"
+                            onClick={() => onSelectPly(item.ply)}
+                            className="min-h-[36px] px-1.5 rounded text-left font-semibold text-[var(--text-accent)] hover:underline"
+                          >
+                            #{idx + 1}
+                          </button>
+                        </td>
+                        <td className="py-1 pr-2 text-[var(--text-primary)]">
+                          {item.side === 'r' ? 'Đỏ' : 'Đen'}
+                        </td>
+                        <td className={`py-1 pr-2 font-medium ${meta.textColor}`}>
+                          {meta.label}
+                        </td>
+                        <td className="py-1 pr-2 text-right font-semibold text-[var(--text-primary)]">
+                          {formatEvalScore(item.evalAfterCp)}
+                        </td>
+                        <td className="py-1 text-right text-[var(--text-secondary)]">
+                          {item.cpLoss > 0 ? Math.round(item.cpLoss) : 0}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </>
       )}
     </section>

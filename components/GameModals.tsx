@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Flag, Handshake, X, Trophy, ShieldAlert, Scale, Swords, Plus, Layers, BarChart3 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Flag, Handshake, X, Trophy, ShieldAlert, Scale, Swords, Plus, Layers, BarChart3, UserPlus, Check, Pause, RotateCcw, LogOut } from 'lucide-react';
+import { handleRovingKeyDown } from '@/hooks/useRovingFocus';
 import { MatchResultType, MatchResultOverlay } from './MatchResultOverlay';
 import { ModalShell } from './ui/ModalShell';
 
@@ -42,30 +43,70 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
   onStartReview,
   currentUserUid,
   opponentUid,
-  opponentName,
+  opponentName = 'Đối thủ',
   onAddFriend
 }) => {
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [effectPlaying, setEffectPlaying] = useState(true);
+  const [effectReplayCount, setEffectReplayCount] = useState(0);
+  const [friendRequested, setFriendRequested] = useState(false);
+  const [sendingFriend, setSendingFriend] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => {
+      setPrefersReducedMotion(mq.matches);
+      if (mq.matches) setEffectPlaying(false);
+    };
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!modalData) return;
+    setFriendRequested(false);
+    setSendingFriend(false);
+    setEffectReplayCount(0);
+    setEffectPlaying(!prefersReducedMotion);
+  }, [modalData, prefersReducedMotion]);
+
   if (!modalData) return null;
 
   const isVictory = modalData.resultType === 'victory';
   const isDefeat = modalData.resultType === 'defeat';
+  const canShowAddFriend = Boolean(
+    isOnline && opponentUid && opponentUid !== currentUserUid && onAddFriend
+  );
+
+  const handleAddFriendClick = async () => {
+    if (!opponentUid || !onAddFriend || friendRequested || sendingFriend) return;
+    setSendingFriend(true);
+    try {
+      await onAddFriend(opponentUid, opponentName);
+      setFriendRequested(true);
+    } catch {
+      // Allow retry if request failed
+    } finally {
+      setSendingFriend(false);
+    }
+  };
 
   return (
     <>
       <MatchResultOverlay
         type={modalData.resultType || 'victory'}
-        gameMode={isOnline ? 'online' : undefined}
-        currentUserUid={currentUserUid}
-        opponentUid={opponentUid}
-        opponentName={opponentName}
-        onAddFriend={onAddFriend}
+        isPlaying={effectPlaying}
+        replayCount={effectReplayCount}
+        onPlayingChange={setEffectPlaying}
       />
       <ModalShell
         isOpen={Boolean(modalData)}
         onClose={onClose}
         size="sm"
         titleId="game-over-title"
-        panelClassName={`rounded-xl p-6 text-center shadow-[var(--shadow-surface)] border bg-[var(--bg-surface)] ${
+        panelClassName={`rounded-[var(--radius-lg)] p-6 text-center shadow-[var(--shadow-surface)] border bg-[var(--bg-surface)] ${
           isDefeat ? 'border-[var(--border-interactive)]' : 'border-[var(--border-strong)]'
         } text-[var(--text-primary)]`}
       >
@@ -138,6 +179,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
             <button
               type="button"
               onClick={() => {
+                setEffectPlaying(false);
                 onClose();
                 onStartReview();
               }}
@@ -207,7 +249,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
                 <button
                   type="button"
                   onClick={onNewGame}
-                  className="ui-ease flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                  className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
                 >
                   Chơi với máy
                 </button>
@@ -236,6 +278,63 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(({
               >
                 Xem bàn cờ
               </button>
+            </div>
+          )}
+
+          {(canShowAddFriend || !prefersReducedMotion) && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2 mt-1 border-t border-[var(--border-default)]">
+              {canShowAddFriend && (
+                <button
+                  type="button"
+                  disabled={friendRequested || sendingFriend}
+                  onClick={() => void handleAddFriendClick()}
+                  className={`ui-ease flex-1 min-h-[44px] px-3 py-2 rounded-lg text-[13px] font-semibold whitespace-nowrap border transition-[color,background-color,border-color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] inline-flex items-center justify-center gap-1.5 ${
+                    friendRequested
+                      ? 'bg-[var(--bg-surface-subtle)] border-[var(--border-strong)] text-[var(--text-success)] cursor-default'
+                      : 'bg-[var(--bg-surface-elevated)] border-[var(--border-strong)] text-[var(--text-accent)] hover:bg-[var(--bg-surface-active)] disabled:opacity-60'
+                  }`}
+                >
+                  {friendRequested ? (
+                    <>
+                      <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Đã gửi lời mời</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{sendingFriend ? 'Đang gửi…' : 'Kết bạn'}</span>
+                    </>
+                  )}
+                </button>
+              )}
+              {!prefersReducedMotion && (
+                <button
+                  type="button"
+                  aria-pressed={!effectPlaying}
+                  onClick={() => {
+                    if (effectPlaying) {
+                      setEffectPlaying(false);
+                    } else {
+                      setEffectReplayCount((c) => c + 1);
+                      setEffectPlaying(true);
+                    }
+                  }}
+                  aria-label={effectPlaying ? 'Tạm dừng hiệu ứng kết quả' : 'Phát lại hiệu ứng kết quả'}
+                  className="ui-ease flex-1 min-h-[44px] px-3 py-2 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-interactive)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)] text-[13px] font-semibold whitespace-nowrap transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] inline-flex items-center justify-center gap-1.5"
+                >
+                  {effectPlaying ? (
+                    <>
+                      <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Dừng hiệu ứng</span>
+                    </>
+                  ) : (
+                    <>
+                      <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Phát lại hiệu ứng</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -282,13 +381,23 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
       <div
         role="tablist"
         aria-label="Chọn thể loại luật cờ"
-        className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+        className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-xl bg-[var(--bg-surface-subtle)]"
       >
         <button
+          id="rules-tab-standard"
           type="button"
           role="tab"
           aria-selected={rulesTab === 'standard'}
+          aria-controls="rules-panel-content"
+          tabIndex={rulesTab === 'standard' ? 0 : -1}
           onClick={() => setRulesTab('standard')}
+          onKeyDown={(e) =>
+            handleRovingKeyDown(e, {
+              index: 0,
+              count: 2,
+              onSelect: (nextIdx) => setRulesTab(nextIdx === 0 ? 'standard' : 'jieqi'),
+            })
+          }
           className={`ui-ease min-h-[44px] py-2 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap flex items-center justify-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
             rulesTab === 'standard'
               ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
@@ -299,10 +408,20 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
           <span>Cờ Ngửa (Xiangqi)</span>
         </button>
         <button
+          id="rules-tab-jieqi"
           type="button"
           role="tab"
           aria-selected={rulesTab === 'jieqi'}
+          aria-controls="rules-panel-content"
+          tabIndex={rulesTab === 'jieqi' ? 0 : -1}
           onClick={() => setRulesTab('jieqi')}
+          onKeyDown={(e) =>
+            handleRovingKeyDown(e, {
+              index: 1,
+              count: 2,
+              onSelect: (nextIdx) => setRulesTab(nextIdx === 0 ? 'standard' : 'jieqi'),
+            })
+          }
           className={`ui-ease min-h-[44px] py-2 px-3 rounded-lg border text-[13px] font-semibold whitespace-nowrap flex items-center justify-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
             rulesTab === 'jieqi'
               ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
@@ -314,7 +433,11 @@ export const RulesModal: React.FC<RulesModalProps> = React.memo(({ isOpen, onClo
         </button>
       </div>
 
-      <div role="tabpanel">
+      <div
+        id="rules-panel-content"
+        role="tabpanel"
+        aria-labelledby={rulesTab === 'standard' ? 'rules-tab-standard' : 'rules-tab-jieqi'}
+      >
         {rulesTab === 'standard' ? (
           <ul className="text-sm text-[var(--text-primary)] space-y-2.5 leading-relaxed list-disc pl-4">
             <li><strong>Tướng (帥/將):</strong> Di chuyển 1 ô thẳng hoặc ngang trong Cung (3×3). Hai Tướng không được nhìn thấy nhau trên cùng một cột dọc không có quân cản (Lộ mặt tướng).</li>
@@ -373,25 +496,26 @@ export const ResignModal: React.FC<ResignModalProps> = React.memo(({ isOpen, onC
         <Flag className="w-6 h-6" aria-hidden="true" />
       </div>
       <h2 id="resign-modal-title" className="text-lg font-heading font-bold text-[var(--text-danger)] mb-1.5">
-        Xác nhận đầu hàng
+        Xin thua ván này?
       </h2>
       <p className="text-sm text-[var(--text-secondary)] mb-5 leading-relaxed">
-        Bạn có chắc chắn muốn xin hàng và chịu thua ván đấu này không?
+        Bạn có chắc muốn xin thua và kết thúc ván cờ hiện tại không?
       </p>
       <div className="flex gap-2.5 justify-center">
+        <button
+          type="button"
+          autoFocus
+          onClick={onCancel}
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+        >
+          Tiếp tục chơi
+        </button>
         <button
           type="button"
           onClick={onConfirm}
           className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--text-danger-strong)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-sm whitespace-nowrap transition-[opacity,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
-          Đầu hàng
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
-        >
-          Hủy bỏ
+          Xin thua
         </button>
       </div>
     </ModalShell>
@@ -399,6 +523,53 @@ export const ResignModal: React.FC<ResignModalProps> = React.memo(({ isOpen, onC
 });
 
 ResignModal.displayName = 'ResignModal';
+
+export interface LeaveRoomModalProps {
+  isOpen: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export const LeaveRoomModal: React.FC<LeaveRoomModalProps> = React.memo(({ isOpen, onConfirm, onCancel }) => {
+  return (
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onCancel}
+      size="sm"
+      titleId="leave-room-modal-title"
+      panelClassName="bg-[var(--bg-surface)] border border-[var(--text-danger-strong)] rounded-xl p-6 text-center shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
+    >
+      <div className="w-12 h-12 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--text-danger-strong)] flex items-center justify-center text-[var(--text-danger)] mx-auto mb-3">
+        <LogOut className="w-6 h-6" aria-hidden="true" />
+      </div>
+      <h2 id="leave-room-modal-title" className="text-lg font-heading font-bold text-[var(--text-danger)] mb-1.5">
+        Rời bàn đấu?
+      </h2>
+      <p className="text-sm text-[var(--text-secondary)] mb-5 leading-relaxed">
+        Ván đấu trực tuyến đang diễn ra. Nếu rời bàn ngay lúc này, bạn có thể bị xử thua trận.
+      </p>
+      <div className="flex gap-2.5 justify-center">
+        <button
+          type="button"
+          autoFocus
+          onClick={onCancel}
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+        >
+          Ở lại bàn
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--text-danger-strong)] hover:opacity-90 text-[var(--text-inverse)] font-bold text-sm whitespace-nowrap transition-[opacity,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+        >
+          Rời bàn
+        </button>
+      </div>
+    </ModalShell>
+  );
+});
+
+LeaveRoomModal.displayName = 'LeaveRoomModal';
 
 export interface DrawOfferModalProps {
   isOpen: boolean;
@@ -413,7 +584,7 @@ export const DrawOfferModal: React.FC<DrawOfferModalProps> = React.memo(({ isOpe
       onClose={onDecline}
       size="sm"
       titleId="draw-offer-title"
-      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl p-6 text-center shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
+      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[var(--radius-lg)] p-6 text-center shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
     >
       <div className="w-12 h-12 rounded-full bg-[var(--bg-surface-subtle)] border border-[var(--border-strong)] flex items-center justify-center text-[var(--text-accent)] mx-auto mb-3">
         <Handshake className="w-6 h-6" aria-hidden="true" />
@@ -427,17 +598,18 @@ export const DrawOfferModal: React.FC<DrawOfferModalProps> = React.memo(({ isOpe
       <div className="flex gap-2.5 justify-center">
         <button
           type="button"
-          onClick={onAccept}
-          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm whitespace-nowrap transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
-        >
-          Đồng ý hòa
-        </button>
-        <button
-          type="button"
+          autoFocus
           onClick={onDecline}
           className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-semibold text-sm whitespace-nowrap border border-[var(--border-interactive)] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
         >
           Từ chối
+        </button>
+        <button
+          type="button"
+          onClick={onAccept}
+          className="ui-ease flex-1 min-h-[44px] py-2.5 px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm whitespace-nowrap transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+        >
+          Đồng ý hòa
         </button>
       </div>
     </ModalShell>
