@@ -46,9 +46,16 @@ Mở `http://localhost:3000` và thua máy trong yên bình. / Open `http://loca
 
 ---
 
+## Vận hành & Triển khai / Operations
+
+- Hướng dẫn triển khai, kiểm tra sức khỏe (`/api/health`, `/health`), ngưỡng giám sát và quy trình rollback: [docs/runbooks/deploy-and-rollback.md](docs/runbooks/deploy-and-rollback.md).
+- Deployment, health probes (`/api/health`, `/health`), rollout thresholds, and rollback runbook: [docs/runbooks/deploy-and-rollback.md](docs/runbooks/deploy-and-rollback.md).
+
+---
+
 ## Ghi công & Giấy phép / Credits & Licenses
 
 - Nền hồ cá Koi pixel-art (triển khai độc lập bằng HTML5 Canvas 2D) lấy cảm hứng thẩm mỹ từ [Nagomi](https://github.com/msk1039/nagomi) của [Mayank Kadam](https://github.com/msk1039). / The pixel-art Koi Pond background (independently implemented with HTML5 Canvas 2D) is visually inspired by [Nagomi](https://github.com/msk1039/nagomi) by [Mayank Kadam](https://github.com/msk1039).
-- Phông chữ quân cờ **Iansui** của justfont (SIL Open Font License 1.1). / **Iansui** piece font by justfont (SIL Open Font License 1.1).
+- Phông chữ quân cờ **Iansui** của justfont ([SIL Open Font License 1.1](public/fonts/OFL.txt)). / **Iansui** piece font by justfont ([SIL Open Font License 1.1](public/fonts/OFL.txt)).
 - Công tắc Ngày/Đêm (`ReGGae/pen/MWOjoRL`, MIT) và công tắc trượt (`Uiverse.io by Cobp`, MIT). / Day/Night switch (`ReGGae/pen/MWOjoRL`, MIT) and toggle switch (`Uiverse.io by Cobp`, MIT).
 - Biểu tượng [Lucide](https://lucide.dev/) (ISC License). / [Lucide](https://lucide.dev/) icons (ISC License).
