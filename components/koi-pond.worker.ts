@@ -70,7 +70,7 @@ function stopLoop(): void {
 }
 
 function shouldRunLoop(): boolean {
-  return Boolean(engine) && !paused && !engine!.isReducedMotion();
+  return Boolean(engine) && !paused;
 }
 
 function scheduleNextFrame(): void {
@@ -198,7 +198,7 @@ scope.onmessage = (event: MessageEvent<KoiPondWorkerInMessage>) => {
     case 'occludeRect': {
       if (!engine) return;
       engine.setNormalizedOccludeRect(msg.rect);
-      if (engine.isReducedMotion() && !paused) {
+      if (!shouldRunLoop() && !paused) {
         engine.renderCurrentFrame();
       }
       break;
@@ -208,7 +208,7 @@ scope.onmessage = (event: MessageEvent<KoiPondWorkerInMessage>) => {
       paused = msg.paused;
       if (!engine) return;
       if (!paused) {
-        if (engine.syncTimeOfDay() && engine.isReducedMotion()) {
+        if (engine.syncTimeOfDay() && !shouldRunLoop()) {
           engine.renderCurrentFrame();
         }
       }
