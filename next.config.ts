@@ -1,6 +1,19 @@
 import type {NextConfig} from 'next';
+import firebaseConfig from './firebase-applet-config.json';
 
 const isProd = process.env.NODE_ENV === 'production';
+
+function resolveConfiguredAuthDomain(): string {
+  const raw = (
+    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim() ||
+    firebaseConfig.authDomain ||
+    ''
+  ).toLowerCase();
+  if (/^[a-z0-9.-]+$/.test(raw) && !raw.includes('..')) {
+    return raw;
+  }
+  return 'hello-world-2a393.firebaseapp.com';
+}
 
 function resolveConfiguredWsOrigin(): string | null {
   const raw = process.env.NEXT_PUBLIC_WS_SERVER_URL?.trim();
@@ -21,6 +34,7 @@ function resolveConfiguredWsOrigin(): string | null {
   }
 }
 
+const configuredAuthDomainOrigin = `https://${resolveConfiguredAuthDomain()}`;
 const configuredWsOrigin = resolveConfiguredWsOrigin();
 const wsConnectSrc = configuredWsOrigin
   ? isProd
@@ -32,21 +46,22 @@ const wsConnectSrc = configuredWsOrigin
 
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"} https://apis.google.com https://*.firebaseapp.com https://*.googleapis.com`,
+  `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"} https://apis.google.com ${configuredAuthDomainOrigin}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "worker-src 'self' blob:",
-  `connect-src 'self' https://*.googleapis.com https://*.google.com https://*.firebaseapp.com ${wsConnectSrc}`,
-  "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
-  "frame-ancestors 'self'",
+  `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://accounts.google.com ${configuredAuthDomainOrigin} ${wsConnectSrc}`,
+  `frame-src 'self' ${configuredAuthDomainOrigin} https://accounts.google.com https://apis.google.com`,
+  "frame-ancestors 'none'",
   "object-src 'none'",
-  "base-uri 'self'",
+  "base-uri 'none'",
   "form-action 'self'",
   ...(isProd ? ["require-trusted-types-for 'script'", "trusted-types default xq#parse nextjs#bundler goog#html"] : []),
 ].join('; ') + ';';
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   reactStrictMode: true,
   typescript: {
     ignoreBuildErrors: false,
@@ -74,7 +89,7 @@ const nextConfig: NextConfig = {
         : []),
       {
         key: 'X-Frame-Options',
-        value: 'SAMEORIGIN',
+        value: 'DENY',
       },
       {
         key: 'Cross-Origin-Opener-Policy',

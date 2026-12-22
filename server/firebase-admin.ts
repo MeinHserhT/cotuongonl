@@ -18,9 +18,11 @@ import {
 } from '../lib/input-security';
 import { DEFAULT_PLAYER_ELO, clampElo } from './security';
 import { type InternalLeaderboardEntry, calculateEloDelta } from './leaderboard';
+import { logEvent } from './logger';
 
 const ADMIN_APP_NAME = 'xiangqi-server-admin';
 const MAX_ID_TOKEN_LENGTH = 8192;
+const MAX_FRIEND_CLEANUP_BATCHES = 20;
 
 export interface VerifiedFirebaseUser {
   uid: string;
@@ -28,6 +30,8 @@ export interface VerifiedFirebaseUser {
   displayName: string | null;
   photoURL: string | null;
   isAnonymous: boolean;
+  authTime?: number;
+  exp?: number;
 }
 
 export interface RankedMatchPlayerInput {
@@ -363,7 +367,9 @@ export async function verifyFirebaseIdToken(
       email: typeof decoded.email === 'string' && decoded.email_verified === true ? decoded.email : null,
       displayName: typeof decoded.name === 'string' ? normalizeSafeDisplayName(decoded.name, '') || null : null,
       photoURL: null,
-      isAnonymous: decoded.firebase?.sign_in_provider === 'anonymous'
+      isAnonymous: decoded.firebase?.sign_in_provider === 'anonymous',
+      authTime: typeof decoded.auth_time === 'number' && Number.isFinite(decoded.auth_time) ? decoded.auth_time : undefined,
+      exp: typeof decoded.exp === 'number' && Number.isFinite(decoded.exp) ? decoded.exp : undefined
     };
   } catch {
     return null;
@@ -382,9 +388,16 @@ export async function deleteUserAccountAndData(
 
   try {
     const userDocRef = ctx.db.collection('users').doc(uid);
-    // Clean up reciprocal friend pointers before deleting the user's own subcollections.
-    const friendsSnap = await userDocRef.collection('friends').limit(500).get();
-    if (!friendsSnap.empty) {
+    // Clean up all reciprocal friend pointers in paginated batches before deleting the user's own subcollections.
+    let lastFriendDoc: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+    for (let batchIdx = 0; batchIdx < MAX_FRIEND_CLEANUP_BATCHES; batchIdx++) {
+      let queryRef = userDocRef.collection('friends').orderBy('__name__').limit(500);
+      if (lastFriendDoc) {
+        queryRef = queryRef.startAfter(lastFriendDoc);
+      }
+      const friendsSnap = await queryRef.get();
+      if (friendsSnap.empty) break;
+
       await Promise.allSettled(
         friendsSnap.docs
           .filter((d) => isSafeFirestoreUid(d.id))
@@ -392,6 +405,10 @@ export async function deleteUserAccountAndData(
             ctx.db.collection('users').doc(d.id).collection('friends').doc(uid).delete()
           )
       );
+
+      if (friendsSnap.size < 500) break;
+      lastFriendDoc = friendsSnap.docs[friendsSnap.docs.length - 1] ?? null;
+      if (!lastFriendDoc) break;
     }
 
     await ctx.db.recursiveDelete(userDocRef);
@@ -414,7 +431,7 @@ export async function deleteUserAccountAndData(
       err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
         ? err.code
         : 'unknown';
-    console.warn(`[firebase-admin] Account deletion failed (${code}).`);
+    logEvent('warn', 'firebase_admin.account_delete_failed', { err_code: code }, 'cotuongonl-server');
     return 'error';
   }
 }
@@ -549,6 +566,15 @@ export async function getAcceptedFriendUidsFromFirestore(
   }
 }
 
+async function doesAuthUserExist(auth: Auth, uid: string): Promise<boolean> {
+  try {
+    const userRecord = await auth.getUser(uid);
+    return !userRecord.disabled;
+  } catch {
+    return false;
+  }
+}
+
 export async function persistRankedMatchTransaction(
   params: PersistRankedMatchParams
 ): Promise<boolean> {
@@ -595,6 +621,14 @@ export async function persistRankedMatchTransaction(
         ]);
 
       if (redMatchSnap.exists || blackMatchSnap.exists) {
+        return false;
+      }
+
+      // Never resurrect a deleted/disabled user profile if a match finishes concurrently with account deletion.
+      if (!redSnap.exists && !(await doesAuthUserExist(ctx.auth, params.red.uid))) {
+        return false;
+      }
+      if (!blackSnap.exists && !(await doesAuthUserExist(ctx.auth, params.black.uid))) {
         return false;
       }
 
@@ -738,14 +772,14 @@ export async function persistRankedMatchTransaction(
       err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
         ? err.code
         : 'unknown';
-    console.warn(`[firebase-admin] Ranked match persistence failed (${code}).`);
+    logEvent('warn', 'firebase_admin.ranked_persist_failed', { err_code: code }, 'cotuongonl-server');
     return false;
   }
 }
 
 export function createDefaultFirebaseAdminAdapter(): FirebaseAdminAdapter {
   return {
-    verifyIdToken: verifyFirebaseIdToken,
+    verifyIdToken: (token: string) => verifyFirebaseIdToken(token, true),
     getUserElos: getUserElosFromFirestore,
     getUserElo: getUserEloFromFirestore,
     fetchLeaderboard: fetchGlobalLeaderboardFromFirestore,

@@ -321,7 +321,8 @@ export function useXiangqiSocket(
       getClientId,
       pruneHttpOutbox,
       processServerMessage,
-      setIsConnected
+      setIsConnected,
+      setErrorMessage
     });
   }, [getClientId, processServerMessage, pruneHttpOutbox, refs]);
 
@@ -331,7 +332,8 @@ export function useXiangqiSocket(
       getClientId,
       pruneHttpOutbox,
       processServerMessage,
-      setIsConnected
+      setIsConnected,
+      setErrorMessage
     });
   }, [getClientId, processServerMessage, pruneHttpOutbox, refs]);
 

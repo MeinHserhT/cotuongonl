@@ -8,6 +8,7 @@ import {
   isAllowedOrigin,
   resolveClientIpFromNodeRequest
 } from './security';
+import { logEvent } from './logger';
 
 const WS_MAX_PAYLOAD_BYTES = 16 * 1024; // 16KB hard buffer cap for WS frames
 const SHUTDOWN_TIMEOUT_MS = 5000;
@@ -58,6 +59,7 @@ export function attachWebSocketUpgrade({
 
     if (originHeader === undefined) {
       if (!allowMissingOrigin) {
+        logEvent('warn', 'ws.upgrade_rejected', { status: 403, reason: 'missing_origin' }, 'cotuongonl-ws');
         if (socket.writable) {
           socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         }
@@ -71,6 +73,7 @@ export function attachWebSocketUpgrade({
         forwardedHost: forwardedHostHeader
       })
     ) {
+      logEvent('warn', 'ws.upgrade_rejected', { status: 403, reason: 'disallowed_origin' }, 'cotuongonl-ws');
       if (socket.writable) {
         socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       }
@@ -81,6 +84,7 @@ export function attachWebSocketUpgrade({
     const clientIp = resolveClientIpFromNodeRequest(req) ?? 'unknown';
     const activeCount = wsConnectionsPerIp.get(clientIp) || 0;
     if (activeCount >= MAX_WS_PER_IP) {
+      logEvent('warn', 'ws.upgrade_rejected', { status: 429, reason: 'max_connections_per_ip', active: activeCount }, 'cotuongonl-ws');
       if (socket.writable) {
         socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
       }
@@ -121,16 +125,25 @@ export function installGracefulShutdown(
   timeoutMs: number = SHUTDOWN_TIMEOUT_MS
 ): void {
   let shuttingDown = false;
-  const shutdown = () => {
+
+  server.prependListener('upgrade', (_req, socket) => {
+    if (!shuttingDown) return;
+    if (socket.writable) {
+      socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
+    }
+    socket.destroy();
+  });
+
+  const shutdown = (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
-
-    roomManager.destroy();
-    wss.close();
-    server.closeAllConnections?.();
+    logEvent('info', 'server.shutdown_started', { signal, active_ws: wss.clients.size }, 'cotuongonl-ws');
 
     const forceExitTimer = setTimeout(() => {
-      process.exit(0);
+      logEvent('error', 'server.shutdown_forced_timeout', { timeout_ms: timeoutMs }, 'cotuongonl-ws');
+      roomManager.destroy();
+      server.closeAllConnections?.();
+      process.exit(1);
     }, timeoutMs);
     forceExitTimer.unref?.();
 
@@ -138,12 +151,27 @@ export function installGracefulShutdown(
       server.close(() => resolve());
     });
 
-    Promise.allSettled([roomManager.flushPendingWrites(), closeServer]).finally(() => {
+    for (const client of wss.clients) {
+      try {
+        client.close(1001, 'Server shutting down');
+      } catch {
+        // Ignore already-closed clients
+      }
+    }
+
+    const closeWss = new Promise<void>((resolve) => {
+      wss.close(() => resolve());
+    });
+
+    Promise.allSettled([roomManager.flushPendingWrites(), closeWss, closeServer]).finally(() => {
+      roomManager.destroy();
+      server.closeAllConnections?.();
       clearTimeout(forceExitTimer);
+      logEvent('info', 'server.shutdown_completed', { signal }, 'cotuongonl-ws');
       process.exit(0);
     });
   };
 
-  process.once('SIGTERM', shutdown);
-  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }

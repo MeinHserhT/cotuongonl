@@ -311,13 +311,13 @@ export function handleServerMessage(msg: ServerMessage, ctx: ServerMessageContex
     case 'PONG':
       break;
 
-    case 'ERROR':
-      if (
-        !refs.roomStateRef.current &&
-        refs.activeSessionRef.current &&
-        msg.message.includes('Không tìm thấy phòng') &&
-        msg.message.includes(refs.activeSessionRef.current.roomCode)
-      ) {
+    case 'ERROR': {
+      const isRoomNotFound =
+        msg.code === 'ROOM_NOT_FOUND' ||
+        (refs.activeSessionRef.current !== null &&
+          msg.message.includes('Không tìm thấy phòng') &&
+          msg.message.includes(refs.activeSessionRef.current.roomCode));
+      if (!refs.roomStateRef.current && refs.activeSessionRef.current && isRoomNotFound) {
         refs.roomSessionSeqRef.current += 1;
         refs.pendingRoomIntentRef.current = { kind: 'none' };
         ctx.purgeQueuedRoomOutbound();
@@ -326,5 +326,6 @@ export function handleServerMessage(msg: ServerMessage, ctx: ServerMessageContex
       }
       ctx.setErrorMessage(msg.message);
       break;
+    }
   }
 }

@@ -271,11 +271,11 @@ export async function getOrCreateUserProfile(user: User): Promise<UserProfileDat
     try {
       await setDoc(userRef, fallback);
     } catch (writeError) {
-      console.warn('Could not write profile to Firestore (check Firestore Rules):', writeError);
+      console.warn('[Firestore] Could not write profile:', extractSafeFirestoreCode(writeError));
     }
     return fallback;
   } catch (error) {
-    console.warn('Could not read profile from Firestore (check Firestore Rules):', error);
+    console.warn('[Firestore] Could not read profile:', extractSafeFirestoreCode(error));
     return fallback;
   }
 }
@@ -380,7 +380,7 @@ export async function fetchUserMatches(userId: string, count = 20): Promise<Matc
       ...(d.data() as Omit<MatchRecordData, 'id'>)
     }));
   } catch (error) {
-    console.error('Error fetching matches:', error);
+    console.warn('[Firestore] Error fetching matches:', extractSafeFirestoreCode(error));
     return [];
   }
 }
@@ -412,7 +412,7 @@ export async function fetchUserSavedGames(userId: string): Promise<SavedGameData
       ...(d.data() as Omit<SavedGameData, 'id'>)
     }));
   } catch (error) {
-    console.error('Error fetching saved games:', error);
+    console.warn('[Firestore] Error fetching saved games:', extractSafeFirestoreCode(error));
     return [];
   }
 }
@@ -470,10 +470,7 @@ export async function fetchUserFriends(uid: string): Promise<FriendRecord[]> {
           : 'pending_sent';
       return {
         uid: typeof data.uid === 'string' && data.uid ? data.uid : d.id,
-        displayName:
-          typeof data.displayName === 'string' && data.displayName.trim()
-            ? data.displayName
-            : 'Kỳ thủ',
+        displayName: normalizeSafeDisplayName(data.displayName, 'Kỳ thủ'),
         photoURL: sanitizeHttpsPhotoUrl(data.photoURL),
         status,
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : ''
@@ -627,10 +624,7 @@ export async function fetchUserH2H(uid: string): Promise<Record<string, H2HRecor
       if (!isSafeFirestoreUid(opponentUid)) continue;
       result[opponentUid] = {
         opponentUid,
-        opponentName:
-          typeof data.opponentName === 'string' && data.opponentName.trim()
-            ? data.opponentName
-            : 'Kỳ thủ',
+        opponentName: normalizeSafeDisplayName(data.opponentName, 'Kỳ thủ'),
         wins:
           typeof data.wins === 'number' && Number.isFinite(data.wins)
             ? Math.max(0, Math.floor(data.wins))

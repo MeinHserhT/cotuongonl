@@ -1,13 +1,14 @@
 export const MAX_DISPLAY_NAME_LENGTH = 32;
 export const MAX_EMAIL_LENGTH = 120;
 export const MAX_PASSWORD_LENGTH = 128;
-export const MIN_PASSWORD_LENGTH = 6;
+export const MIN_PASSWORD_LENGTH = 8;
 
 const CONTROL_AND_FORMAT_REGEX = /[\p{Cc}\p{Cf}\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF\u{E0100}-\u{E01EF}]/gu;
-// Block non-Latin/non-CJK scripts, standalone combining marks (after NFC), and IPA/dotless-i Latin lookalikes.
-const ALLOWED_DISPLAY_NAME_REGEX = /^[\p{Script=Latin}\p{Script=Han}\p{Nd} ._\-()[\]]+$/u;
+// Block non-Latin/non-CJK scripts, non-ASCII digits, standalone combining marks (after NFC),
+// and Latin Extended-B / IPA / dotless-i lookalikes (while preserving Vietnamese Ơ/ơ U+01A0-01A1 and Ư/ư U+01AF-01B0).
+const ALLOWED_DISPLAY_NAME_REGEX = /^[\p{Script=Latin}\p{Script=Han}0-9 ._\-()[\]]+$/u;
 const COMBINING_MARK_REGEX = /\p{Mn}/u;
-const LOOKALIKE_LATIN_EXTENDED_REGEX = /[\u0131\u017F\u0237\u0250-\u02AF\u1D00-\u1DBF\u2113\uA720-\uA7FF]/u;
+const LOOKALIKE_LATIN_EXTENDED_REGEX = /[\u0131\u017F\u0180-\u019F\u01A2-\u01AE\u01B1-\u02AF\u1D00-\u1DBF\u2113\uA720-\uA7FF]/u;
 
 const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const SAFE_UID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -18,20 +19,20 @@ export type DisplayNameValidationResult =
 
 /**
  * Normalize (NFKC -> NFC), strip invisible/control/bidi/variation-selector characters,
- * and restrict display names to Latin/Vietnamese, CJK Han, digits, and safe punctuation
- * so Cyrillic/Greek/Armenian/IPA/Zalgo homograph cloning is blocked.
+ * and restrict display names to Latin/Vietnamese, CJK Han, ASCII digits, and safe punctuation
+ * so Cyrillic/Greek/Armenian/IPA/Latin-Ext-B/Zalgo homograph cloning is blocked.
  */
 export function sanitizeDisplayName(
   raw: unknown,
   options?: { allowEmpty?: boolean; maxLength?: number }
 ): DisplayNameValidationResult {
   if (typeof raw !== 'string') {
-    return { ok: false, error: 'Tên kỳ thủ không hợp lệ.' };
+    return { ok: false, error: 'Tên hiển thị không hợp lệ.' };
   }
 
   const maxLength = options?.maxLength ?? MAX_DISPLAY_NAME_LENGTH;
   if (raw.length > maxLength * 2) {
-    return { ok: false, error: `Tên kỳ thủ tối đa ${maxLength} ký tự.` };
+    return { ok: false, error: `Tên hiển thị tối đa ${maxLength} ký tự.` };
   }
 
   const normalized = raw
@@ -45,12 +46,12 @@ export function sanitizeDisplayName(
     if (options?.allowEmpty) {
       return { ok: true, value: '' };
     }
-    return { ok: false, error: 'Tên kỳ thủ không được để trống.' };
+    return { ok: false, error: 'Tên hiển thị không được để trống.' };
   }
 
   const codePointLength = Array.from(normalized).length;
   if (codePointLength > maxLength) {
-    return { ok: false, error: `Tên kỳ thủ tối đa ${maxLength} ký tự.` };
+    return { ok: false, error: `Tên hiển thị tối đa ${maxLength} ký tự.` };
   }
 
   if (
@@ -60,7 +61,7 @@ export function sanitizeDisplayName(
   ) {
     return {
       ok: false,
-      error: 'Tên kỳ thủ chứa ký tự Unicode dễ gây nhầm lẫn hoặc không được hỗ trợ.'
+      error: 'Tên hiển thị chứa ký tự đặc biệt không được hỗ trợ.'
     };
   }
 

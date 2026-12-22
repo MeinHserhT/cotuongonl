@@ -54,6 +54,42 @@ export class LeaderboardStore {
     this.firestoreCache.jieqi = null;
   }
 
+  public removeUser(uid: string): void {
+    const cleanUid = typeof uid === 'string' ? uid.trim() : '';
+    if (!cleanUid) return;
+    const key = `uid:${cleanUid}`;
+    this.standardMap.delete(key);
+    this.jieqiMap.delete(key);
+    for (const variant of ['standard', 'jieqi'] as const) {
+      const cached = this.firestoreCache[variant];
+      if (cached) {
+        cached.entries = cached.entries.filter((entry) => entry.uid !== cleanUid);
+      }
+    }
+  }
+
+  public getPlayerEntrySnapshot(
+    key: string,
+    variant: GameVariant = 'standard'
+  ): InternalLeaderboardEntry | undefined {
+    const targetMap = variant === 'jieqi' ? this.jieqiMap : this.standardMap;
+    const entry = targetMap.get(key);
+    return entry ? { ...entry } : undefined;
+  }
+
+  public restorePlayerEntry(
+    key: string,
+    variant: GameVariant = 'standard',
+    snapshot: InternalLeaderboardEntry | undefined
+  ): void {
+    const targetMap = variant === 'jieqi' ? this.jieqiMap : this.standardMap;
+    if (snapshot) {
+      targetMap.set(key, { ...snapshot });
+    } else {
+      targetMap.delete(key);
+    }
+  }
+
   private buildVariantLeaderboard(v: GameVariant): LeaderboardEntry[] {
     const targetMap = v === 'jieqi' ? this.jieqiMap : this.standardMap;
     const cached = this.firestoreCache[v];

@@ -67,6 +67,7 @@ import {
   handleSocketLeaveRoom
 } from './room/room-presence';
 import { type AcceptedChallengeMatch, RoomSocialManager } from './room/room-social';
+import { logEvent, serializeSafeError } from './logger';
 
 export type { ClientSocket, RoomManagerOptions };
 
@@ -126,6 +127,29 @@ export class RoomManager {
 
   public getLeaderboard(variant?: GameVariant): LeaderboardEntry[] {
     return this.leaderboard.getLeaderboard(variant);
+  }
+
+  public evictUser(uid: string): void {
+    const cleanUid = typeof uid === 'string' ? uid.trim() : '';
+    if (!cleanUid) return;
+
+    this.leaderboard.removeUser(cleanUid);
+    const affected = new Set<ClientSocket>([
+      ...this.auth.evictUid(cleanUid),
+      ...this.social.evictUser(cleanUid)
+    ]);
+
+    for (const ws of affected) {
+      this.leaveRoom(ws);
+      this.wsToIp.delete(ws);
+      if ('close' in ws && typeof ws.close === 'function') {
+        try {
+          ws.close(1008, 'Account deleted');
+        } catch {
+          // Ignore already-closed sockets
+        }
+      }
+    }
   }
 
   public destroy(): void {
@@ -223,6 +247,7 @@ export class RoomManager {
       this.lastRateLimitPruneAt = now;
       this.rateLimiter.prune(now);
       this.rankedPairLimiter.prune(now);
+      this.auth.pruneExpiredSocketAuth(Math.floor(now / 1000));
     }
 
     for (const [roomCode, room] of this.rooms.entries()) {
@@ -289,13 +314,21 @@ export class RoomManager {
 
     ws.on('message', (data: RawData) => {
       if (getRawDataByteLength(data) > MAX_WS_PAYLOAD_BYTES) {
-        safeSend(ws, { type: 'ERROR', message: 'Kích thước gói tin vượt quá giới hạn 8KB.' });
+        safeSend(ws, {
+          type: 'ERROR',
+          code: 'PAYLOAD_TOO_LARGE',
+          message: 'Kích thước gói tin vượt quá giới hạn 8KB.'
+        });
         return;
       }
 
       const rl = this.rateLimiter.consume(wsClientKey, clientIp, 1);
       if (!rl.allowed) {
-        safeSend(ws, { type: 'ERROR', message: 'Thao tác quá nhanh, vui lòng chờ trong giây lát.' });
+        safeSend(ws, {
+          type: 'ERROR',
+          code: 'RATE_LIMITED',
+          message: 'Thao tác quá nhanh, vui lòng chờ trong giây lát.'
+        });
         return;
       }
 
@@ -303,13 +336,21 @@ export class RoomManager {
       try {
         raw = JSON.parse(rawDataToUtf8String(data));
       } catch {
-        safeSend(ws, { type: 'ERROR', message: 'Định dạng JSON không hợp lệ.' });
+        safeSend(ws, {
+          type: 'ERROR',
+          code: 'INVALID_JSON',
+          message: 'Định dạng JSON không hợp lệ.'
+        });
         return;
       }
 
       const validated = validateClientMessage(raw);
       if (!validated.ok) {
-        safeSend(ws, { type: 'ERROR', message: validated.error });
+        safeSend(ws, {
+          type: 'ERROR',
+          code: 'INVALID_MESSAGE',
+          message: validated.error
+        });
         return;
       }
       this.handleMessage(ws, validated.message);
@@ -337,7 +378,7 @@ export class RoomManager {
       this.wsToIp.delete(ws);
       this.auth.clearSocketAuth(ws);
       this.social.unregisterSocket(ws);
-      console.error('WS Error:', err);
+      logEvent('warn', 'ws.socket_error', serializeSafeError(err), 'cotuongonl-ws');
     });
   }
 
@@ -358,11 +399,11 @@ export class RoomManager {
     options?: { skipRateLimit?: boolean }
   ): ServerMessage[] {
     if (!isValidClientId(clientId)) {
-      return [{ type: 'ERROR', message: 'Mã phiên clientId không hợp lệ.' }];
+      return [{ type: 'ERROR', code: 'INVALID_CLIENT_ID', message: 'Mã phiên clientId không hợp lệ.' }];
     }
 
     if (!Array.isArray(messages) || messages.length > MAX_HTTP_BATCH_SIZE) {
-      return [{ type: 'ERROR', message: 'Số lượng gói tin vượt quá giới hạn cho phép.' }];
+      return [{ type: 'ERROR', code: 'INVALID_BATCH', message: 'Số lượng gói tin vượt quá giới hạn cho phép.' }];
     }
 
     for (const item of messages) {
@@ -372,14 +413,20 @@ export class RoomManager {
         Array.isArray(item) ||
         typeof (item as { type?: unknown }).type !== 'string'
       ) {
-        return [{ type: 'ERROR', message: 'Định dạng gói tin không hợp lệ.' }];
+        return [{ type: 'ERROR', code: 'INVALID_MESSAGE', message: 'Định dạng gói tin không hợp lệ.' }];
       }
     }
 
     if (!options?.skipRateLimit) {
       const rl = this.checkHttpRateLimit(clientId, clientIp, messages.length);
       if (!rl.allowed) {
-        return [{ type: 'ERROR', message: 'Thao tác quá nhanh, vui lòng chờ trong giây lát.' }];
+        return [
+          {
+            type: 'ERROR',
+            code: 'RATE_LIMITED',
+            message: 'Thao tác quá nhanh, vui lòng chờ trong giây lát.'
+          }
+        ];
       }
     }
 
@@ -416,7 +463,11 @@ export class RoomManager {
     for (const rawMsg of messages) {
       const validated = validateClientMessage(rawMsg);
       if (!validated.ok) {
-        safeSend(client.socket, { type: 'ERROR', message: validated.error });
+        safeSend(client.socket, {
+          type: 'ERROR',
+          code: 'INVALID_MESSAGE',
+          message: validated.error
+        });
         continue;
       }
       this.handleMessage(client.socket, validated.message);
@@ -521,10 +572,8 @@ export class RoomManager {
 
         const adapter = this.auth.getAdapter();
         if (!adapter || typeof adapter.getAcceptedFriendUids !== 'function') {
-          const statuses = this.social.queryPresence(msg.friendUids, (socket) =>
-            this.isSocketInActiveRoom(socket)
-          );
-          safeSend(ws, { type: 'FRIENDS_PRESENCE_UPDATE', statuses });
+          // Fail closed: never expose arbitrary UID online presence when friendship cannot be verified.
+          safeSend(ws, { type: 'FRIENDS_PRESENCE_UPDATE', statuses: {} });
           break;
         }
 
@@ -612,7 +661,13 @@ export class RoomManager {
 
         const adapter = this.auth.getAdapter();
         if (!adapter || typeof adapter.getAcceptedFriendUids !== 'function') {
-          dispatchChallenge();
+          // Fail closed: require verified accepted friendship before dispatching direct challenges.
+          safeSend(ws, {
+            type: 'CHALLENGE_STATUS',
+            challengeId: '',
+            status: 'unavailable',
+            message: 'Không thể xác minh danh sách bạn bè lúc này.'
+          });
           break;
         }
 
@@ -803,7 +858,8 @@ export class RoomManager {
     if (this.rooms.size >= MAX_ROOMS) {
       safeSend(ws, {
         type: 'ERROR',
-        message: 'Hệ thống hiện đã đạt giới hạn số phòng tối đa. Vui lòng thử lại sau!'
+        code: 'MAX_ROOMS_REACHED',
+        message: 'Hệ thống hiện đã đạt giới hạn số phòng tối đa. Vui lòng thử lại sau.'
       });
       return;
     }
@@ -820,8 +876,9 @@ export class RoomManager {
       if (activeRoomsForIp >= MAX_ROOMS_PER_IP) {
         safeSend(ws, {
           type: 'ERROR',
+          code: 'MAX_ROOMS_PER_IP',
           message:
-            'Bạn đã tạo quá nhiều phòng đang hoạt động. Vui lòng đóng bớt phòng trước khi tạo mới!'
+            'Bạn đã tạo quá nhiều phòng đang hoạt động. Vui lòng đóng bớt phòng trước khi tạo mới.'
         });
         return;
       }
@@ -831,7 +888,8 @@ export class RoomManager {
     if (!roomCode) {
       safeSend(ws, {
         type: 'ERROR',
-        message: 'Không thể khởi tạo mã phòng lúc này. Vui lòng thử lại!'
+        code: 'ROOM_CODE_UNAVAILABLE',
+        message: 'Không thể khởi tạo mã phòng lúc này. Vui lòng thử lại.'
       });
       return;
     }
@@ -875,7 +933,8 @@ export class RoomManager {
     if (!room) {
       safeSend(ws, {
         type: 'ERROR',
-        message: `Không tìm thấy phòng "${roomCode}". Vui lòng kiểm tra lại mã phòng!`
+        code: 'ROOM_NOT_FOUND',
+        message: `Không tìm thấy phòng "${roomCode}". Vui lòng kiểm tra lại mã phòng.`
       });
       return;
     }
@@ -913,14 +972,19 @@ export class RoomManager {
     }
 
     if (room.redPlayer?.ws === ws || room.blackPlayer?.ws === ws) {
-      safeSend(ws, { type: 'ERROR', message: 'Bạn đang thi đấu trong phòng này!' });
+      safeSend(ws, {
+        type: 'ERROR',
+        code: 'ALREADY_IN_ROOM',
+        message: 'Bạn đang thi đấu trong phòng này.'
+      });
       return;
     }
 
     if (room.redPlayer && room.blackPlayer) {
       safeSend(ws, {
         type: 'ERROR',
-        message: 'Bàn cờ này đã đủ 2 kỳ thủ thi đấu. Bạn có thể chọn "Vào xem trận"!'
+        code: 'ROOM_FULL',
+        message: 'Bàn cờ này đã đủ 2 kỳ thủ thi đấu. Bạn có thể chọn "Vào xem trận".'
       });
       return;
     }
