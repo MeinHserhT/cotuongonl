@@ -4,6 +4,7 @@ import React from 'react';
 import { Layers, RefreshCw, Swords, Trophy } from 'lucide-react';
 import type { LeaderboardEntry } from '@/lib/multiplayer-types';
 import { GameVariant, getRankTier } from '@/lib/xiangqi-types';
+import { handleRovingKeyDown } from '@/hooks/useRovingFocus';
 
 export interface LeaderboardTabProps {
   leaderboard: LeaderboardEntry[];
@@ -13,6 +14,8 @@ export interface LeaderboardTabProps {
   eloStandard: number;
   eloJieqi: number;
   isDark: boolean;
+  isConnected?: boolean;
+  onReconnect?: () => void;
   onRefreshLeaderboard: () => void;
 }
 
@@ -22,6 +25,8 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({
   leaderboardVariant,
   onSelectLeaderboardVariant,
   isDark,
+  isConnected = true,
+  onReconnect,
   onRefreshLeaderboard,
 }) => {
   const filtered = leaderboard.filter((item) => {
@@ -29,18 +34,30 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({
     return leaderboardVariant === 'standard';
   });
 
+  const gridColsClass = 'grid grid-cols-[40px_minmax(0,1fr)_56px_minmax(82px,auto)] gap-1.5';
+
   return (
     <div className="space-y-3">
       <div
         role="tablist"
         aria-label="Chọn bảng xếp hạng theo thể loại cờ"
-        className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+        className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--bg-surface-subtle)]"
       >
         <button
+          id="leaderboard-tab-standard"
           type="button"
           role="tab"
           aria-selected={leaderboardVariant === 'standard'}
+          aria-controls="leaderboard-tabpanel"
+          tabIndex={leaderboardVariant === 'standard' ? 0 : -1}
           onClick={() => onSelectLeaderboardVariant('standard')}
+          onKeyDown={(e) =>
+            handleRovingKeyDown(e, {
+              index: 0,
+              count: 2,
+              onSelect: (nextIdx) => onSelectLeaderboardVariant(nextIdx === 0 ? 'standard' : 'jieqi'),
+            })
+          }
           className={`ui-ease min-h-[44px] py-2 px-3 rounded-lg border font-semibold text-sm flex items-center justify-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
             leaderboardVariant === 'standard'
               ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
@@ -51,10 +68,20 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({
           <span>Cờ Ngửa</span>
         </button>
         <button
+          id="leaderboard-tab-jieqi"
           type="button"
           role="tab"
           aria-selected={leaderboardVariant === 'jieqi'}
+          aria-controls="leaderboard-tabpanel"
+          tabIndex={leaderboardVariant === 'jieqi' ? 0 : -1}
           onClick={() => onSelectLeaderboardVariant('jieqi')}
+          onKeyDown={(e) =>
+            handleRovingKeyDown(e, {
+              index: 1,
+              count: 2,
+              onSelect: (nextIdx) => onSelectLeaderboardVariant(nextIdx === 0 ? 'standard' : 'jieqi'),
+            })
+          }
           className={`ui-ease min-h-[44px] py-2 px-3 rounded-lg border font-semibold text-sm flex items-center justify-center gap-1.5 transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
             leaderboardVariant === 'jieqi'
               ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
@@ -82,27 +109,29 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({
       </div>
 
       <div
+        id="leaderboard-tabpanel"
         role="tabpanel"
+        aria-labelledby={leaderboardVariant === 'standard' ? 'leaderboard-tab-standard' : 'leaderboard-tab-jieqi'}
         className="border border-[var(--border-default)] rounded-xl overflow-hidden bg-[var(--bg-surface-elevated)]"
       >
-        <div className="grid grid-cols-[44px_minmax(0,1fr)_64px_76px] py-2.5 px-3 text-[13px] font-semibold border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)]">
+        <div className={`${gridColsClass} py-2.5 px-3 text-[13px] font-semibold border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)]`}>
           <span className="text-center">Hạng</span>
           <span>Kỳ thủ</span>
           <span className="text-center">Elo</span>
-          <span className="text-right">Thắng/Bại</span>
+          <span className="text-right whitespace-nowrap">Thắng/Bại</span>
         </div>
 
         <div className="max-h-64 overflow-y-auto overscroll-contain divide-y divide-[var(--border-subtle)] text-[13px]">
           {isLoadingLeaderboard ? (
-            <div role="status" aria-live="polite">
-              <p className="px-3 pt-2.5 pb-1 text-[13px] text-[var(--text-muted)]">
+            <div aria-busy="true">
+              <p role="status" aria-live="polite" className="px-3 pt-2.5 pb-1 text-[13px] text-[var(--text-muted)]">
                 Đang tải bảng xếp hạng…
               </p>
               {Array.from({ length: 5 }, (_, i) => (
                 <div
                   key={i}
                   aria-hidden="true"
-                  className="grid grid-cols-[44px_minmax(0,1fr)_64px_76px] py-2.5 px-3 items-center"
+                  className={`${gridColsClass} py-2.5 px-3 items-center`}
                 >
                   <span className="xq-skeleton h-3.5 w-6 mx-auto" />
                   <div className="space-y-1.5 pr-2">
@@ -113,6 +142,22 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({
                   <span className="xq-skeleton h-3.5 w-10 ml-auto" />
                 </div>
               ))}
+            </div>
+          ) : !isConnected && filtered.length === 0 ? (
+            <div className="py-10 px-4 text-center space-y-3 text-[var(--text-secondary)]">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                Không thể tải bảng xếp hạng
+              </p>
+              <p className="text-[13px] text-[var(--text-muted)]">
+                Kết nối tới máy chủ trực tuyến đang gián đoạn. Thử kết nối lại để cập nhật bảng xếp hạng.
+              </p>
+              <button
+                type="button"
+                onClick={onReconnect || onRefreshLeaderboard}
+                className="ui-ease min-h-[44px] px-4 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-accent)] text-[13px] font-semibold transition-[color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+              >
+                Thử kết nối lại
+              </button>
             </div>
           ) : filtered.length === 0 ? (
             <div className="py-10 px-4 text-center space-y-3 text-[var(--text-secondary)]">
@@ -139,7 +184,7 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({
               return (
                 <div
                   key={`${item.name}-${idx}`}
-                  className="grid grid-cols-[44px_minmax(0,1fr)_64px_76px] py-2.5 px-3 items-center hover:bg-[var(--bg-surface-active)] transition-[background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+                  className={`${gridColsClass} py-2.5 px-3 items-center hover:bg-[var(--bg-surface-active)] transition-[background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]`}
                 >
                   <span className="text-center font-bold tabular-nums text-[var(--text-primary)]">
                     #{idx + 1}
@@ -155,7 +200,7 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({
                   <span className="text-center tabular-nums font-bold text-sm text-[var(--text-primary)]">
                     {item.elo}
                   </span>
-                  <span className="text-right tabular-nums text-[13px] text-[var(--text-muted)]">
+                  <span className="text-right tabular-nums text-[13px] text-[var(--text-muted)] whitespace-nowrap">
                     <span className="text-[var(--text-success)] font-semibold">{item.wins}</span>/
                     <span className="text-[var(--text-danger)] font-semibold">{item.losses}</span>
                   </span>

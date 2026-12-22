@@ -57,7 +57,7 @@ describe('KoiPondEngine animation', () => {
     engine.dispose();
   });
 
-  it('keeps koi swimming calmly (0.55x) instead of freezing under prefers-reduced-motion', () => {
+  it('freezes on a single calm static frame under prefers-reduced-motion', () => {
     const { canvas, ctx, frames } = createMockCanvas();
     const engine = new KoiPondEngine(canvas, ctx, {
       width: 1280,
@@ -68,15 +68,19 @@ describe('KoiPondEngine animation', () => {
     });
 
     engine.renderCurrentFrame();
+    assert.equal(frames.length, 1, 'Expected initial static frame to render');
+
     for (let i = 0; i < 20; i++) {
       engine.tick(0.05);
     }
 
-    assert.ok(frames.length >= 2, 'Expected tick() to render updated frames in reduced-motion mode');
-    const changed = countChangedPixels(frames[0], frames[frames.length - 1]);
-    assert.ok(
-      changed > 100,
-      `Expected koi fish to swim calmly in reduced-motion mode, got ${changed} changed pixels`
+    assert.equal(frames.length, 1, 'Expected tick() not to animate additional frames in reduced-motion mode');
+    engine.renderCurrentFrame();
+    const changed = countChangedPixels(frames[0], frames[1]);
+    assert.equal(
+      changed,
+      0,
+      `Expected koi pond to remain completely still under reduced motion, got ${changed} changed pixels`
     );
     engine.dispose();
   });

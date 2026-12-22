@@ -14,6 +14,7 @@ import {
   GraduationCap
 } from 'lucide-react';
 import { OPENING_CATALOG, OpeningInfo } from '@/lib/xiangqi-openings';
+import { handleRovingKeyDown } from '@/hooks/useRovingFocus';
 import { ModalShell } from './ui/ModalShell';
 
 export interface OpeningBookModalProps {
@@ -59,6 +60,10 @@ export function OpeningBookModal({
 
   const selected: OpeningInfo | undefined =
     (selectedId ? OPENING_CATALOG[selectedId] : null) || initialOpening || filteredOpenings[0] || openingsList[0];
+  const activeTabIndex = Math.max(
+    0,
+    CATEGORY_TABS.findIndex((cat) => cat.id === categoryFilter)
+  );
 
   return (
     <ModalShell
@@ -66,12 +71,12 @@ export function OpeningBookModal({
       onClose={onClose}
       size="2xl"
       titleId="opening-book-title"
-      panelClassName="max-h-[85svh] flex flex-col bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
+      panelClassName="max-h-[85svh] flex flex-col bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-2xl shadow-[var(--shadow-surface)] text-[var(--text-primary)]"
     >
       <div className="flex items-center justify-between px-4 py-3 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-default)] shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <BookOpen className="w-5 h-5 shrink-0 text-[var(--text-accent)]" aria-hidden="true" />
-          <h2 id="opening-book-title" className="font-heading text-base sm:text-lg font-semibold text-[var(--text-primary)] truncate">
+          <h2 id="opening-book-title" className="font-heading text-base sm:text-lg font-semibold text-[var(--text-primary)] leading-snug">
             Cẩm nang khai cuộc
           </h2>
         </div>
@@ -90,18 +95,28 @@ export function OpeningBookModal({
         <div
           role="tablist"
           aria-label="Phân loại khai cuộc"
-          className="flex items-center gap-1 p-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-x-auto scrollbar-none"
+          className="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-surface)] overflow-x-auto scrollbar-none"
         >
-          {CATEGORY_TABS.map((cat) => {
+          {CATEGORY_TABS.map((cat, idx) => {
             const Icon = cat.icon;
             const isSelected = categoryFilter === cat.id;
             return (
               <button
                 key={cat.id}
+                id={`opening-tab-${cat.id}`}
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
+                aria-controls="opening-book-panel"
+                tabIndex={idx === activeTabIndex ? 0 : -1}
                 onClick={() => setCategoryFilter(cat.id)}
+                onKeyDown={(e) =>
+                  handleRovingKeyDown(e, {
+                    index: idx,
+                    count: CATEGORY_TABS.length,
+                    onSelect: (nextIdx) => setCategoryFilter(CATEGORY_TABS[nextIdx].id),
+                  })
+                }
                 className={`ui-ease min-h-[44px] flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border text-[13px] font-semibold transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] shrink-0 whitespace-nowrap ${
                   isSelected
                     ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
@@ -109,7 +124,7 @@ export function OpeningBookModal({
                 }`}
               >
                 {Icon && <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}
-                <span>
+                <span className="tabular-nums">
                   {cat.id === 'all' ? `${cat.label} (${openingsList.length})` : cat.label}
                 </span>
               </button>
@@ -118,7 +133,12 @@ export function OpeningBookModal({
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
+      <div
+        id="opening-book-panel"
+        role="tabpanel"
+        aria-labelledby={`opening-tab-${categoryFilter}`}
+        className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0"
+      >
         <div
           role="listbox"
           aria-label="Danh sách thế cờ khai cuộc"

@@ -7,7 +7,9 @@ import {
   Share2,
   Check,
   User as UserIcon,
-  ChevronDown
+  ChevronDown,
+  Pause,
+  Play
 } from 'lucide-react';
 import { getRankTier } from '@/lib/xiangqi-types';
 import type { User } from 'firebase/auth';
@@ -27,6 +29,9 @@ interface GameHeaderProps {
   userElo?: number;
   userName?: string;
   isOnlineGame?: boolean;
+  showPondPauseToggle?: boolean;
+  isPondPaused?: boolean;
+  onTogglePondPause?: () => void;
 }
 
 export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
@@ -41,7 +46,10 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
   user,
   userElo = 1200,
   userName,
-  isOnlineGame
+  isOnlineGame,
+  showPondPauseToggle = false,
+  isPondPaused = false,
+  onTogglePondPause
 }) => {
   const isDark = colorMode === 'dark';
   const rankTier = getRankTier(userElo, isDark);
@@ -75,7 +83,7 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
             disabled={!onOpenModeModal}
             title="Đổi chế độ chơi"
             aria-label={`Đổi chế độ chơi: ${modeBadgeLabel}`}
-            className={`group inline-flex items-center gap-1.5 min-w-0 max-w-[205px] min-[460px]:max-w-[190px] sm:max-w-[250px] md:max-w-[300px] min-h-[44px] px-2.5 sm:px-3 rounded-lg border border-[var(--border-default)] hover:border-[var(--border-interactive)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] sm:text-sm font-medium touch-manipulation ${controlTransition}`}
+            className={`group inline-flex items-center gap-1.5 min-w-0 max-w-[205px] min-[460px]:max-w-[190px] sm:max-w-[250px] md:max-w-[300px] min-h-[44px] px-2.5 sm:px-3 rounded-lg border border-[var(--border-interactive)] hover:border-[var(--border-strong)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] sm:text-sm font-medium tabular-nums touch-manipulation ${controlTransition}`}
           >
             <span className="truncate">{modeBadgeLabel}</span>
             {onOpenModeModal && (
@@ -93,11 +101,11 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
         className="ml-auto flex items-center gap-1.5 sm:gap-2 text-[13px] sm:text-sm font-medium shrink-0"
       >
         {isOnlineGame && (
-          <Tooltip label={copiedShareLink ? 'Đã sao chép link mời phòng' : 'Sao chép link mời phòng'}>
+          <Tooltip label={copiedShareLink ? 'Đã sao chép liên kết mời phòng' : 'Sao chép liên kết mời phòng'}>
             <button
               type="button"
               onClick={onShareRoom}
-              aria-label={copiedShareLink ? 'Đã sao chép link mời phòng' : 'Sao chép link mời phòng'}
+              aria-label={copiedShareLink ? 'Đã sao chép liên kết mời phòng' : 'Sao chép liên kết mời phòng'}
               className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border shrink-0 touch-manipulation ${controlSurface} ${controlTransition}`}
             >
               {copiedShareLink ? (
@@ -109,12 +117,34 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
           </Tooltip>
         )}
 
+        {showPondPauseToggle && onTogglePondPause && (
+          <Tooltip label={isPondPaused ? 'Tiếp tục hiệu ứng hồ cá' : 'Tạm dừng hiệu ứng hồ cá'}>
+            <button
+              type="button"
+              onClick={onTogglePondPause}
+              aria-pressed={isPondPaused}
+              aria-label={isPondPaused ? 'Tiếp tục hiệu ứng hồ cá' : 'Tạm dừng hiệu ứng hồ cá'}
+              className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border shrink-0 touch-manipulation ${
+                isPondPaused
+                  ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
+                  : controlSurface
+              } ${controlTransition}`}
+            >
+              {isPondPaused ? (
+                <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
+              )}
+            </button>
+          </Tooltip>
+        )}
+
         {user ? (
           <Tooltip label="Hồ sơ và lịch sử ván đấu">
             <button
               type="button"
               onClick={onOpenProfileDrawer}
-              aria-label={`Hồ sơ kỳ thủ ${userName || 'Kỳ Thủ'}`}
+              aria-label={`Hồ sơ kỳ thủ ${userName || 'Kỳ thủ'}`}
               className={`flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-2.5 sm:px-3 rounded-lg border whitespace-nowrap shrink-0 touch-manipulation ${controlSurface} ${controlTransition}`}
             >
               <span
@@ -124,7 +154,7 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
                 {userName?.charAt(0).toUpperCase() || <UserIcon className="w-3.5 h-3.5" aria-hidden="true" />}
               </span>
               <span className="hidden md:inline text-[13px] sm:text-sm font-semibold truncate max-w-[116px]">
-                {userName || 'Kỳ Thủ'}
+                {userName || 'Kỳ thủ'}
               </span>
               <span className="hidden lg:inline text-[13px] tabular-nums text-[var(--text-secondary)]">
                 · {userElo} · {rankTier.tier}
@@ -137,7 +167,7 @@ export const GameHeader: React.FC<GameHeaderProps> = React.memo(({
               type="button"
               onClick={onOpenAuthModal}
               aria-label="Đăng nhập"
-              className={`flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:w-auto sm:px-3.5 rounded-lg border border-transparent bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-[13px] sm:text-sm whitespace-nowrap shrink-0 touch-manipulation ${controlTransition}`}
+              className={`flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] sm:w-auto sm:px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-active)] hover:bg-[var(--accent)] text-[var(--text-accent)] hover:text-[var(--text-inverse)] font-bold text-[13px] sm:text-sm whitespace-nowrap shrink-0 touch-manipulation ${controlTransition}`}
             >
               <UserCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Đăng nhập</span>

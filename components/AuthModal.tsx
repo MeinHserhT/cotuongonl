@@ -59,7 +59,9 @@ export function AuthModal({
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [invalidField, setInvalidField] = useState<AuthField | null>(null);
+  const [showGuestFallback, setShowGuestFallback] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<AuthField, string>>>({});
+  const [touchedFields, setTouchedFields] = useState<Partial<Record<AuthField, boolean>>>({});
   const [errorNonce, setErrorNonce] = useState(0);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -69,58 +71,153 @@ export function AuthModal({
   const confirmPasswordRef = useRef<HTMLInputElement | null>(null);
   const consentRef = useRef<HTMLInputElement | null>(null);
 
-  const showError = (msg: string, field: AuthField | null = null) => {
-    setErrorMsg(msg);
-    setInvalidField(field);
-    setErrorNonce((n) => n + 1);
-    const fieldRefs: Record<AuthField, React.RefObject<HTMLInputElement | null>> = {
-      displayName: displayNameRef,
-      email: emailRef,
-      password: passwordRef,
-      confirmPassword: confirmPasswordRef,
-      consent: consentRef,
-    };
-    if (field) {
-      fieldRefs[field].current?.focus();
+  const validateSingleField = (
+    field: AuthField,
+    overrides?: {
+      displayName?: string;
+      email?: string;
+      password?: string;
+      confirmPassword?: string;
+      acceptedConsent?: boolean;
+    }
+  ): string | null => {
+    const valName = overrides?.displayName ?? displayName;
+    const valEmail = (overrides?.email ?? email).trim();
+    const valPassword = overrides?.password ?? password;
+    const valConfirm = overrides?.confirmPassword ?? confirmPassword;
+    const valConsent = overrides?.acceptedConsent ?? acceptedConsent;
+
+    switch (field) {
+      case 'displayName': {
+        if (tab !== 'register') return null;
+        const nameCheck = sanitizeDisplayName(valName);
+        return nameCheck.ok ? null : nameCheck.error;
+      }
+      case 'email': {
+        if (!valEmail) return 'Vui lòng nhập địa chỉ email của bạn.';
+        if (!isValidEmailAddress(valEmail)) {
+          return 'Địa chỉ email không hợp lệ. Vui lòng kiểm tra lại.';
+        }
+        return null;
+      }
+      case 'password': {
+        if (tab === 'forgot') return null;
+        if (!valPassword) return 'Vui lòng nhập mật khẩu của bạn.';
+        if (valPassword.length < MIN_PASSWORD_LENGTH || valPassword.length > MAX_PASSWORD_LENGTH) {
+          return `Mật khẩu phải từ ${MIN_PASSWORD_LENGTH} đến ${MAX_PASSWORD_LENGTH} ký tự.`;
+        }
+        return null;
+      }
+      case 'confirmPassword': {
+        if (tab !== 'register') return null;
+        if (!valConfirm) return 'Vui lòng nhập lại mật khẩu xác nhận.';
+        if (valPassword !== valConfirm) return 'Mật khẩu xác nhận không khớp.';
+        return null;
+      }
+      case 'consent': {
+        if (tab !== 'register') return null;
+        if (!valConsent) {
+          return 'Vui lòng xác nhận độ tuổi (từ 16 tuổi hoặc có sự đồng ý của người giám hộ) và đồng ý với Điều khoản sử dụng & Chính sách bảo mật.';
+        }
+        return null;
+      }
     }
   };
 
-  const clearFieldError = (field: AuthField) => {
-    if (invalidField === field) {
-      setInvalidField(null);
-    }
+  const handleFieldBlur = (field: AuthField) => {
+    setTouchedFields((prev) => ({ ...prev, [field]: true }));
+    const err = validateSingleField(field);
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (err) {
+        next[field] = err;
+      } else {
+        delete next[field];
+      }
+      return next;
+    });
+  };
+
+  const revalidateIfInvalid = (
+    field: AuthField,
+    overrides: Parameters<typeof validateSingleField>[1]
+  ) => {
+    if (!fieldErrors[field] && !touchedFields[field]) return;
+    const err = validateSingleField(field, overrides);
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (err) {
+        next[field] = err;
+      } else {
+        delete next[field];
+      }
+      return next;
+    });
+  };
+
+  const showFormError = (msg: string, withGuestFallback = false) => {
+    setErrorMsg(msg);
+    setShowGuestFallback(withGuestFallback);
+    setErrorNonce((n) => n + 1);
   };
 
   const switchTab = (nextTab: 'login' | 'register' | 'forgot') => {
     setTab(nextTab);
     setErrorMsg(null);
-    setInvalidField(null);
+    setShowGuestFallback(false);
+    setFieldErrors({});
+    setTouchedFields({});
     setSuccessMsg(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setInvalidField(null);
+    setShowGuestFallback(false);
     setSuccessMsg(null);
+
+    const fieldsToCheck: AuthField[] =
+      tab === 'forgot'
+        ? ['email']
+        : tab === 'register'
+        ? ['displayName', 'email', 'password', 'confirmPassword', 'consent']
+        : ['email', 'password'];
+
+    const nextErrors: Partial<Record<AuthField, string>> = {};
+    const nextTouched: Partial<Record<AuthField, boolean>> = { ...touchedFields };
+    for (const field of fieldsToCheck) {
+      nextTouched[field] = true;
+      const err = validateSingleField(field);
+      if (err) nextErrors[field] = err;
+    }
+    setTouchedFields(nextTouched);
+    setFieldErrors(nextErrors);
+
+    const firstInvalid = fieldsToCheck.find((f) => Boolean(nextErrors[f]));
+    if (firstInvalid) {
+      const fieldRefs: Record<AuthField, React.RefObject<HTMLInputElement | null>> = {
+        displayName: displayNameRef,
+        email: emailRef,
+        password: passwordRef,
+        confirmPassword: confirmPasswordRef,
+        consent: consentRef
+      };
+      fieldRefs[firstInvalid].current?.focus();
+      setErrorNonce((n) => n + 1);
+      return;
+    }
 
     const trimmedEmail = email.trim();
 
     if (tab === 'forgot') {
-      if (!trimmedEmail) {
-        showError('Vui lòng nhập địa chỉ email của bạn.', 'email');
-        return;
-      }
-      if (!isValidEmailAddress(trimmedEmail)) {
-        showError('Địa chỉ email không hợp lệ. Vui lòng kiểm tra lại.', 'email');
-        return;
-      }
       setLoading(true);
       try {
         await resetPassword(trimmedEmail);
-        setSuccessMsg('Đã gửi email khôi phục mật khẩu. Vui lòng kiểm tra hộp thư đến của bạn.');
+        setSuccessMsg(
+          'Nếu email đã được đăng ký, liên kết đặt lại mật khẩu đã được gửi tới hộp thư của bạn.'
+        );
       } catch (err: unknown) {
-        showError(err instanceof Error ? err.message : 'Không thể gửi email đặt lại mật khẩu.');
+        showFormError(err instanceof Error ? err.message : 'Không thể gửi email đặt lại mật khẩu.');
       } finally {
         setLoading(false);
       }
@@ -131,51 +228,11 @@ export function AuthModal({
     if (tab === 'register') {
       const nameCheck = sanitizeDisplayName(displayName);
       if (!nameCheck.ok) {
-        showError(nameCheck.error, 'displayName');
+        setFieldErrors({ displayName: nameCheck.error });
+        displayNameRef.current?.focus();
         return;
       }
       safeRegisterName = nameCheck.value;
-    }
-
-    if (!trimmedEmail) {
-      showError('Vui lòng nhập địa chỉ email của bạn.', 'email');
-      return;
-    }
-
-    if (!isValidEmailAddress(trimmedEmail)) {
-      showError('Địa chỉ email không hợp lệ. Vui lòng kiểm tra lại.', 'email');
-      return;
-    }
-
-    if (!password) {
-      showError('Vui lòng nhập mật khẩu của bạn.', 'password');
-      return;
-    }
-
-    if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
-      showError(
-        `Mật khẩu phải từ ${MIN_PASSWORD_LENGTH} đến ${MAX_PASSWORD_LENGTH} ký tự.`,
-        'password'
-      );
-      return;
-    }
-
-    if (tab === 'register') {
-      if (!confirmPassword) {
-        showError('Vui lòng nhập lại mật khẩu xác nhận.', 'confirmPassword');
-        return;
-      }
-      if (password !== confirmPassword) {
-        showError('Mật khẩu xác nhận không khớp.', 'confirmPassword');
-        return;
-      }
-      if (!acceptedConsent) {
-        showError(
-          'Vui lòng xác nhận độ tuổi (từ 16 tuổi hoặc có sự đồng ý của người giám hộ) và đồng ý với Điều khoản sử dụng & Chính sách bảo mật.',
-          'consent'
-        );
-        return;
-      }
     }
 
     setLoading(true);
@@ -188,7 +245,7 @@ export function AuthModal({
       onSuccess?.();
       onClose();
     } catch (err: unknown) {
-      showError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra. Vui lòng thử lại.');
+      showFormError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
@@ -196,14 +253,18 @@ export function AuthModal({
 
   const handleGoogleAuth = async () => {
     setErrorMsg(null);
-    setInvalidField(null);
+    setShowGuestFallback(false);
+    setFieldErrors({});
     setLoading(true);
     try {
       await signInWithGoogle();
       onSuccess?.();
       onClose();
     } catch (err: unknown) {
-      showError(err instanceof Error ? err.message : 'Đăng nhập Google thất bại. Vui lòng thử lại.');
+      showFormError(
+        err instanceof Error ? err.message : 'Đăng nhập Google thất bại. Vui lòng thử lại.',
+        true
+      );
     } finally {
       setLoading(false);
     }
@@ -211,21 +272,22 @@ export function AuthModal({
 
   const handleGuestAuth = async () => {
     setErrorMsg(null);
-    setInvalidField(null);
+    setShowGuestFallback(false);
+    setFieldErrors({});
     setLoading(true);
     try {
       await signInGuest();
       onSuccess?.();
       onClose();
     } catch (err: unknown) {
-      showError(err instanceof Error ? err.message : 'Chế độ khách thất bại. Vui lòng thử lại.');
+      showFormError(err instanceof Error ? err.message : 'Chế độ khách thất bại. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
   };
 
   const inputBorderClass = (field: AuthField) =>
-    invalidField === field
+    fieldErrors[field]
       ? 'border-[var(--text-danger-strong)] focus:border-[var(--text-danger-strong)]'
       : 'border-[var(--border-interactive)] focus:border-[var(--border-focus)]';
 
@@ -236,7 +298,7 @@ export function AuthModal({
       disableClose={loading}
       size="md"
       titleId="auth-modal-title"
-      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-xl shadow-[var(--shadow-surface)] text-[var(--text-primary)] max-h-[90svh] flex flex-col"
+      panelClassName="bg-[var(--bg-surface)] border border-[var(--border-interactive)] rounded-[var(--radius-lg)] shadow-[var(--shadow-surface)] text-[var(--text-primary)] max-h-[90svh] flex flex-col"
     >
       <div className="relative px-5 sm:px-6 pt-5 pb-4 border-b border-[var(--border-default)] bg-[var(--bg-surface-subtle)] shrink-0">
         <button
@@ -267,57 +329,81 @@ export function AuthModal({
           <div
             role="tablist"
             aria-label="Chọn hình thức xác thực"
-            className="flex gap-1 rounded-xl bg-[var(--bg-surface)] p-1 mt-4 border border-[var(--border-default)]"
+            className="flex gap-1.5 rounded-[var(--radius-md)] bg-[var(--bg-surface)] p-1 mt-4"
           >
             <button
               type="button"
               role="tab"
+              id="auth-tab-login"
               aria-selected={tab === 'login'}
+              aria-controls="auth-form-panel"
+              tabIndex={tab === 'login' ? 0 : -1}
               onClick={() => switchTab('login')}
-              className={`ui-ease flex-1 min-h-[44px] py-2 text-sm font-semibold rounded-lg border transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5 ${
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'End') {
+                  e.preventDefault();
+                  switchTab('register');
+                  document.getElementById('auth-tab-register')?.focus();
+                }
+              }}
+              className={`ui-ease flex-1 min-h-[44px] py-2 text-sm font-semibold whitespace-nowrap rounded-lg border transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5 ${
                 tab === 'login'
                   ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
                   : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
               }`}
             >
-              <LogIn className="w-4 h-4" aria-hidden="true" />
+              <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Đăng nhập</span>
             </button>
             <button
               type="button"
               role="tab"
+              id="auth-tab-register"
               aria-selected={tab === 'register'}
+              aria-controls="auth-form-panel"
+              tabIndex={tab === 'register' ? 0 : -1}
               onClick={() => switchTab('register')}
-              className={`ui-ease flex-1 min-h-[44px] py-2 text-sm font-semibold rounded-lg border transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5 ${
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home') {
+                  e.preventDefault();
+                  switchTab('login');
+                  document.getElementById('auth-tab-login')?.focus();
+                }
+              }}
+              className={`ui-ease flex-1 min-h-[44px] py-2 text-sm font-semibold whitespace-nowrap rounded-lg border transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-1.5 ${
                 tab === 'register'
                   ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)]'
                   : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-active)]'
               }`}
             >
-              <UserPlus className="w-4 h-4" aria-hidden="true" />
+              <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Đăng ký</span>
             </button>
           </div>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain">
+      <div
+        id="auth-form-panel"
+        role={tab !== 'forgot' ? 'tabpanel' : undefined}
+        aria-labelledby={
+          tab === 'login' ? 'auth-tab-login' : tab === 'register' ? 'auth-tab-register' : undefined
+        }
+        className="flex-1 overflow-y-auto overscroll-contain"
+      >
         <div className="p-5 sm:p-6">
           {errorMsg && (
             <div
               id="auth-form-error"
               key={errorNonce}
               role="alert"
-              className="xq-shake mb-4 p-3.5 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--text-danger-strong)] text-[var(--text-primary)] text-[13px] flex flex-col gap-2.5"
+              className="xq-shake mb-4 p-3.5 rounded-[var(--radius-sm)] bg-[var(--bg-surface-subtle)] border-l-2 border-l-[var(--text-danger-strong)] text-[var(--text-primary)] text-[13px] flex flex-col gap-2.5"
             >
               <div className="flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-danger)] mt-0.5" aria-hidden="true" />
                 <span className="leading-relaxed">{errorMsg}</span>
               </div>
-              {(errorMsg.includes('unauthorized-domain') ||
-                errorMsg.includes('popup') ||
-                errorMsg.includes('Google') ||
-                errorMsg.includes('Firebase')) && (
+              {showGuestFallback && (
                 <div className="pt-2.5 border-t border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[13px] text-[var(--text-secondary)] font-medium">
                     Không cần tài khoản Google:
@@ -326,7 +412,7 @@ export function AuthModal({
                     type="button"
                     onClick={handleGuestAuth}
                     disabled={loading}
-                    className="ui-ease min-h-[44px] px-3 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold whitespace-nowrap transition-[background-color,color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center gap-1.5"
+                    className="ui-ease min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-active)] hover:bg-[var(--accent)] text-[var(--text-accent)] hover:text-[var(--text-inverse)] text-[13px] font-bold whitespace-nowrap transition-[background-color,color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center gap-1.5"
                   >
                     <UserIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Chơi với tư cách khách</span>
@@ -340,7 +426,7 @@ export function AuthModal({
             <div
               role="status"
               aria-live="polite"
-              className="mb-4 p-3.5 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--text-success)] text-[var(--text-primary)] text-[13px] flex items-start gap-2.5"
+              className="mb-4 p-3.5 rounded-[var(--radius-sm)] bg-[var(--bg-surface-subtle)] border-l-2 border-l-[var(--text-success)] text-[var(--text-primary)] text-[13px] flex items-start gap-2.5"
             >
               <ShieldCheck className="w-4 h-4 shrink-0 text-[var(--text-success)] mt-0.5" aria-hidden="true" />
               <span className="leading-relaxed">{successMsg}</span>
@@ -363,18 +449,32 @@ export function AuthModal({
                     id="auth-display-name"
                     type="text"
                     required
+                    autoComplete="nickname"
                     maxLength={MAX_DISPLAY_NAME_LENGTH}
                     value={displayName}
                     onChange={(e) => {
-                      setDisplayName(e.target.value);
-                      clearFieldError('displayName');
+                      const next = e.target.value;
+                      setDisplayName(next);
+                      revalidateIfInvalid('displayName', { displayName: next });
                     }}
-                    placeholder="Nhập biệt danh kỳ thủ (tối đa 32 ký tự)"
-                    aria-invalid={invalidField === 'displayName'}
-                    aria-describedby={invalidField === 'displayName' ? 'auth-form-error' : undefined}
-                    className={`w-full min-h-[44px] pl-9 pr-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] user-invalid:border-[var(--text-danger-strong)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${inputBorderClass('displayName')}`}
+                    onBlur={() => handleFieldBlur('displayName')}
+                    placeholder="Ví dụ: Kỳ thủ Hà Nội"
+                    aria-invalid={Boolean(fieldErrors.displayName)}
+                    aria-describedby={
+                      fieldErrors.displayName ? 'auth-display-name-error' : 'auth-display-name-hint'
+                    }
+                    className={`w-full min-h-[48px] pl-9 pr-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${inputBorderClass('displayName')}`}
                   />
                 </div>
+                {fieldErrors.displayName ? (
+                  <p id="auth-display-name-error" role="alert" className="mt-1 text-[13px] text-[var(--text-danger)] leading-snug">
+                    {fieldErrors.displayName}
+                  </p>
+                ) : (
+                  <p id="auth-display-name-hint" className="mt-1 text-[13px] text-[var(--text-muted)]">
+                    Tối đa {MAX_DISPLAY_NAME_LENGTH} ký tự, hiển thị trên bảng xếp hạng.
+                  </p>
+                )}
               </div>
             )}
 
@@ -391,19 +491,28 @@ export function AuthModal({
                   ref={emailRef}
                   id="auth-email"
                   type="email"
+                  inputMode="email"
                   required
+                  autoComplete="email"
                   maxLength={MAX_EMAIL_LENGTH}
                   value={email}
                   onChange={(e) => {
-                    setEmail(e.target.value);
-                    clearFieldError('email');
+                    const next = e.target.value;
+                    setEmail(next);
+                    revalidateIfInvalid('email', { email: next });
                   }}
+                  onBlur={() => handleFieldBlur('email')}
                   placeholder="email@example.com"
-                  aria-invalid={invalidField === 'email'}
-                  aria-describedby={invalidField === 'email' ? 'auth-form-error' : undefined}
-                  className={`w-full min-h-[44px] pl-9 pr-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] user-invalid:border-[var(--text-danger-strong)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${inputBorderClass('email')}`}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
+                  className={`w-full min-h-[48px] pl-9 pr-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${inputBorderClass('email')}`}
                 />
               </div>
+              {fieldErrors.email && (
+                <p id="auth-email-error" role="alert" className="mt-1 text-[13px] text-[var(--text-danger)] leading-snug">
+                  {fieldErrors.email}
+                </p>
+              )}
             </div>
 
             {tab !== 'forgot' && (
@@ -432,17 +541,29 @@ export function AuthModal({
                     id="auth-password"
                     type={showPassword ? 'text' : 'password'}
                     required
+                    autoComplete={tab === 'register' ? 'new-password' : 'current-password'}
                     minLength={MIN_PASSWORD_LENGTH}
                     maxLength={MAX_PASSWORD_LENGTH}
                     value={password}
                     onChange={(e) => {
-                      setPassword(e.target.value);
-                      clearFieldError('password');
+                      const next = e.target.value;
+                      setPassword(next);
+                      revalidateIfInvalid('password', { password: next });
+                      if (tab === 'register' && confirmPassword) {
+                        revalidateIfInvalid('confirmPassword', { password: next, confirmPassword });
+                      }
                     }}
-                    placeholder="Tối thiểu 6 ký tự"
-                    aria-invalid={invalidField === 'password'}
-                    aria-describedby={invalidField === 'password' ? 'auth-form-error' : undefined}
-                    className={`w-full min-h-[44px] pl-9 pr-12 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] user-invalid:border-[var(--text-danger-strong)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${inputBorderClass('password')}`}
+                    onBlur={() => handleFieldBlur('password')}
+                    placeholder="••••••••"
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={
+                      fieldErrors.password
+                        ? 'auth-password-error'
+                        : tab === 'register'
+                        ? 'auth-password-hint'
+                        : undefined
+                    }
+                    className={`w-full min-h-[48px] pl-9 pr-12 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${inputBorderClass('password')}`}
                   />
                   <button
                     type="button"
@@ -454,6 +575,15 @@ export function AuthModal({
                     {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
+                {fieldErrors.password ? (
+                  <p id="auth-password-error" role="alert" className="mt-1 text-[13px] text-[var(--text-danger)] leading-snug">
+                    {fieldErrors.password}
+                  </p>
+                ) : tab === 'register' ? (
+                  <p id="auth-password-hint" className="mt-1 text-[13px] text-[var(--text-muted)]">
+                    Tối thiểu {MIN_PASSWORD_LENGTH} ký tự.
+                  </p>
+                ) : null}
               </div>
             )}
 
@@ -473,72 +603,90 @@ export function AuthModal({
                       id="auth-confirm-password"
                       type={showPassword ? 'text' : 'password'}
                       required
+                      autoComplete="new-password"
                       minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
                       value={confirmPassword}
                       onChange={(e) => {
-                        setConfirmPassword(e.target.value);
-                        clearFieldError('confirmPassword');
+                        const next = e.target.value;
+                        setConfirmPassword(next);
+                        revalidateIfInvalid('confirmPassword', { confirmPassword: next });
                       }}
+                      onBlur={() => handleFieldBlur('confirmPassword')}
                       placeholder="Nhập lại mật khẩu"
-                      aria-invalid={invalidField === 'confirmPassword'}
-                      aria-describedby={invalidField === 'confirmPassword' ? 'auth-form-error' : undefined}
-                      className={`w-full min-h-[44px] pl-9 pr-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] user-invalid:border-[var(--text-danger-strong)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${inputBorderClass('confirmPassword')}`}
+                      aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                      aria-describedby={
+                        fieldErrors.confirmPassword ? 'auth-confirm-password-error' : undefined
+                      }
+                      className={`w-full min-h-[48px] pl-9 pr-3 py-2 rounded-lg bg-[var(--bg-surface-elevated)] border text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-[border-color,background-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${inputBorderClass('confirmPassword')}`}
                     />
                   </div>
+                  {fieldErrors.confirmPassword && (
+                    <p id="auth-confirm-password-error" role="alert" className="mt-1 text-[13px] text-[var(--text-danger)] leading-snug">
+                      {fieldErrors.confirmPassword}
+                    </p>
+                  )}
                 </div>
 
-                <label
-                  htmlFor="auth-consent"
-                  className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-[13px] leading-relaxed text-[var(--text-secondary)] ${
-                    invalidField === 'consent'
-                      ? 'border-[var(--text-danger-strong)] bg-[var(--bg-surface-subtle)]'
-                      : 'border-[var(--border-default)] bg-[var(--bg-surface-subtle)]'
-                  }`}
-                >
-                  <input
-                    ref={consentRef}
-                    id="auth-consent"
-                    type="checkbox"
-                    checked={acceptedConsent}
-                    onChange={(e) => {
-                      setAcceptedConsent(e.target.checked);
-                      clearFieldError('consent');
-                    }}
-                    aria-invalid={invalidField === 'consent'}
-                    aria-describedby={invalidField === 'consent' ? 'auth-form-error' : undefined}
-                    className="mt-0.5 h-5 w-5 shrink-0 rounded border-[var(--border-interactive)] accent-[var(--accent)]"
-                  />
-                  <span>
-                    Tôi xác nhận từ 16 tuổi trở lên (hoặc có sự đồng ý của người giám hộ) và đồng ý
-                    với{' '}
-                    <Link
-                      href="/dieu-khoan"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold text-[var(--text-accent)] underline underline-offset-2 hover:text-[var(--accent-hover)]"
-                    >
-                      Điều khoản sử dụng
-                    </Link>{' '}
-                    và{' '}
-                    <Link
-                      href="/chinh-sach-bao-mat"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold text-[var(--text-accent)] underline underline-offset-2 hover:text-[var(--accent-hover)]"
-                    >
-                      Chính sách bảo mật
-                    </Link>
-                    .
-                  </span>
-                </label>
+                <div>
+                  <label
+                    htmlFor="auth-consent"
+                    className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-[13px] leading-relaxed text-[var(--text-secondary)] ${
+                      fieldErrors.consent
+                        ? 'border-[var(--text-danger-strong)] bg-[var(--bg-surface-subtle)]'
+                        : 'border-transparent bg-[var(--bg-surface-subtle)]'
+                    }`}
+                  >
+                    <input
+                      ref={consentRef}
+                      id="auth-consent"
+                      type="checkbox"
+                      checked={acceptedConsent}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setAcceptedConsent(next);
+                        revalidateIfInvalid('consent', { acceptedConsent: next });
+                      }}
+                      aria-invalid={Boolean(fieldErrors.consent)}
+                      aria-describedby={fieldErrors.consent ? 'auth-consent-error' : undefined}
+                      className="mt-0.5 h-5 w-5 shrink-0 rounded border-[var(--border-interactive)] accent-[var(--accent)]"
+                    />
+                    <span>
+                      Tôi xác nhận từ 16 tuổi trở lên (hoặc có sự đồng ý của người giám hộ) và đồng ý
+                      với{' '}
+                      <Link
+                        href="/dieu-khoan"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[var(--text-accent)] underline underline-offset-2 hover:text-[var(--accent-hover)]"
+                      >
+                        Điều khoản sử dụng
+                      </Link>{' '}
+                      và{' '}
+                      <Link
+                        href="/chinh-sach-bao-mat"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[var(--text-accent)] underline underline-offset-2 hover:text-[var(--accent-hover)]"
+                      >
+                        Chính sách bảo mật
+                      </Link>
+                      .
+                    </span>
+                  </label>
+                  {fieldErrors.consent && (
+                    <p id="auth-consent-error" role="alert" className="mt-1 text-[13px] text-[var(--text-danger)] leading-snug">
+                      {fieldErrors.consent}
+                    </p>
+                  )}
+                </div>
               </>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="ui-ease w-full min-h-[46px] mt-2 py-2.5 rounded-lg font-bold text-sm whitespace-nowrap bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] transition-[background-color,color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-2 disabled:opacity-60"
+              className="ui-ease w-full min-h-[48px] mt-2 py-2.5 rounded-lg font-bold text-sm whitespace-nowrap bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] transition-[background-color,color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex items-center justify-center gap-2 disabled:opacity-60"
             >
               {loading && (
                 <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />

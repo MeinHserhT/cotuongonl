@@ -22,7 +22,7 @@ export function useGamePageState() {
     };
   }, []);
 
-  const [startMenuOpen, setStartMenuOpen] = useState<boolean>(true);
+  const [startMenuOpen, setStartMenuOpen] = useState<boolean>(false);
   const [hasSelectedMode, setHasSelectedMode] = useState<boolean>(true);
   const [isBoardVisible, setIsBoardVisible] = useState<boolean>(false);
   const [drawerTab, setDrawerTab] = useState<'moves' | 'chat' | null>(null);
@@ -42,6 +42,7 @@ export function useGamePageState() {
   const [openingBookModalOpen, setOpeningBookModalOpen] = useState<boolean>(false);
   const [rulesOpen, setRulesOpen] = useState<boolean>(false);
   const [resignModalOpen, setResignModalOpen] = useState<boolean>(false);
+  const [leaveRoomModalOpen, setLeaveRoomModalOpen] = useState<boolean>(false);
   const [isOnlineModalOpen, setIsOnlineModalOpen] = useState<boolean>(false);
   const [lobbyInitialTab, setLobbyInitialTab] = useState<LobbyTabId>('ranked');
   const [initialRoomCode, setInitialRoomCode] = useState<string>('');
@@ -142,6 +143,8 @@ export function useGamePageState() {
     setRulesOpen,
     resignModalOpen,
     setResignModalOpen,
+    leaveRoomModalOpen,
+    setLeaveRoomModalOpen,
     isOnlineModalOpen,
     setIsOnlineModalOpen,
     lobbyInitialTab,

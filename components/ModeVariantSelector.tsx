@@ -3,9 +3,17 @@
 import React from 'react';
 import { Globe, Users, Trophy, User } from 'lucide-react';
 import { BotDifficulty } from '@/lib/xiangqi-types';
+import { handleRovingKeyDown } from '@/hooks/useRovingFocus';
 import { VariantEloTabs, VariantEloSummary } from './VariantEloTabs';
 
 export type VariantEloStats = VariantEloSummary;
+
+const DIFFICULTY_OPTIONS: Array<{ id: BotDifficulty; label: string; desc: string }> = [
+  { id: 'easy', label: 'Nhập môn', desc: 'Dành cho người mới tập chơi' },
+  { id: 'medium', label: 'Cơ bản', desc: 'Trình độ phong trào' },
+  { id: 'hard', label: 'Cao thủ', desc: 'Trình độ cao thủ' },
+  { id: 'master', label: 'Kiện tướng', desc: 'Mạnh nhất' },
+];
 
 export interface ModeVariantSelectorProps {
   variant: 'standard' | 'jieqi';
@@ -48,6 +56,10 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
   const eloStd = eloStandard || 1200;
   const eloJq = eloJieqi || 1200;
   const isPvE = Boolean(gameMode?.startsWith('pve'));
+  const selectedDiffIndex = Math.max(
+    0,
+    DIFFICULTY_OPTIONS.findIndex((opt) => opt.id === difficulty)
+  );
 
   // One solid accent per screen belongs to the primary CTA; picked options use the quieter selected style.
   const segmentClass = (selected: boolean) =>
@@ -67,7 +79,7 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
             <div
               role="group"
               aria-labelledby="mode-selector-label"
-              className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+              className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--bg-surface-subtle)]"
             >
               <button
                 type="button"
@@ -95,7 +107,7 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
             <div
               role="group"
               aria-labelledby="pve-side-label"
-              className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+              className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-surface-subtle)]"
             >
               <button
                 type="button"
@@ -137,14 +149,9 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
                 <div
                   role="radiogroup"
                   aria-label="Độ khó máy"
-                  className="grid grid-cols-2 @sm:grid-cols-4 gap-1 p-1 mt-0.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+                  className="grid grid-cols-2 @sm:grid-cols-4 gap-1 p-1 mt-0.5 rounded-xl bg-[var(--bg-surface-subtle)]"
                 >
-                  {[
-                    { id: 'easy' as const, label: 'Nhập môn', desc: 'Dành cho người mới tập chơi' },
-                    { id: 'medium' as const, label: 'Cơ bản', desc: 'Trình độ phong trào' },
-                    { id: 'hard' as const, label: 'Cao thủ', desc: 'Trình độ cao thủ' },
-                    { id: 'master' as const, label: 'Kiện tướng', desc: 'Mạnh nhất' },
-                  ].map((d) => {
+                  {DIFFICULTY_OPTIONS.map((d, idx) => {
                     const isSelected = difficulty === d.id;
                     return (
                       <button
@@ -152,8 +159,17 @@ export const ModeVariantSelector: React.FC<ModeVariantSelectorProps> = React.mem
                         type="button"
                         role="radio"
                         aria-checked={isSelected}
+                        tabIndex={idx === selectedDiffIndex ? 0 : -1}
                         aria-label={`Độ khó: ${d.label}`}
                         onClick={() => onChangeDifficulty(d.id)}
+                        onKeyDown={(e) =>
+                          handleRovingKeyDown(e, {
+                            index: idx,
+                            count: DIFFICULTY_OPTIONS.length,
+                            orientation: 'both',
+                            onSelect: (nextIdx) => onChangeDifficulty(DIFFICULTY_OPTIONS[nextIdx].id),
+                          })
+                        }
                         className={`ui-ease min-h-[44px] py-2 px-1 rounded-lg border text-center transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] whitespace-nowrap text-[13px] ${
                           isSelected
                             ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-accent)] font-semibold'

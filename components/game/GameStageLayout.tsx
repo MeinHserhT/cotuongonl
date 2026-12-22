@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Play } from 'lucide-react';
 import { XiangqiBoard } from '@/components/XiangqiBoard';
 import { BoardSideTray } from '@/components/BoardSideTray';
 import { PlayerBlock } from '@/components/PlayerBlock';
 import { InGameActionBar } from '@/components/InGameActionBar';
 import { EvalBar } from '@/components/EvalBar';
 import { GameReviewPanel } from '@/components/GameReviewPanel';
+import { StartGameSetupPanel, type StartGameSetupProps } from '@/components/StartGameMenuModal';
 import type { Move } from '@/lib/xiangqi-types';
 import type { GameReviewSummary } from '@/lib/game-review';
 import type { UseXiangqiSocketReturn } from '@/hooks/useXiangqiSocket';
@@ -22,6 +22,7 @@ export interface GameStageLayoutProps {
   isBoardVisible: boolean;
   startMenuOpen: boolean;
   isOnlineModalOpen: boolean;
+  inlineSetupProps: StartGameSetupProps;
   isOnlineGame: boolean;
   colorMode: ColorMode;
   game: XiangqiGameController;
@@ -73,6 +74,7 @@ export const GameStageLayout = React.memo(function GameStageLayout({
   isBoardVisible,
   startMenuOpen,
   isOnlineModalOpen,
+  inlineSetupProps,
   isOnlineGame,
   colorMode,
   game,
@@ -142,19 +144,11 @@ export const GameStageLayout = React.memo(function GameStageLayout({
       <main
         id="main-content"
         tabIndex={-1}
-        className="relative z-10 flex-1 w-full flex items-center justify-center p-4 pointer-events-none"
+        className="relative z-10 flex-1 w-full flex items-center justify-center px-3 py-2 sm:p-4 pointer-events-none"
       >
         <h1 className="sr-only">{PAGE_H1_TITLE}</h1>
         {!startMenuOpen && !isOnlineModalOpen && (
-          <button
-            type="button"
-            data-pond-solid="true"
-            onClick={onOpenStartMenu}
-            className="pointer-events-auto min-h-[48px] px-6 py-3 rounded-lg border border-transparent bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] font-bold text-sm flex items-center gap-2 shadow-[var(--shadow-surface)] ui-ease transition-[color,background-color,transform] duration-150 ease-[var(--ease-out-smooth)]"
-          >
-            <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
-            <span>Chọn chế độ chơi</span>
-          </button>
+          <StartGameSetupPanel {...inlineSetupProps} />
         )}
       </main>
     );

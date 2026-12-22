@@ -18,6 +18,7 @@ import {
   BarChart3
 } from 'lucide-react';
 import { BoardTheme } from '@/lib/xiangqi-types';
+import { handleRovingKeyDown } from '@/hooks/useRovingFocus';
 import { AggressiveToggle } from '@/components/ui/AggressiveToggle';
 import { DayNightSwitch } from '@/components/ui/DayNightSwitch';
 import { ModalShell } from './ui/ModalShell';
@@ -91,6 +92,10 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
   onOpenOpeningBook
 }) => {
   const isDark = colorMode === 'dark';
+  const selectedThemeIndex = Math.max(
+    0,
+    BOARD_THEME_OPTIONS.findIndex((opt) => opt.id === boardTheme)
+  );
 
   return (
     <ModalShell
@@ -175,7 +180,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                   />
                 </div>
                 <p className="pl-6.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
-                  Chỉ bật khi chơi với Máy / 2 người; luôn khóa trong lúc đang đấu Online.
+                  Chỉ bật khi chơi với Máy / 2 người; luôn khóa trong lúc đang đấu trực tuyến.
                 </p>
               </div>
             )}
@@ -192,9 +197,9 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
             <div
               role="radiogroup"
               aria-labelledby="settings-board-theme-label"
-              className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-subtle)]"
+              className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--bg-surface-subtle)]"
             >
-              {BOARD_THEME_OPTIONS.map((opt) => {
+              {BOARD_THEME_OPTIONS.map((opt, idx) => {
                 const isSelected = boardTheme === opt.id;
                 return (
                   <button
@@ -202,7 +207,16 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
                     type="button"
                     role="radio"
                     aria-checked={isSelected}
+                    tabIndex={idx === selectedThemeIndex ? 0 : -1}
                     onClick={() => onSelectBoardTheme(opt.id)}
+                    onKeyDown={(e) =>
+                      handleRovingKeyDown(e, {
+                        index: idx,
+                        count: BOARD_THEME_OPTIONS.length,
+                        orientation: 'both',
+                        onSelect: (nextIdx) => onSelectBoardTheme(BOARD_THEME_OPTIONS[nextIdx].id),
+                      })
+                    }
                     className={`ui-ease min-h-[44px] py-2 px-2.5 rounded-lg border flex items-center justify-between gap-1.5 text-[13px] transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] whitespace-nowrap ${
                       isSelected
                         ? 'bg-[var(--bg-surface-active)] border-[var(--border-strong)] text-[var(--text-primary)] font-semibold'
@@ -231,7 +245,7 @@ export const SettingsMenuModal: React.FC<SettingsMenuModalProps> = React.memo(({
             id="settings-section-experience"
             className="text-[13px] font-semibold text-[var(--text-secondary)]"
           >
-            Âm thanh &amp; trải nghiệm
+            Âm thanh &amp; phản hồi
           </h3>
 
           <div className="space-y-1.5">

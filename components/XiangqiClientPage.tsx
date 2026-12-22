@@ -30,6 +30,7 @@ import { useOnlineMatchSync } from '@/components/game/useOnlineMatchSync';
 import { useGamePersistence } from '@/components/game/useGamePersistence';
 import { useMatchReactions } from '@/components/game/useMatchReactions';
 import { GameStageLayout } from '@/components/game/GameStageLayout';
+import type { StartGameSetupProps } from '@/components/StartGameMenuModal';
 import {
   GameModalsHost,
   type GameModalsGameSlice,
@@ -57,6 +58,7 @@ export function XiangqiClientPage() {
     setDraftAutoFlip,
     setRulesOpen,
     setResignModalOpen,
+    setLeaveRoomModalOpen,
     setIsOnlineModalOpen,
     setAuthModalOpen,
     setSaveGameModalOpen,
@@ -101,8 +103,10 @@ export function XiangqiClientPage() {
   const {
     pondControllerRef,
     enableKoiPond,
+    isKoiPondPaused,
     hydrateKoiPondFromStorage,
     handleToggleKoiPond,
+    handleToggleKoiPondPause,
     handleBoardImpact,
     createPondPointerHandler
   } = useKoiPond({ boardContainerRef });
@@ -344,6 +348,7 @@ export function XiangqiClientPage() {
     ui.openingBookModalOpen ||
     ui.rulesOpen ||
     ui.resignModalOpen ||
+    ui.leaveRoomModalOpen ||
     ui.isOnlineModalOpen ||
     ui.settingsModalOpen ||
     Boolean(game.modalData) ||
@@ -836,14 +841,27 @@ export function XiangqiClientPage() {
     setIsOnlineModalOpen
   ]);
 
-  const handleLeaveOnlineRoom = useCallback(() => {
+  const executeLeaveOnlineRoom = useCallback(() => {
+    setLeaveRoomModalOpen(false);
     resetReviewState();
     clearReactions();
     socketLeaveRoom();
     setDrawerTab(null);
     setGameMode('pve-red');
     startNewGame('pve-red');
-  }, [resetReviewState, clearReactions, socketLeaveRoom, setDrawerTab, setGameMode, startNewGame]);
+  }, [setLeaveRoomModalOpen, resetReviewState, clearReactions, socketLeaveRoom, setDrawerTab, setGameMode, startNewGame]);
+
+  const handleRequestLeaveOnlineRoom = useCallback(() => {
+    if (isActiveOnlineMatch && !socketIsSpectator && socketRoomState?.isGameStarted) {
+      setLeaveRoomModalOpen(true);
+      return;
+    }
+    executeLeaveOnlineRoom();
+  }, [isActiveOnlineMatch, socketIsSpectator, socketRoomState?.isGameStarted, setLeaveRoomModalOpen, executeLeaveOnlineRoom]);
+
+  const handleCancelLeaveRoom = useCallback(() => {
+    setLeaveRoomModalOpen(false);
+  }, [setLeaveRoomModalOpen]);
 
   const handleConfirmResign = useCallback(() => {
     if (isOnlineGame) {
@@ -1148,6 +1166,64 @@ export function XiangqiClientPage() {
     [user, profile, showToast, handleOpenAuthModal]
   );
 
+  const inlineSetupProps = useMemo<StartGameSetupProps>(
+    () => ({
+      variant: ui.draftVariant,
+      onChangeVariant: setDraftVariant,
+      gameMode: ui.hasSelectedMode ? ui.draftGameMode : null,
+      onChangeGameMode: ui.handleChangeDraftGameMode,
+      difficulty: ui.draftDifficulty,
+      onChangeDifficulty: ui.setDraftDifficulty,
+      timeLimit: ui.draftTimeLimit,
+      onChangeTimeLimit: ui.setDraftTimeLimit,
+      autoFlip: ui.draftAutoFlip,
+      onToggleAutoFlip: handleToggleDraftAutoFlip,
+      isMatchActive: false,
+      eloStandard: eloStd,
+      eloJieqi: eloJq,
+      statsStandard: statsStandardData,
+      statsJieqi: statsJieqiData,
+      onOpenProfile: ui.handleOpenProfileDrawer,
+      onOpenLeaderboard: ui.handleOpenLeaderboard,
+      onStartGame: handleStartConfiguredGame,
+      colorMode
+    }),
+    [
+      ui.draftVariant,
+      setDraftVariant,
+      ui.hasSelectedMode,
+      ui.draftGameMode,
+      ui.handleChangeDraftGameMode,
+      ui.draftDifficulty,
+      ui.setDraftDifficulty,
+      ui.draftTimeLimit,
+      ui.setDraftTimeLimit,
+      ui.draftAutoFlip,
+      handleToggleDraftAutoFlip,
+      eloStd,
+      eloJq,
+      statsStandardData,
+      statsJieqiData,
+      ui.handleOpenProfileDrawer,
+      ui.handleOpenLeaderboard,
+      handleStartConfiguredGame,
+      colorMode
+    ]
+  );
+
+  const boardAnnouncement = useMemo(() => {
+    if (!ui.isBoardVisible) return null;
+    if (game.isGameOver && game.modalData?.title) {
+      return `${game.modalData.title}${game.modalData.desc ? `. ${game.modalData.desc}` : ''}`;
+    }
+    const lastRecord = game.moveHistory[game.moveHistory.length - 1];
+    if (!lastRecord) return null;
+    const ply = game.moveHistory.length;
+    const movedSide = ply % 2 === 1 ? 'Đỏ' : 'Đen';
+    const checkSuffix = game.isCheck || lastRecord.notation.isCheck ? '. Chiếu tướng!' : '';
+    return `Nước ${ply}, bên ${movedSide}: ${lastRecord.notation.vn}${checkSuffix}`;
+  }, [ui.isBoardVisible, game.isGameOver, game.modalData, game.moveHistory, game.isCheck]);
+
   return (
     <div
       id="top"
@@ -1166,7 +1242,7 @@ export function XiangqiClientPage() {
         <KoiPondBackground
           colorMode={colorMode}
           controllerRef={pondControllerRef}
-          paused={Boolean(gameModalData)}
+          paused={isKoiPondPaused || anyOverlayOpen || ui.drawerTab !== null}
           boardContainerRef={boardContainerRef}
         />
       )}
@@ -1182,14 +1258,18 @@ export function XiangqiClientPage() {
         onOpenModeModal={handleOpenStartMenu}
         user={user}
         userElo={activeUserElo}
-        userName={user?.displayName || profile?.displayName || 'Kỳ Thủ'}
+        userName={user?.displayName || profile?.displayName || 'Kỳ thủ'}
         isOnlineGame={isOnlineGame}
+        showPondPauseToggle={enableKoiPond}
+        isPondPaused={isKoiPondPaused}
+        onTogglePondPause={handleToggleKoiPondPause}
       />
 
       <GameStageLayout
         isBoardVisible={ui.isBoardVisible}
         startMenuOpen={ui.startMenuOpen}
         isOnlineModalOpen={ui.isOnlineModalOpen}
+        inlineSetupProps={inlineSetupProps}
         isOnlineGame={isOnlineGame}
         colorMode={colorMode}
         game={game}
@@ -1217,7 +1297,7 @@ export function XiangqiClientPage() {
         onOpenResignModal={handleOpenResignModal}
         onNewGame={handleGameOverNewGame}
         onRequestRematch={handleGameOverRematch}
-        onLeaveRoom={handleLeaveOnlineRoom}
+        onLeaveRoom={handleRequestLeaveOnlineRoom}
         onToggleMovesDrawer={handleToggleMovesDrawer}
         onToggleChatDrawer={handleToggleChatDrawer}
         showEvalBarVisible={showEvalBarVisible}
@@ -1293,12 +1373,15 @@ export function XiangqiClientPage() {
         resignModalOpen={ui.resignModalOpen}
         onConfirmResign={handleConfirmResign}
         onCancelResign={handleCancelResign}
+        leaveRoomModalOpen={ui.leaveRoomModalOpen}
+        onConfirmLeaveRoom={executeLeaveOnlineRoom}
+        onCancelLeaveRoom={handleCancelLeaveRoom}
         isOnlineModalOpen={ui.isOnlineModalOpen}
         onOpenLeaderboard={ui.handleOpenLeaderboard}
         onCloseOnlineModal={handleCloseOnlineModal}
         lobbyInitialTab={ui.lobbyInitialTab}
         initialRoomCode={ui.initialRoomCode}
-        onLeaveOnlineRoom={handleLeaveOnlineRoom}
+        onLeaveOnlineRoom={executeLeaveOnlineRoom}
         authModalOpen={ui.authModalOpen}
         onOpenAuthModal={handleOpenAuthModal}
         onCloseAuthModal={handleCloseAuthModal}
@@ -1331,7 +1414,10 @@ export function XiangqiClientPage() {
         onAddFriend={handleAddFriendFromMatch}
       />
 
-      <GameStatusBanners toastMsg={ui.toastMsg} />
+      <GameStatusBanners
+        toastMsg={ui.toastMsg}
+        boardAnnouncement={boardAnnouncement}
+      />
     </div>
   );
 }

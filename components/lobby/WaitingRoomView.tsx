@@ -70,7 +70,7 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
             ) : (
               <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             )}
-            <span>{copiedLink ? 'Đã chép link' : 'Gửi link mời'}</span>
+            <span>{copiedLink ? 'Đã chép liên kết' : 'Gửi liên kết mời'}</span>
           </button>
         </div>
       </div>

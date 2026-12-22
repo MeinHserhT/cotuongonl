@@ -1920,9 +1920,11 @@ export class KoiPondEngine {
   }
 
   public tick(dt: number): void {
-    const motionScale = this.reducedMotion ? 0.55 : 1;
-    this.simTime += dt * motionScale;
-    this.updateSimulation(dt, this.simTime, motionScale);
+    // Under prefers-reduced-motion: reduce, keep the pond frozen on a single calm static frame (WCAG 2.2.2).
+    if (this.reducedMotion) return;
+
+    this.simTime += dt;
+    this.updateSimulation(dt, this.simTime, 1);
 
     const renderStart = performance.now();
     this.renderFrame(this.simTime);
@@ -1950,7 +1952,7 @@ export class KoiPondEngine {
   }
 
   public spawnClickRippleNormalized(nx: number, ny: number): void {
-    if (this.bufW <= 0 || this.bufH <= 0) return;
+    if (this.reducedMotion || this.bufW <= 0 || this.bufH <= 0) return;
     const ptX = nx * this.bufW;
     const ptY = ny * this.bufH;
 
@@ -1975,8 +1977,6 @@ export class KoiPondEngine {
       strength: 0.72,
       delay: 0.16,
     });
-
-    if (this.reducedMotion) return;
 
     // Gently attract up to 4 nearest koi toward the ripple
     const maxRange = Math.max(this.bufW, this.bufH) * 0.55;
@@ -2003,7 +2003,7 @@ export class KoiPondEngine {
     ncy: number,
     boardHalfWFraction: number | null
   ): void {
-    if (this.bufW <= 0 || this.bufH <= 0) return;
+    if (this.reducedMotion || this.bufW <= 0 || this.bufH <= 0) return;
     const cx = ncx * this.bufW;
     const cy = ncy * this.bufH;
     const minDim = Math.min(this.bufW, this.bufH);

@@ -66,6 +66,14 @@ export function Tooltip({ label, children, align = 'center' }: TooltipProps) {
     };
   }, []);
 
+  const trigger = React.isValidElement<{ 'aria-describedby'?: string }>(children)
+    ? React.cloneElement(children, {
+        'aria-describedby': open
+          ? [children.props['aria-describedby'], tooltipId].filter(Boolean).join(' ')
+          : children.props['aria-describedby'],
+      })
+    : children;
+
   return (
     <span
       className="relative inline-flex"
@@ -82,7 +90,7 @@ export function Tooltip({ label, children, align = 'center' }: TooltipProps) {
         if (e.key === 'Escape') hide();
       }}
     >
-      {children}
+      {trigger}
       <span
         id={tooltipId}
         role="tooltip"

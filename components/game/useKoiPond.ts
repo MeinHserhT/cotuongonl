@@ -10,7 +10,9 @@ export function useKoiPond(params: {
   const { boardContainerRef } = params;
   const pondControllerRef = useRef<KoiPondController | null>(null);
   const [enableKoiPond, setEnableKoiPond] = useState<boolean>(false);
+  const [isKoiPondPaused, setIsKoiPondPaused] = useState<boolean>(false);
   const enableKoiPondRef = useRef<boolean>(false);
+  const isKoiPondPausedRef = useRef<boolean>(false);
 
   const hydrateKoiPondFromStorage = useCallback(() => {
     try {
@@ -35,9 +37,17 @@ export function useKoiPond(params: {
     });
   }, []);
 
+  const handleToggleKoiPondPause = useCallback(() => {
+    setIsKoiPondPaused((prev) => {
+      const next = !prev;
+      isKoiPondPausedRef.current = next;
+      return next;
+    });
+  }, []);
+
   const handleBoardImpact = useCallback(
     (type: 'capture' | 'check') => {
-      if (!enableKoiPondRef.current) return;
+      if (!enableKoiPondRef.current || isKoiPondPausedRef.current) return;
       pondControllerRef.current?.triggerBoardEvent(
         type,
         boardContainerRef.current?.getBoundingClientRect() ?? null
@@ -48,7 +58,7 @@ export function useKoiPond(params: {
 
   const createPondPointerHandler = useCallback(
     (isBlocked: boolean) => (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!enableKoiPondRef.current || isBlocked) return;
+      if (!enableKoiPondRef.current || isKoiPondPausedRef.current || isBlocked) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -66,8 +76,10 @@ export function useKoiPond(params: {
   return {
     pondControllerRef,
     enableKoiPond,
+    isKoiPondPaused,
     hydrateKoiPondFromStorage,
     handleToggleKoiPond,
+    handleToggleKoiPondPause,
     handleBoardImpact,
     createPondPointerHandler
   };

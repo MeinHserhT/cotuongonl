@@ -8,7 +8,11 @@ import type { UserProfileData } from '@/lib/firebase';
 import type { RoomState } from '@/lib/multiplayer-types';
 import type { UseXiangqiSocketReturn } from '@/hooks/useXiangqiSocket';
 import type { useXiangqiGame } from '@/hooks/useXiangqiGame';
-import { buildOnlineCapturedRecords, type LocalVariantStats } from './game-helpers';
+import {
+  DIFFICULTY_LABELS,
+  buildOnlineCapturedRecords,
+  type LocalVariantStats
+} from './game-helpers';
 
 type XiangqiGameController = ReturnType<typeof useXiangqiGame>;
 
@@ -277,15 +281,15 @@ export function useOnlineMatchSync({
             g.triggerBoardShake('check');
           }
           g.setModalData({
-            title: 'Chiến Thắng!',
-            desc: rs.gameOverReason || 'Bạn đã giành chiến thắng vẻ vang!',
+            title: 'Chiến thắng',
+            desc: rs.gameOverReason || 'Bạn đã giành chiến thắng.',
             resultType: 'victory',
             eloDelta: delta
           });
         } else {
           if (shouldPlayAudio) audioRef.current?.playDefeat();
           g.setModalData({
-            title: 'Thất Bại',
+            title: 'Thất bại',
             desc: rs.gameOverReason || 'Đối thủ đã giành chiến thắng.',
             resultType: 'defeat',
             eloDelta: delta
@@ -340,7 +344,9 @@ export function useOnlineMatchSync({
         const { recordMatchProgress } = await import('@/lib/firebase');
         await recordMatchProgress(user.uid, {
           opponentName:
-            game.gameMode === 'pvp' ? 'Người chơi 2' : `Máy (${game.difficulty})`,
+            game.gameMode === 'pvp'
+              ? 'Người chơi 2'
+              : `Máy (${DIFFICULTY_LABELS[game.difficulty] ?? game.difficulty})`,
           opponentType: oppType,
           difficulty: game.difficulty,
           playerColor,

@@ -3,6 +3,7 @@
 import React from 'react';
 import { Swords, Layers } from 'lucide-react';
 import { GameVariant, getRankTier } from '@/lib/xiangqi-types';
+import { handleRovingKeyDown } from '@/hooks/useRovingFocus';
 
 export interface VariantEloSummary {
   elo: number;
@@ -63,16 +64,27 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
     },
   ];
 
+  const selectedIndex = Math.max(0, cards.findIndex((c) => c.id === selectedVariant));
+
   return (
     <div
       role="radiogroup"
       aria-label="Chọn thể loại cờ"
       className="grid grid-cols-2 gap-2"
     >
-      {cards.map((card) => {
+      {cards.map((card, idx) => {
         const Icon = card.icon;
         const isActive = selectedVariant === card.id;
         const progress = Math.min(100, Math.max(0, card.rank.progressPercent));
+        const rovingProps = {
+          tabIndex: idx === selectedIndex ? 0 : -1,
+          onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) =>
+            handleRovingKeyDown(e, {
+              index: idx,
+              count: cards.length,
+              onSelect: (nextIdx) => onSelect(cards[nextIdx].id),
+            }),
+        };
 
         if (displayMode === 'ranked') {
           return (
@@ -82,6 +94,7 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
               role="radio"
               aria-checked={isActive}
               onClick={() => onSelect(card.id)}
+              {...rovingProps}
               className={`ui-ease min-h-[44px] p-3 rounded-xl border text-left transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
                 isActive
                   ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] ring-1 ring-[var(--border-strong)]'
@@ -145,6 +158,7 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
               role="radio"
               aria-checked={isActive}
               onClick={() => onSelect(card.id)}
+              {...rovingProps}
               className={`ui-ease min-h-[44px] p-2.5 rounded-lg border text-left transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] flex flex-col gap-1 ${
                 isActive
                   ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-primary)]'
@@ -185,6 +199,7 @@ export const VariantEloTabs: React.FC<VariantEloTabsProps> = React.memo(({
             role="radio"
             aria-checked={isActive}
             onClick={() => onSelect(card.id)}
+            {...rovingProps}
             className={`ui-ease min-h-[44px] p-3 rounded-xl border text-left transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)] ${
               isActive
                 ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)]'

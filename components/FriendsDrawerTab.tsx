@@ -175,7 +175,7 @@ export function FriendsDrawerTab({
       );
       if (res.ok) {
         setTargetUidInput('');
-        setAddFeedback({ type: 'success', text: 'Đã gửi lời mời kết bạn!' });
+        setAddFeedback({ type: 'success', text: 'Đã gửi lời mời kết bạn.' });
         void loadSocialData();
       } else {
         setAddFeedback({
@@ -192,11 +192,20 @@ export function FriendsDrawerTab({
 
   const handleRespondRequest = async (friendUid: string, accept: boolean) => {
     setBusyUid(friendUid);
+    setLoadError(null);
     try {
       const ok = await respondFriendRequest(currentUserUid, friendUid, accept);
       if (ok) {
         await loadSocialData();
+      } else {
+        setLoadError(
+          accept
+            ? 'Không thể chấp nhận lời mời kết bạn. Vui lòng thử lại.'
+            : 'Không thể từ chối lời mời kết bạn. Vui lòng thử lại.'
+        );
       }
+    } catch {
+      setLoadError('Đã xảy ra lỗi kết nối khi xử lý lời mời kết bạn.');
     } finally {
       setBusyUid(null);
     }
@@ -205,11 +214,16 @@ export function FriendsDrawerTab({
   const handleRemoveFriend = async (friendUid: string) => {
     setBusyUid(friendUid);
     setConfirmRemoveUid(null);
+    setLoadError(null);
     try {
       const ok = await removeFriend(currentUserUid, friendUid);
       if (ok) {
         setFriends((prev) => prev.filter((f) => f.uid !== friendUid));
+      } else {
+        setLoadError('Không thể hủy kết bạn lúc này. Vui lòng thử lại.');
       }
+    } catch {
+      setLoadError('Đã xảy ra lỗi kết nối khi hủy kết bạn.');
     } finally {
       setBusyUid(null);
     }
@@ -228,7 +242,7 @@ export function FriendsDrawerTab({
   return (
     <div className="space-y-4">
       {/* Mã kỳ thủ (User UID) */}
-      <div className="p-3.5 rounded-xl bg-[var(--bg-surface-subtle)] space-y-2">
+      <div className="p-3.5 rounded-[var(--radius-md)] bg-[var(--bg-surface-subtle)] space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[13px] font-semibold text-[var(--text-secondary)]">
             Mã kỳ thủ của bạn
@@ -246,7 +260,7 @@ export function FriendsDrawerTab({
             ) : (
               <>
                 <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Sao chép</span>
+                <span>Sao chép mã</span>
               </>
             )}
           </button>
@@ -263,7 +277,7 @@ export function FriendsDrawerTab({
           aria-live="polite"
           className="p-3 rounded-lg border-l-2 border-l-[var(--border-strong)] bg-[var(--bg-surface-active)] text-[var(--text-primary)] text-[13px] flex items-center justify-between gap-2"
         >
-          <span className="leading-snug">{challengeNotice}</span>
+          <span className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">{challengeNotice}</span>
           <button
             type="button"
             onClick={onClearChallengeNotice}
@@ -277,8 +291,10 @@ export function FriendsDrawerTab({
 
       {/* Add friend form (sole dominant accent CTA) */}
       <form
+        noValidate
         onSubmit={(e) => void handleSendFriendRequest(e)}
-        className="p-3.5 rounded-xl bg-[var(--bg-surface-subtle)] space-y-2.5"
+        aria-busy={addingFriend}
+        className="p-3.5 rounded-[var(--radius-md)] bg-[var(--bg-surface-subtle)] space-y-2.5"
       >
         <label
           htmlFor="add-friend-uid-input"
@@ -290,19 +306,28 @@ export function FriendsDrawerTab({
           <input
             id="add-friend-uid-input"
             type="text"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             value={targetUidInput}
             onChange={(e) => {
               setTargetUidInput(e.target.value);
               if (addFeedback) setAddFeedback(null);
             }}
-            placeholder="Dán mã kỳ thủ của bạn bè..."
+            placeholder="Dán mã kỳ thủ của bạn bè…"
             maxLength={128}
-            className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-[13px] focus:border-[var(--border-focus)]"
+            aria-invalid={addFeedback?.type === 'error'}
+            aria-describedby={addFeedback ? 'add-friend-feedback' : undefined}
+            className={`flex-1 min-w-0 min-h-[48px] px-3 py-2 rounded-lg border bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-base ${
+              addFeedback?.type === 'error'
+                ? 'border-[var(--text-danger-strong)] focus:border-[var(--text-danger-strong)]'
+                : 'border-[var(--border-interactive)] focus:border-[var(--border-focus)]'
+            }`}
           />
           <button
             type="submit"
-            disabled={addingFriend || !targetUidInput.trim()}
-            className="ui-ease min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 shrink-0 transition-[background-color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
+            disabled={addingFriend}
+            className="ui-ease min-h-[48px] px-3.5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-inverse)] text-[13px] font-bold flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 shrink-0 transition-[background-color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out-smooth)]"
           >
             <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{addingFriend ? 'Đang gửi…' : 'Kết bạn'}</span>
@@ -310,6 +335,7 @@ export function FriendsDrawerTab({
         </div>
         {addFeedback && (
           <p
+            id="add-friend-feedback"
             role={addFeedback.type === 'error' ? 'alert' : 'status'}
             className={`text-[13px] font-medium flex items-start gap-1.5 ${
               addFeedback.type === 'success'
@@ -335,14 +361,14 @@ export function FriendsDrawerTab({
         >
           <div className="flex items-start gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0 text-[var(--text-danger)] mt-0.5" aria-hidden="true" />
-            <span>{loadError}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{loadError}</span>
           </div>
           <button
             type="button"
             onClick={() => void loadSocialData()}
             className="ui-ease min-h-[44px] px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-active)] text-[var(--text-accent)] text-[13px] font-semibold whitespace-nowrap shrink-0"
           >
-            Thử lại
+            Tải lại bạn bè
           </button>
         </div>
       )}
@@ -536,23 +562,24 @@ export function FriendsDrawerTab({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     {confirmRemoveUid === friend.uid ? (
                       <>
-                        <button
-                          type="button"
-                          disabled={busyUid === friend.uid}
-                          onClick={() => void handleRemoveFriend(friend.uid)}
-                          className="ui-ease min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--text-danger-strong)] text-[var(--text-inverse)] text-[13px] font-bold whitespace-nowrap"
-                        >
-                          Xóa?
-                        </button>
                         <button
                           type="button"
                           onClick={() => setConfirmRemoveUid(null)}
                           className="ui-ease min-h-[44px] px-3 py-1.5 rounded-lg border border-[var(--border-interactive)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-[13px] font-semibold whitespace-nowrap"
                         >
-                          Hủy
+                          Giữ bạn
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyUid === friend.uid}
+                          aria-label={`Xác nhận hủy kết bạn với ${friend.displayName || 'Kỳ thủ'}`}
+                          onClick={() => void handleRemoveFriend(friend.uid)}
+                          className="ui-ease min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--text-danger-strong)] text-[var(--text-inverse)] text-[13px] font-bold whitespace-nowrap"
+                        >
+                          Hủy kết bạn
                         </button>
                       </>
                     ) : (
@@ -578,7 +605,7 @@ export function FriendsDrawerTab({
                         <button
                           type="button"
                           onClick={() => setConfirmRemoveUid(friend.uid)}
-                          aria-label={`Xóa bạn ${friend.displayName}`}
+                          aria-label={`Hủy kết bạn với ${friend.displayName || 'Kỳ thủ'}`}
                           title="Hủy kết bạn"
                           className="ui-ease min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-danger)] hover:bg-[var(--bg-surface-active)]"
                         >
